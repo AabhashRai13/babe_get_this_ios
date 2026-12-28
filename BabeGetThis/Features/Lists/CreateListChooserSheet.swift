@@ -52,7 +52,7 @@ private struct ChooserTile: View {
             .background(AppColors.surfaceContainerHigh, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }

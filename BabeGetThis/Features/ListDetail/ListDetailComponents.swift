@@ -214,6 +214,8 @@ struct ItemCardView: View {
             .padding(.leading, -7)
             .accessibilityLabel(item.isPickedUp ? Text(.itemMarkNamedNotPickedUp(item.name))
                                                 : Text(.itemMarkNamedPickedUp(item.name)))
+            // Its own container, or the card's default action would replace the tick's for VoiceOver.
+            .accessibilityElement(children: .contain)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
@@ -251,7 +253,7 @@ struct ItemCardView: View {
                      isBordered: !item.isPickedUp)
         .animation(.easeOut(duration: 0.22), value: item.isPickedUp)
         .contentShape(RoundedRectangle(cornerRadius: AppMetrics.tileRadius, style: .continuous))
-        .onTapGesture(perform: onEdit)
+        .pressFeedback(onTap: onEdit)
         .accessibilityAction(named: Text(.actionEdit), onEdit)
     }
 }

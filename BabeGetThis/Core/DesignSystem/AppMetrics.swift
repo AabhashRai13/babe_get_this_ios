@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 /// Shared spacing and corner radii, matching the Android screens.
 enum AppMetrics {
@@ -11,6 +11,10 @@ enum AppMetrics {
 
     static let cardBorderWidth: CGFloat = 0.5
     static let cardBorderOpacity: Double = 0.6
+
+    static let pressedScale: CGFloat = 0.97
+    static let pressedOpacity: Double = 0.85
+    static let longPressDuration: TimeInterval = 0.5
 
     static let buttonHeight: CGFloat = 56
     static let listTileSize: CGFloat = 48

@@ -348,13 +348,11 @@ private struct ListsPaneView: View {
                                 // press's touch-up.
                                 ListCard(list: list, isCompletedTab: pane.tab == .completed)
                                     .contentShape(Rectangle())
-                                    .onTapGesture { onOpen(list) }
-                                    .onLongPressGesture(minimumDuration: 0.5) {
+                                    .pressFeedback(onTap: { onOpen(list) }, onLongPress: {
                                         SystemHapticPlayer().play(.medium)
                                         onRename(list.id)
-                                    }
+                                    })
                                     .accessibilityAddTraits(.isButton)
-                                    .accessibilityAction { onOpen(list) }
                                     .accessibilityAction(named: Text(.actionRename)) { onRename(list.id) }
                             }
                             .padding(.bottom, 8)
