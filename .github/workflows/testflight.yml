@@ -41,11 +41,12 @@ jobs:
           APP_STORE_PROFILE_BASE64: ${{ secrets.APP_STORE_PROFILE_BASE64 }}
         run: scripts/release/install-signing.sh
 
-      # The build number is this workflow's run number. Renaming this file restarts the count at 1,
-      # and App Store Connect rejects a build number it has already seen for the same version.
+      # The build number is this workflow's run number and attempt: 41.1, then 41.2 for a re-run,
+      # because App Store Connect rejects a build number it has already seen for the same version.
+      # Renaming this file restarts the run number at 1.
       - name: Archive and export the IPA
         env:
-          BUILD_NUMBER: ${{ github.run_number }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: scripts/release/build-ipa.sh
 
       - name: Upload to TestFlight

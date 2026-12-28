@@ -3,7 +3,8 @@
 # Needs the certificate and profile installed (CI: scripts/release/install-signing.sh) and
 # Config/Secrets.xcconfig with the PROD_* values.
 #
-# Reads: BUILD_NUMBER (digits). The version is MARKETING_VERSION in project.yml.
+# Reads: BUILD_NUMBER (one to three numbers joined by periods, such as 41.1).
+#        The version is MARKETING_VERSION in project.yml.
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
 OUT="build/release"
@@ -13,7 +14,8 @@ REQUIRED_APP_SETTINGS=(BGTSupabaseURL BGTSupabaseAnonKey GIDClientID)
 fail() { echo "BUILD IPA FAIL: $1" >&2; exit "${2:-1}"; }
 
 check_inputs() {
-  [[ "${BUILD_NUMBER:-}" =~ ^[0-9]+$ ]] || fail "BUILD_NUMBER must be digits" 2
+  [[ "${BUILD_NUMBER:-}" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] \
+    || fail "BUILD_NUMBER must be one to three numbers joined by periods" 2
 }
 
 generate_project() {

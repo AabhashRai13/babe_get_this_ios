@@ -66,7 +66,7 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
   records what shipped and triggers nothing.
 - The version is `MARKETING_VERSION` in `project.yml`: raise it in a PR once a version is live on the
   App Store, because Apple then refuses further builds of it. The build number is the workflow's run
-  number, so never rename `testflight.yml`.
+  number and attempt (`41.1`, and `41.2` when that run is re-run), so never rename `testflight.yml`.
 - Secrets live in the GitHub environment `testflight` (only `development` can read them).
   The repo is public: never print a secret in a workflow, never upload the IPA as an artifact.
 - The Apple Distribution certificate and the profile "Babe Get This App Store" last one year.
