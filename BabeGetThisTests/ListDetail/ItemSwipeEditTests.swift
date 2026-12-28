@@ -39,7 +39,7 @@ final class ItemCardTests: XCTestCase {
         // The same construction the screen's itemRow uses.
         let item = vm.items[0]
         let controller = ItemCardActions.forItem(item, in: vm, onEdit: {}, onDelete: {})
-            .card(for: item, haptics: haptics) { EmptyView() }
+            .card(isPickedUp: vm.isShownPickedUp(item), haptics: haptics) { EmptyView() }
             .controller
         XCTAssertTrue(controller.isAllowed(.towardTrailing))
 
@@ -54,7 +54,7 @@ final class ItemCardTests: XCTestCase {
     func testShortSwipeRightDoesNothing() {
         var toggles = 0
         let actions = ItemCardActions(onToggle: { toggles += 1 }, onEdit: {}, onDelete: {})
-        actions.card(for: ShoppingItem(id: "a", name: "Milk", quantity: "1"), haptics: RecordingHapticPlayer()) { EmptyView() }
+        actions.card(isPickedUp: false, haptics: RecordingHapticPlayer()) { EmptyView() }
             .controller.end(translation: 30, velocity: 0)
         XCTAssertEqual(toggles, 0)
     }
@@ -63,7 +63,7 @@ final class ItemCardTests: XCTestCase {
         var toggles = 0
         var deletes = 0
         let actions = ItemCardActions(onToggle: { toggles += 1 }, onEdit: {}, onDelete: { deletes += 1 })
-        actions.card(for: ShoppingItem(id: "a", name: "Milk", quantity: "1"), haptics: RecordingHapticPlayer()) { EmptyView() }
+        actions.card(isPickedUp: false, haptics: RecordingHapticPlayer()) { EmptyView() }
             .controller.end(translation: -80, velocity: 0)
         XCTAssertEqual(deletes, 1)
         XCTAssertEqual(toggles, 0)
@@ -80,6 +80,28 @@ final class ItemCardTests: XCTestCase {
 
         await vm.toggle("a")
         XCTAssertEqual(source.toggled.first?.isPickedUp, false)
+    }
+
+    func testTheCardShowsTheLookItIsGivenNotTheStoredValue() throws {
+        let milk = ShoppingItem(id: "a", name: "Milk", quantity: "1")
+        let hosted = HostedView(ItemCardView(item: milk, isPickedUp: true, onTick: {}))
+        XCTAssertNotNil(hosted.element(labelled: String(localized: .itemMarkNamedNotPickedUp("Milk"))))
+    }
+
+    func testTheTickCircleCallsOnTickOnce() throws {
+        var ticks = 0
+        let milk = ShoppingItem(id: "a", name: "Milk", quantity: "1")
+        let hosted = HostedView(ItemCardView(item: milk, isPickedUp: false, onTick: { ticks += 1 }))
+        let circle = try XCTUnwrap(hosted.element(labelled: String(localized: .itemMarkNamedPickedUp("Milk"))))
+        XCTAssertTrue(circle.accessibilityActivate())
+        XCTAssertEqual(ticks, 1)
+    }
+
+    func testTheSwipeRightActionIsNamedForTheLookItIsGiven() throws {
+        let actions = ItemCardActions(onToggle: {}, onEdit: {}, onDelete: {})
+        let hosted = HostedView(actions.card(isPickedUp: true, haptics: RecordingHapticPlayer()) { Text("Milk") })
+        let names = try XCTUnwrap(hosted.element(labelled: "Milk")).accessibilityCustomActions?.map(\.name)
+        XCTAssertEqual(names, [String(localized: .actionDelete), String(localized: .itemMarkNotPickedUp)])
     }
 }
 

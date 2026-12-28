@@ -75,7 +75,8 @@ final class AccessibilityTextSizeTests: XCTestCase {
     }
 
     private func itemCardHeight(_ name: String, at type: DynamicTypeSize) -> CGFloat {
-        size(of: ItemCardView(item: ShoppingItem(name: name, quantity: "1"), onToggle: {}), at: type).height
+        size(of: ItemCardView(item: ShoppingItem(name: name, quantity: "1"), isPickedUp: false, onTick: {}),
+             at: type).height
     }
 
     func testItemNamesStayOnOneLineAtStandardSizes() {

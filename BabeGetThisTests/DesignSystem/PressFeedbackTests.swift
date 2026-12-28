@@ -95,19 +95,20 @@ final class PressFeedbackHostedTests: XCTestCase {
     }
 
     func testActivatingTheTickOfAnItemCardDoesNotOpenTheEditor() throws {
-        var toggles = 0
+        var ticks = 0
         var edits = 0
         let item = ShoppingItem(id: "a", name: "Milk", quantity: "1")
-        let hosted = HostedView(ItemCardView(item: item, onToggle: { toggles += 1 }, onEdit: { edits += 1 }))
+        let hosted = HostedView(ItemCardView(item: item, isPickedUp: false, onTick: { ticks += 1 },
+                                             onEdit: { edits += 1 }))
 
         let tickLabel = String(localized: .itemMarkNamedPickedUp("Milk"))
         XCTAssertTrue(try XCTUnwrap(hosted.element(labelled: tickLabel)).accessibilityActivate())
-        XCTAssertEqual(toggles, 1)
+        XCTAssertEqual(ticks, 1)
         XCTAssertEqual(edits, 0)
 
         let name = try XCTUnwrap(hosted.elements.first { $0.accessibilityLabel == "Milk" })
         XCTAssertTrue(name.accessibilityActivate())
-        XCTAssertEqual(toggles, 1)
+        XCTAssertEqual(ticks, 1)
         XCTAssertEqual(edits, 1)
     }
 }

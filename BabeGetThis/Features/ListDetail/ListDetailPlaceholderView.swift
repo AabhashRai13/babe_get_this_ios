@@ -47,6 +47,7 @@ private struct ListDetailScreen: View {
     @State private var chrome: ListDetailChromeModel
     @State private var leaveGuard: ListLeaveGuard
     @Environment(\.leaveAuthFromList) private var leaveAuthFromList
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let makeVoiceViewModel: () -> VoiceCaptureViewModel
 
     /// `models` come from `AppContainer.makeListDetailModels(forList:)`, which wires their analytics.
@@ -177,7 +178,7 @@ private struct ListDetailScreen: View {
             }
             .padding(.bottom, AppMetrics.buttonHeight + AppMetrics.screenPadding * 2)
         }
-        .animation(.easeOut(duration: 0.25), value: model.items)
+        .animation(ListDetailMotion.rowMove(reduceMotion: reduceMotion), value: model.items)
         .animation(.easeOut(duration: 0.25), value: model.undoMessage)
         .animation(.easeOut(duration: 0.25), value: model.errorMessage)
         .navigationTitle(list.name)
@@ -256,10 +257,11 @@ private struct ListDetailScreen: View {
                     if model.undoMessage != nil { scheduleUndoDismissal() }
                 }
             })
-        return actions.card(for: item) {
-            ItemCardView(item: item, onToggle: {
+        let isPickedUp = model.isShownPickedUp(item)
+        return actions.card(isPickedUp: isPickedUp) {
+            ItemCardView(item: item, isPickedUp: isPickedUp, onTick: {
                 SystemHapticPlayer().play(.light)
-                actions.onToggle()
+                model.tick(item.id)
             }, onEdit: actions.onEdit)
         }
         .plainRow(bottom: 8)

@@ -167,18 +167,18 @@ struct ItemCardActions {
         ItemCardActions(onToggle: { model.tick(item.id) }, onEdit: onEdit, onDelete: onDelete)
     }
 
-    /// The swipeable card the screen shows for `item`: swipe right toggles, swipe left deletes.
-    /// The screen and the tests both build the row through here.
+    /// The swipeable card the screen shows for an item that looks `isPickedUp`: swipe right
+    /// toggles, swipe left deletes. The screen and the tests both build the row through here.
     @MainActor
-    func card<Content: View>(for item: ShoppingItem, haptics: any HapticPlaying = SystemHapticPlayer(),
+    func card<Content: View>(isPickedUp: Bool, haptics: any HapticPlaying = SystemHapticPlayer(),
                              @ViewBuilder content: () -> Content) -> SwipeableCard<Content> {
         // SwipeableCard plays the swipe's own haptic; the tick circle plays its own.
         SwipeableCard(
             onSwipeLeft: onDelete,
             onSwipeRight: onToggle,
-            rightIcon: item.isPickedUp ? "arrow.uturn.backward" : "checkmark",
+            rightIcon: isPickedUp ? "arrow.uturn.backward" : "checkmark",
             leftActionName: .actionDelete,
-            rightActionName: item.isPickedUp ? .itemMarkNotPickedUp : .itemMarkPickedUp,
+            rightActionName: isPickedUp ? .itemMarkNotPickedUp : .itemMarkPickedUp,
             haptics: haptics,
             content: content)
     }
@@ -188,48 +188,40 @@ struct ItemCardActions {
 /// Tapping the card (not the circle) opens the editor.
 struct ItemCardView: View {
     let item: ShoppingItem
-    let onToggle: () -> Void
+    /// The look. `item.isPickedUp` lags behind it while a tick is pending.
+    let isPickedUp: Bool
+    let onTick: () -> Void
     var onEdit: () -> Void = {}
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .center, spacing: 7) {
-            Button(action: onToggle) {
-                ZStack {
-                    Circle()
-                        .fill(item.isPickedUp ? AppColors.primary : AppColors.surface)
-                    if item.isPickedUp {
-                        Image(systemName: "checkmark")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(AppColors.onPrimary)
-                    } else {
-                        Circle().strokeBorder(AppColors.outline, lineWidth: 1)
-                    }
-                }
-                .frame(width: 30, height: 30)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            Button(action: onTick) {
+                TickCircle(isPickedUp: isPickedUp)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .padding(.leading, -7)
-            .accessibilityLabel(item.isPickedUp ? Text(.itemMarkNamedNotPickedUp(item.name))
-                                                : Text(.itemMarkNamedPickedUp(item.name)))
+            .accessibilityLabel(isPickedUp ? Text(.itemMarkNamedNotPickedUp(item.name))
+                                           : Text(.itemMarkNamedPickedUp(item.name)))
             // Its own container, or the card's default action would replace the tick's for VoiceOver.
             .accessibilityElement(children: .contain)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.name)
-                    .font(.body.weight(item.isPickedUp ? .regular : .medium))
-                    .strikethrough(item.isPickedUp)
-                    .foregroundStyle(AppColors.textPrimary.opacity(item.isPickedUp ? 0.45 : 1))
+                    .font(.body.weight(isPickedUp ? .regular : .medium))
+                    .strikethrough(isPickedUp)
+                    .foregroundStyle(AppColors.textPrimary.opacity(isPickedUp ? 0.45 : 1))
                     .lineLimit(typeSize.nameLineLimit)
                 if let note = item.note, !note.isEmpty {
                     Text(note)
                         .font(.footnote.italic())
-                        .foregroundStyle(AppColors.textSecondary.opacity(item.isPickedUp ? 0.5 : 1))
+                        .foregroundStyle(AppColors.textSecondary.opacity(isPickedUp ? 0.5 : 1))
                         .lineLimit(2)
                 }
-                if !item.isPickedUp {
+                if !isPickedUp {
                     HStack(spacing: 6) {
                         if !item.quantity.isEmpty {
                             ChipView(text: String(localized: .shoppingItemsQuantityChip(item.quantity)),
@@ -247,14 +239,53 @@ struct ItemCardView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .cardSurface(item.isPickedUp ? AppColors.surfaceContainer : AppColors.surfaceContainerLow,
+        .cardSurface(isPickedUp ? AppColors.surfaceContainer : AppColors.surfaceContainerLow,
                      radius: AppMetrics.tileRadius,
-                     elevation: item.isPickedUp ? .flat : .card,
-                     isBordered: !item.isPickedUp)
-        .animation(.easeOut(duration: 0.22), value: item.isPickedUp)
+                     elevation: isPickedUp ? .flat : .card,
+                     isBordered: !isPickedUp)
+        .animation(ListDetailMotion.tickFade(reduceMotion: reduceMotion), value: isPickedUp)
         .contentShape(RoundedRectangle(cornerRadius: AppMetrics.tileRadius, style: .continuous))
         .pressFeedback(onTap: onEdit)
         .accessibilityAction(named: Text(.actionEdit), onEdit)
+    }
+}
+
+/// The round tick of an item card. It pops whenever its look changes.
+private struct TickCircle: View {
+    let isPickedUp: Bool
+    @State private var scale: CGFloat = 1
+    @State private var popTask: Task<Void, Never>?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(isPickedUp ? AppColors.primary : AppColors.surface)
+            if isPickedUp {
+                Image(systemName: "checkmark")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(AppColors.onPrimary)
+            } else {
+                Circle().strokeBorder(AppColors.outline, lineWidth: 1)
+            }
+        }
+        .frame(width: 30, height: 30)
+        .scaleEffect(scale)
+        .onChange(of: isPickedUp) { pop() }
+    }
+
+    private func pop() {
+        popTask?.cancel()
+        scaleCircle(to: ListDetailMotion.tickPeakScale(reduceMotion: reduceMotion))
+        popTask = Task {
+            try? await Task.sleep(for: ListDetailMotion.tickPeakHold)
+            guard !Task.isCancelled else { return }
+            scaleCircle(to: 1)
+        }
+    }
+
+    private func scaleCircle(to newScale: CGFloat) {
+        withAnimation(ListDetailMotion.tickPop(reduceMotion: reduceMotion)) { scale = newScale }
     }
 }
 
