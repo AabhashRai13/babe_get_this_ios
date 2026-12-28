@@ -19,6 +19,18 @@ enum AppMetrics {
     static let buttonHeight: CGFloat = 56
     static let listTileSize: CGFloat = 48
 
+    static let sheetRadius: CGFloat = 28
+    static let sheetPadding: CGFloat = 24
+    static let sheetSpacing: CGFloat = 16
+    /// What a large sheet leaves above itself.
+    static let sheetTopGap: CGFloat = 10
+
+    static let fieldMinHeight: CGFloat = 52
+    static let fieldPadding: CGFloat = 12
+    static let fieldLabelSpacing: CGFloat = 4
+    static let fieldBorderWidth: CGFloat = 1
+    static let fieldBorderOpacity: Double = 0.5
+
     /// Round FAB (the list detail voice FAB, Android `SmallFloatingActionButton`). Android's is
     /// 40dp; 48 keeps the iOS 44pt minimum touch target.
     static let smallFABSize: CGFloat = 48

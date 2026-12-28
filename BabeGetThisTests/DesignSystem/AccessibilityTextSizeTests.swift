@@ -9,11 +9,6 @@ import XCTest
 final class AccessibilityTextSizeTests: XCTestCase {
     private let longName = "Groceries for the long weekend away"
 
-    private func size<V: View>(of view: V, at type: DynamicTypeSize, width: CGFloat = 370) -> CGSize {
-        let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, type))
-        return host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-    }
-
     private func title3PointSize(at category: UIContentSizeCategory) -> CGFloat {
         UIFont.preferredFont(forTextStyle: .title3,
                              compatibleWith: UITraitCollection(preferredContentSizeCategory: category)).pointSize
