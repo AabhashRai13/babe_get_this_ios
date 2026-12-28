@@ -36,7 +36,7 @@ private struct ActivityShareSheet: UIViewControllerRepresentable {
 /// List detail screen: progress, active items grouped by shop then category, completed items,
 /// all live from the database. An empty list shows the first-item prompt instead
 /// (Android `ShoppingItemsScreen`).
-private struct ListDetailScreen: View {
+struct ListDetailScreen: View {
     let list: ShoppingListSummary
     @State private var model: ListDetailViewModel
     @Environment(AppContainer.self) private var container

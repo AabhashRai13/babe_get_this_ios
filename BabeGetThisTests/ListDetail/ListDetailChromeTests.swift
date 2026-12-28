@@ -186,4 +186,47 @@ final class ListDetailChromeTests: XCTestCase {
         XCTAssertNil(chrome.sheets.presented)
         XCTAssertFalse(chrome.sheets.isBusy)
     }
+
+    // MARK: Share live next to the routed sheets
+
+    func testACodeThatArrivesWhileAddItemIsUpWaitsUntilItHasClosed() async {
+        let chrome = sharingChrome()
+        chrome.perform(.shareLive)
+        chrome.addItemTapped()
+        await chrome.shareTask?.value
+        XCTAssertFalse(chrome.isShareLivePresented)
+
+        chrome.sheetSwipedAway()
+        XCTAssertFalse(chrome.isShareLivePresented, "add item is still sliding away")
+
+        chrome.sheetDidDismiss()
+        XCTAssertTrue(chrome.isShareLivePresented)
+        XCTAssertEqual(chrome.shareLive?.shareCode, "ABC234")
+    }
+
+    func testACodeThatArrivesWhileVoiceHandsOffWaitsForAddItemToo() async {
+        let chrome = sharingChrome()
+        chrome.perform(.shareLive)
+        chrome.voiceFabTapped()
+        chrome.typeInsteadOfVoice()
+        await chrome.shareTask?.value
+        XCTAssertFalse(chrome.isShareLivePresented)
+
+        chrome.sheetDidDismiss()
+        XCTAssertEqual(chrome.sheets.presented, .addItem)
+        XCTAssertFalse(chrome.isShareLivePresented)
+
+        chrome.sheetSwipedAway()
+        chrome.sheetDidDismiss()
+        XCTAssertTrue(chrome.isShareLivePresented)
+    }
+
+    private func sharingChrome() -> ListDetailChromeModel {
+        let signedIn = { AuthState.authenticated(userId: "u1") }
+        let shareLive = ShareLiveViewModel(listId: "L1", authState: signedIn, sharer: CodeSharer(),
+                                           analytics: NoopListDetailAnalytics(), reportError: { _ in },
+                                           copyToClipboard: { _ in })
+        return ListDetailChromeModel(listName: "Groceries", authState: signedIn,
+                                     haptics: RecordingHaptics(), shareLive: shareLive)
+    }
 }

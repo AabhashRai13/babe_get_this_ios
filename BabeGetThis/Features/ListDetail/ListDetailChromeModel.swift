@@ -62,10 +62,10 @@ final class ListDetailChromeModel {
     @ObservationIgnored let shareLive: ShareLiveViewModel?
     /// The running share, so a second tap doesn't start another.
     @ObservationIgnored private(set) var shareTask: Task<Void, Never>?
-    /// The Share live sheet is up: only once the share has produced a code, as Android's dialog.
-    /// Closing it drops the code.
+    /// The Share live sheet is up: only once the share has produced a code, as Android's dialog,
+    /// and only once no routed sheet is up. Closing it drops the code.
     var isShareLivePresented: Bool {
-        get { shareLive?.isCodeDialogPresented ?? false }
+        get { shareLive?.isCodeDialogPresented == true && !sheets.isBusy }
         set { if !newValue { shareLive?.dismissShareCode() } }
     }
     /// Text handed to the system share sheet; nil when it isn't showing.
