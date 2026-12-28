@@ -40,8 +40,6 @@ private struct ListDetailScreen: View {
     let list: ShoppingListSummary
     @State private var model: ListDetailViewModel
     @Environment(AppContainer.self) private var container
-    @State private var showingAdd = false
-    @State private var editingItem: ShoppingItem?
     @State private var undoTask: Task<Void, Never>?
     @State private var errorTask: Task<Void, Never>?
     @State private var chrome: ListDetailChromeModel
@@ -49,6 +47,8 @@ private struct ListDetailScreen: View {
     @Environment(\.leaveAuthFromList) private var leaveAuthFromList
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let makeVoiceViewModel: () -> VoiceCaptureViewModel
+
+    private static let snackbarMotion = Animation.easeOut(duration: 0.25)
 
     /// `models` come from `AppContainer.makeListDetailModels(forList:)`, which wires their analytics.
     init(list: ShoppingListSummary, models: ListDetailModels,
@@ -70,7 +70,7 @@ private struct ListDetailScreen: View {
             if !model.hasLoaded {
                 Color.clear
             } else if model.isEmpty {
-                FirstItemPromptView { showingAdd = true }
+                FirstItemPromptView { chrome.addItemTapped() }
             } else {
                 itemList
             }
@@ -92,7 +92,7 @@ private struct ListDetailScreen: View {
                 // The empty state has its own "Add first item" button (Android hides the FAB too).
                 if model.hasLoaded && !model.isEmpty {
                     Button {
-                        showingAdd = true
+                        chrome.addItemTapped()
                     } label: {
                         Label(.add, systemImage: "plus")
                     }
@@ -101,14 +101,6 @@ private struct ListDetailScreen: View {
                 }
             }
             .padding(AppMetrics.screenPadding)
-        }
-        .overlay {
-            if let prompt = chrome.authPrompt {
-                AuthPromptDialog(content: prompt,
-                                 onLogin: { chrome.promptSignIn() },
-                                 onRegister: { chrome.promptCreateAccount() },
-                                 onDismiss: { chrome.dismissAuthPrompt() })
-            }
         }
         .toolbar {
             // The bar drops its own inline title when this screen is pushed just after a sheet
@@ -127,25 +119,17 @@ private struct ListDetailScreen: View {
                 }
             }
         }
-        .sheet(item: $chrome.authRoute) { route in
-            // NAV-03: Close and success both pop this screen to the lists, like Android.
-            AuthSheet(initialRoute: route, below: .list) { exit in
-                chrome.authRoute = nil
-                leaveAuthFromList(exit)
-            }
+        .sheet(item: presentedSheet, onDismiss: { chrome.sheetDidDismiss() }) { sheet in
+            content(of: sheet)
+                // The screen's own snackbar can't show over a sheet.
+                .overlay(alignment: .bottom) {
+                    if chrome.sheets.presented == sheet {
+                        errorSnackbar.padding(.bottom, AppMetrics.screenPadding)
+                    }
+                }
+                .animation(Self.snackbarMotion, value: model.errorMessage)
         }
-        .sheet(isPresented: $chrome.isVoicePresented) {
-            VoiceCaptureSheet(
-                viewModel: makeVoiceViewModel(),
-                persist: { [model, repository = container.listRepository] in
-                    await model.addItemsWithVoice($0, using: repository)
-                },
-                onDismiss: { chrome.isVoicePresented = false },
-                onSwitchToType: {
-                    chrome.isVoicePresented = false
-                    showingAdd = true
-                })
-        }
+        .sheetDismissalWatchdog(isDismissing: chrome.sheets.isDismissing) { chrome.sheetDidDismiss() }
         .sheet(isPresented: $chrome.isShareLivePresented) {
             if let shareLive = chrome.shareLive {
                 ShareLiveSheet(viewModel: shareLive, onDone: { chrome.isShareLivePresented = false })
@@ -161,10 +145,7 @@ private struct ListDetailScreen: View {
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if let message = model.errorMessage {
-                    Snackbar(message: message)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+                if !chrome.sheets.isBusy { errorSnackbar }
                 if let message = model.undoMessage {
                     UndoSnackbar(message: message) {
                         undoTask?.cancel()
@@ -179,18 +160,10 @@ private struct ListDetailScreen: View {
             .padding(.bottom, AppMetrics.buttonHeight + AppMetrics.screenPadding * 2)
         }
         .animation(ListDetailMotion.rowMove(reduceMotion: reduceMotion), value: model.items)
-        .animation(.easeOut(duration: 0.25), value: model.undoMessage)
-        .animation(.easeOut(duration: 0.25), value: model.errorMessage)
+        .animation(Self.snackbarMotion, value: model.undoMessage)
+        .animation(Self.snackbarMotion, value: model.errorMessage)
         .navigationTitle(list.name)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showingAdd) {
-            AddItemSheet(categorySource: container.categoryPickerSource) { await model.add($0, picker: $1) }
-        }
-        .sheet(item: $editingItem) { item in
-            AddItemSheet(editing: item, categorySource: container.categoryPickerSource) {
-                await model.edit(item.id, with: $0, picker: $1)
-            }
-        }
         .task { await model.observeItems() }
         // Live sync while open (RT-03); SwiftUI cancels it, closing any channel, when the screen goes.
         .task(id: list.id) {
@@ -208,6 +181,59 @@ private struct ListDetailScreen: View {
                 try? await Task.sleep(for: SnackbarDuration.short)
                 if !Task.isCancelled { model.errorMessage = nil }
             }
+        }
+    }
+
+    private var presentedSheet: Binding<ListDetailSheet?> {
+        Binding(get: { chrome.sheets.presented },
+                set: { if $0 == nil { chrome.sheetSwipedAway() } })
+    }
+
+    @ViewBuilder
+    private func content(of sheet: ListDetailSheet) -> some View {
+        switch sheet {
+        case .authPrompt(let prompt): authPromptSheet(prompt)
+        case .auth(let route): authSheet(route)
+        case .voice: voiceSheet
+        case .addItem:
+            AddItemSheet(categorySource: container.categoryPickerSource) { await model.add($0, picker: $1) }
+        case .editItem(let item):
+            AddItemSheet(editing: item, categorySource: container.categoryPickerSource) {
+                await model.edit(item.id, with: $0, picker: $1)
+            }
+        }
+    }
+
+    private func authPromptSheet(_ prompt: AuthPromptContent) -> some View {
+        AuthPromptDialog(content: prompt,
+                         onLogin: { chrome.promptSignIn() },
+                         onRegister: { chrome.promptCreateAccount() },
+                         onDismiss: { chrome.dismissAuthPrompt() })
+    }
+
+    /// NAV-03: Close and success both pop this screen to the lists, like Android.
+    private func authSheet(_ route: ListDetailChromeModel.AuthRoute) -> some View {
+        AuthSheet(initialRoute: route, below: .list) { exit in
+            chrome.authRoute = nil
+            leaveAuthFromList(exit)
+        }
+    }
+
+    private var voiceSheet: some View {
+        VoiceCaptureSheet(
+            viewModel: makeVoiceViewModel(),
+            persist: { [model, repository = container.listRepository] in
+                await model.addItemsWithVoice($0, using: repository)
+            },
+            onDismiss: { chrome.isVoicePresented = false },
+            onSwitchToType: { chrome.typeInsteadOfVoice() })
+    }
+
+    @ViewBuilder
+    private var errorSnackbar: some View {
+        if let message = model.errorMessage {
+            Snackbar(message: message)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -250,7 +276,7 @@ private struct ListDetailScreen: View {
     private func itemRow(_ item: ShoppingItem) -> some View {
         let actions = ItemCardActions.forItem(
             item, in: model,
-            onEdit: { editingItem = item },
+            onEdit: { chrome.edit(item) },
             onDelete: {
                 Task {
                     await model.delete(item.id)

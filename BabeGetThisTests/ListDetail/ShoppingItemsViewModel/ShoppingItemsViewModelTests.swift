@@ -314,9 +314,9 @@ final class ShoppingItemsViewModelTests: XCTestCase {
         XCTAssertTrue(source.updated.isEmpty)
     }
 
-    // Adapted from Android 409 ("editItem on success clears the editingItem state"): iOS keeps
-    // `editingItem` in the screen's SwiftUI state, which closes the sheet when `edit` returns
-    // true. This checks that return value and the write, not the sheet state.
+    // Adapted from Android 409 ("editItem on success clears the editingItem state"): the iOS
+    // sheet closes itself when `edit` returns true. This checks that return value and the
+    // write, not the sheet state.
     func testASuccessfulEditReturnsTrueSoTheSheetCanClose() async {
         let vm = buildViewModel()
         await emit([item("1")], to: vm)
@@ -459,9 +459,8 @@ final class ShoppingItemsViewModelTests: XCTestCase {
     // MARK: Dialog state
     //
     // Adapted from Android 690 ("add dialog opens and dismisses") and 701 ("edit dialog holds
-    // the item being edited"): iOS keeps which sheet is up (`showingAdd`, `editingItem`) in the
-    // screen's SwiftUI state, which unit tests can't reach. These cover what the models own
-    // instead: a blank add draft can't be saved, and the edit draft starts from the item.
+    // the item being edited"): which sheet is up belongs to `ListDetailChromeModel`, so
+    // `ListDetailChromeTests` covers opening and dismissing. These cover the drafts: a blank add draft can't be saved, and the edit draft starts from the item.
     // docs/PARITY.md (DET-14) lists them as adapted.
 
     func testABlankAddDraftCannotBeSaved() async {

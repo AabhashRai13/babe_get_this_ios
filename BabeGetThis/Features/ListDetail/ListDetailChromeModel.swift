@@ -25,8 +25,28 @@ enum ListDetailTopBarAction: String, CaseIterable, Identifiable, Equatable {
     }
 }
 
-/// Chrome state of the list detail screen: the voice FAB's sign-in gate and the top-bar
-/// actions (Android `ShoppingItemsScreen` FABs and top bar, DET-10, DET-11).
+/// The sheets the list detail screen routes. One is up at a time. The Share live sheet and the
+/// system share sheet present themselves: neither is chained to another sheet.
+enum ListDetailSheet: Identifiable, Equatable {
+    case authPrompt(AuthPromptContent)
+    case auth(ListDetailChromeModel.AuthRoute)
+    case voice
+    case addItem
+    case editItem(ShoppingItem)
+
+    var id: String {
+        switch self {
+        case .authPrompt(let content): "authPrompt.\(content.title)"
+        case .auth(let route): "auth.\(route.id)"
+        case .voice: "voice"
+        case .addItem: "addItem"
+        case .editItem(let item): "editItem.\(item.id)"
+        }
+    }
+}
+
+/// Chrome state of the list detail screen: its sheets, the voice FAB's sign-in gate and the
+/// top-bar actions (Android `ShoppingItemsScreen` FABs and top bar, DET-10, DET-11).
 @MainActor
 @Observable
 final class ListDetailChromeModel {
@@ -37,12 +57,7 @@ final class ListDetailChromeModel {
     @ObservationIgnored private let authState: () -> AuthState
     @ObservationIgnored private let haptics: any HapticPlaying
 
-    /// The sign-in prompt for a gated feature, nil when none is showing.
-    private(set) var authPrompt: AuthPromptContent?
-    /// Where the prompt sends a guest.
-    var authRoute: AuthRoute?
-    /// The voice capture sheet is up (signed-in accounts only).
-    var isVoicePresented = false
+    private(set) var sheets = SheetHandoff<ListDetailSheet>()
     /// The share-live flow; nil where the screen has none (tests of the other chrome).
     @ObservationIgnored let shareLive: ShareLiveViewModel?
     /// The running share, so a second tap doesn't start another.
@@ -81,9 +96,9 @@ final class ListDetailChromeModel {
     func voiceFabTapped() {
         haptics.play(.medium)
         if isAuthenticated {
-            isVoicePresented = true
+            sheets.present(.voice)
         } else {
-            authPrompt = .voice
+            sheets.present(.authPrompt(.voice))
         }
     }
 
@@ -100,7 +115,7 @@ final class ListDetailChromeModel {
     /// before the share reached the server, gets the share sign-in prompt instead.
     private func shareLiveTapped() {
         guard isAuthenticated else {
-            authPrompt = .share
+            sheets.present(.authPrompt(.share))
             return
         }
         guard let shareLive, shareTask == nil else { return }
@@ -109,7 +124,7 @@ final class ListDetailChromeModel {
             guard let self else { return }
             if shareLive.showsAuthPrompt {
                 shareLive.dismissAuthPrompt()
-                authPrompt = .share
+                sheets.present(.authPrompt(.share))
             }
             shareTask = nil
         }
@@ -123,15 +138,58 @@ final class ListDetailChromeModel {
     /// without SwiftUI noticing, so this clears the text and the next share presents again.
     func shareSheetFinished() { sharedText = nil }
 
-    func dismissAuthPrompt() { authPrompt = nil }
+    // MARK: - Sheets
 
-    func promptSignIn() {
-        authPrompt = nil
-        authRoute = .login
+    func sheetSwipedAway() { sheets.swipedAway() }
+
+    func sheetDidDismiss() { sheets.didDismiss() }
+
+    /// Leaves any other sheet alone: a sheet that already handed off may still report its closing.
+    private func dismiss(_ sheet: ListDetailSheet?) {
+        guard let sheet, sheets.isRequested(sheet) else { return }
+        sheets.dismiss()
     }
 
-    func promptCreateAccount() {
-        authPrompt = nil
-        authRoute = .register
+    func addItemTapped() { sheets.present(.addItem) }
+
+    func edit(_ item: ShoppingItem) { sheets.present(.editItem(item)) }
+
+    /// Voice capture (signed-in accounts only).
+    var isVoicePresented: Bool {
+        get { sheets.isRequested(.voice) }
+        set {
+            if newValue {
+                sheets.present(.voice)
+            } else {
+                dismiss(.voice)
+            }
+        }
     }
+
+    func typeInsteadOfVoice() { sheets.present(.addItem) }
+
+    /// The sign-in prompt for a gated feature, nil when none is showing.
+    var authPrompt: AuthPromptContent? {
+        if case .authPrompt(let content) = sheets.requested { content } else { nil }
+    }
+
+    func dismissAuthPrompt() { dismiss(authPrompt.map(ListDetailSheet.authPrompt)) }
+
+    /// Where the prompt sends a guest.
+    var authRoute: AuthRoute? {
+        get { if case .auth(let route) = sheets.requested { route } else { nil } }
+        set {
+            if let newValue {
+                sheets.present(.auth(newValue))
+            } else {
+                dismiss(authRoute.map(ListDetailSheet.auth))
+            }
+        }
+    }
+
+    /// The prompt's "Sign in": Login follows the prompt.
+    func promptSignIn() { authRoute = .login }
+
+    /// The prompt's "Create account": Register follows the prompt.
+    func promptCreateAccount() { authRoute = .register }
 }

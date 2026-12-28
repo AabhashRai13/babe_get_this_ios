@@ -121,4 +121,69 @@ final class ListDetailChromeTests: XCTestCase {
         model.perform(.shareAsText)
         XCTAssertNotNil(model.sharedText)
     }
+
+    // MARK: One sheet at a time
+
+    func testAGuestsMicOpensThePromptAndSignInFollowsIt() {
+        let chrome = makeModel(.unauthenticated)
+        chrome.voiceFabTapped()
+        XCTAssertEqual(chrome.sheets.presented, .authPrompt(.voice))
+        chrome.promptSignIn()
+        XCTAssertNil(chrome.sheets.presented)
+        XCTAssertEqual(chrome.sheets.pending, .auth(.login))
+        chrome.sheetDidDismiss()
+        XCTAssertEqual(chrome.sheets.presented, .auth(.login))
+    }
+
+    // The prompt's buttons report its closing before they ask for the next screen.
+    func testCreateAccountFollowsASharePromptThatClosedItselfFirst() {
+        let chrome = makeModel(.unauthenticated)
+        chrome.perform(.shareLive)
+        chrome.dismissAuthPrompt()
+        chrome.promptCreateAccount()
+        chrome.sheetDidDismiss()
+        XCTAssertEqual(chrome.sheets.presented, .auth(.register))
+    }
+
+    func testDismissingThePromptOpensNothing() {
+        let chrome = makeModel(.unauthenticated)
+        chrome.voiceFabTapped()
+        chrome.dismissAuthPrompt()
+        chrome.sheetDidDismiss()
+        XCTAssertNil(chrome.sheets.presented)
+        XCTAssertFalse(chrome.sheets.isBusy)
+    }
+
+    func testTypeInsteadHandsVoiceOffToAddItem() {
+        let chrome = makeModel(.authenticated(userId: "u1"))
+        chrome.voiceFabTapped()
+        chrome.typeInsteadOfVoice()
+        chrome.sheetDidDismiss()
+        XCTAssertEqual(chrome.sheets.presented, .addItem)
+    }
+
+    func testAVoiceSheetThatReportsClosingAfterTheHandoffDoesNotCancelAddItem() {
+        let chrome = makeModel(.authenticated(userId: "u1"))
+        chrome.voiceFabTapped()
+        chrome.typeInsteadOfVoice()
+        chrome.isVoicePresented = false
+        chrome.sheetDidDismiss()
+        XCTAssertEqual(chrome.sheets.presented, .addItem)
+    }
+
+    func testEditingOpensTheEditorForThatItem() {
+        let chrome = makeModel(.authenticated(userId: "u1"))
+        let milk = ShoppingItem(id: "a", name: "Milk", quantity: "1")
+        chrome.edit(milk)
+        XCTAssertEqual(chrome.sheets.presented, .editItem(milk))
+    }
+
+    func testSwipingAddItemAwayOpensNothing() {
+        let chrome = makeModel(.authenticated(userId: "u1"))
+        chrome.addItemTapped()
+        chrome.sheetSwipedAway()
+        chrome.sheetDidDismiss()
+        XCTAssertNil(chrome.sheets.presented)
+        XCTAssertFalse(chrome.sheets.isBusy)
+    }
 }

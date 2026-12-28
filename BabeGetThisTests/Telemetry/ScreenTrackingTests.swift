@@ -152,11 +152,15 @@ final class ScreenTrackingTests: XCTestCase {
     }
 
     /// Waits (up to 5 s) for an element with this accessibility label anywhere in the window,
-    /// sheets included, and activates it as VoiceOver would.
-    private func tap(_ name: String, file: StaticString = #filePath, line: UInt = #line) async throws {
+    /// sheets included, and activates it as VoiceOver would. While a push or a sheet is still
+    /// animating, the screen behind can show the same label: `identifier` tells the two apart.
+    private func tap(_ name: String, identifier: String? = nil, file: StaticString = #filePath, line: UInt = #line) async throws {
         let window = try XCTUnwrap(window)
         func find() -> NSObject? {
-            HostedView.elements(under: window).first { $0.accessibilityLabel == name }
+            HostedView.elements(under: window).first {
+                $0.accessibilityLabel == name
+                    && (identifier == nil || $0.value(forKey: "accessibilityIdentifier") as? String == identifier)
+            }
         }
         for _ in 0..<500 where find() == nil {
             try? await Task.sleep(for: .milliseconds(10))
@@ -177,7 +181,7 @@ final class ScreenTrackingTests: XCTestCase {
         await waitForScreen(.shoppingItems)
 
         try await tap(String(localized: .voiceAdd))
-        try await tap(AuthPromptContent.confirmTitle)
+        try await tap(AuthPromptContent.confirmTitle, identifier: "authPrompt.login")
         await waitForScreen(.login)
         try await tap(String(localized: .close))
 
