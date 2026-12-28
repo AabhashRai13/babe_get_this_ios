@@ -164,7 +164,7 @@ struct ItemCardActions {
     @MainActor
     static func forItem(_ item: ShoppingItem, in model: ListDetailViewModel,
                         onEdit: @escaping () -> Void, onDelete: @escaping () -> Void) -> ItemCardActions {
-        ItemCardActions(onToggle: { Task { await model.toggle(item.id) } }, onEdit: onEdit, onDelete: onDelete)
+        ItemCardActions(onToggle: { model.tick(item.id) }, onEdit: onEdit, onDelete: onDelete)
     }
 
     /// The swipeable card the screen shows for `item`: swipe right toggles, swipe left deletes.

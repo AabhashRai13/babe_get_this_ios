@@ -28,8 +28,9 @@ final class ItemCardTests: XCTestCase {
     func testSwipeRightTogglesPickedUp() async {
         let source = FakeListDetailItemsSource()
         let haptics = RecordingHapticPlayer()
+        let clock = ManualClock()
         let vm = ListDetailViewModel(listId: "L1", source: source,
-                                     analytics: NoopListDetailAnalytics(), haptics: haptics)
+                                     analytics: NoopListDetailAnalytics(), haptics: haptics, clock: clock)
         let observation = Task { await vm.observeItems() }
         defer { observation.cancel() }
         source.send([TestData.storedItem("a")])
@@ -44,6 +45,7 @@ final class ItemCardTests: XCTestCase {
 
         // A drag past the 56pt threshold, released slowly.
         controller.end(translation: 80, velocity: 0)
+        clock.advance(by: TickMoment.settleDelay)
         await listDetailEventually { source.toggled.count == 1 }
         XCTAssertEqual(source.toggled.first?.itemId, "a")
         XCTAssertEqual(source.toggled.first?.isPickedUp, true)

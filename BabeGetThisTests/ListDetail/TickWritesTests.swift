@@ -215,25 +215,8 @@ final class TickWritesTests: XCTestCase {
         heldWrites.removeFirst().resume(returning: succeeding)
     }
 
-    /// Sleeping hops off the main actor, so yielding alone cannot tell when a worker has got as
-    /// far as it can. Being blocked can be seen; the extra yields then let any wrong extra work show.
     private func settle(file: StaticString = #filePath, line: UInt = #line) async {
-        let timeout = ContinuousClock.now + .seconds(10)
-        var quietYields = 0
-        while quietYields < 50 {
-            guard ContinuousClock.now < timeout else {
-                return XCTFail("the workers never settled", file: file, line: line)
-            }
-            await Task.yield()
-            quietYields = everyWorkerIsBlocked ? quietYields + 1 : 0
-        }
-    }
-
-    /// Each pending item is either asleep on the clock or held in a write.
-    private var everyWorkerIsBlocked: Bool {
-        let running = madeTicks.compactMap(\.ticks).filter { !$0.isIdle }
-        let pendingItems = running.reduce(0) { $0 + $1.moments.count }
-        return running.allSatisfy { !$0.moments.isEmpty }
-            && pendingItems == clock.sleeperCount + heldWrites.count
+        await settleTicks({ madeTicks.compactMap(\.ticks) }, on: clock, heldWrites: { heldWrites.count },
+                          file: file, line: line)
     }
 }

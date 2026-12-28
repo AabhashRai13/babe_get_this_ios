@@ -16,6 +16,11 @@ final class FakeListDetailItemsSource: ListDetailItemsSource, @unchecked Sendabl
     var deleteResult: Result<Void, AppError> = .success(())
     var restoreResult: Result<Void, AppError> = .success(())
 
+    /// While on, every toggle suspends until `releaseToggle` gives it a result.
+    var holdsToggles = false
+    private var heldToggles: [CheckedContinuation<Result<Void, AppError>, Never>] = []
+    var heldToggleCount: Int { locked { heldToggles.count } }
+
     private(set) var added: [(name: String, quantity: String, categoryId: String?, shop: String?, note: String?)] = []
     private(set) var toggled: [(itemId: String, isPickedUp: Bool)] = []
     private(set) var updated: [StoredShoppingItem] = []
@@ -50,10 +55,18 @@ final class FakeListDetailItemsSource: ListDetailItemsSource, @unchecked Sendabl
     }
 
     func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<Void, AppError> {
-        locked {
-            toggled.append((itemId, isPickedUp))
-            return toggleResult
+        locked { toggled.append((itemId, isPickedUp)) }
+        guard holdsToggles else { return toggleResult }
+        return await withCheckedContinuation { continuation in
+            locked { heldToggles.append(continuation) }
         }
+    }
+
+    /// Answers the toggle that has been held the longest.
+    func releaseToggle(_ result: Result<Void, AppError> = .success(())) {
+        let oldest = locked { heldToggles.isEmpty ? nil : heldToggles.removeFirst() }
+        guard let oldest else { return XCTFail("no toggle is held") }
+        oldest.resume(returning: result)
     }
 
     func updateItem(_ item: StoredShoppingItem) async throws -> Result<Void, AppError> {
