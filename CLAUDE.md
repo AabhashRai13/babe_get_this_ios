@@ -71,9 +71,12 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
   number and attempt (`41.1`, and `41.2` when that run is re-run), so never rename `testflight.yml`.
 - Secrets live in the GitHub environment `testflight` (only `development` can read them).
   The repo is public: never print a secret in a workflow, never upload the IPA as an artifact.
+- The pipeline's App Store Connect key (`ASC_API_KEY_P8`, `ASC_KEY_ID`) is an upload key: role
+  Developer, enough to upload a build. The key that creates and revokes certificates stays on the
+  owner's Mac and is never stored in GitHub.
 - The Apple Distribution certificate and the profile "Babe Get This App Store" last one year.
-  `scripts/release/setup-signing-secrets.sh` creates them and sets every secret; the pipeline says so
-  when they have expired.
+  `scripts/release/setup-signing-secrets.sh` creates them and sets every secret (it takes both
+  keys); the pipeline says so when they have expired.
 
 ## UI
 - Colours live in the asset catalog (light + dark), ported from Android `ui/theme/Color.kt`.

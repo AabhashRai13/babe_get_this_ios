@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Run on the owner's Mac, about once a year. Creates the Apple Distribution certificate and the
-# App Store profile for com.babegetthis.ios, then stores them, the App Store Connect API key and the
-# production settings as secrets of this repo's GitHub environment "testflight".
+# App Store profile for com.babegetthis.ios, then stores them, the pipeline's App Store Connect API
+# key and the production settings as secrets of this repo's GitHub environment "testflight".
 # Prints names and dates, never values. Needs `gh` signed in with admin rights on the repo.
 #
-# Reads: ASC_KEY_PATH (the AuthKey_<key id>.p8 file, under that name), ASC_KEY_ID, ASC_ISSUER_ID
+# Two API keys of the same team, each an AuthKey_<key id>.p8 file under that name:
+# Reads: ASC_KEY_PATH, ASC_KEY_ID (creates and revokes certificates; it stays on this Mac)
+#        ASC_UPLOAD_KEY_PATH, ASC_UPLOAD_KEY_ID (role Developer: all the pipeline gets, to upload builds)
+#        ASC_ISSUER_ID
 #        SECRETS_XCCONFIG_PATH (default Config/Secrets.xcconfig)
 #        KEEP_SIGNING_FILES_IN (optional folder that also gets the .p12, its password and the
 #        profile, to rehearse a release on this Mac; delete it afterwards)
 set -euo pipefail
-: "${ASC_KEY_PATH:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
+: "${ASC_KEY_PATH:?}" "${ASC_KEY_ID:?}" "${ASC_UPLOAD_KEY_PATH:?}" "${ASC_UPLOAD_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
 SECRETS_XCCONFIG_PATH="${SECRETS_XCCONFIG_PATH:-Config/Secrets.xcconfig}"
 
 BUNDLE_ID="com.babegetthis.ios"
@@ -41,9 +44,15 @@ trap clean_up EXIT
 
 fail() { echo "SETUP FAIL: $1" >&2; exit 1; }
 
+require_key_file() {
+  local variable="$1" path="$2" key_id="$3"
+  [ "$(basename "$path")" = "AuthKey_$key_id.p8" ] && [ -f "$path" ] \
+    || fail "$variable must be an existing file named AuthKey_$key_id.p8"
+}
+
 check_inputs() {
-  [ "$(basename "$ASC_KEY_PATH")" = "AuthKey_$ASC_KEY_ID.p8" ] && [ -f "$ASC_KEY_PATH" ] \
-    || fail "ASC_KEY_PATH must be an existing file named AuthKey_$ASC_KEY_ID.p8"
+  require_key_file ASC_KEY_PATH "$ASC_KEY_PATH" "$ASC_KEY_ID"
+  require_key_file ASC_UPLOAD_KEY_PATH "$ASC_UPLOAD_KEY_PATH" "$ASC_UPLOAD_KEY_ID"
   [ -f "$SECRETS_XCCONFIG_PATH" ] || fail "$SECRETS_XCCONFIG_PATH is missing"
   production_settings >/dev/null || fail "$SECRETS_XCCONFIG_PATH has no PROD_* lines"
   [ -z "${KEEP_SIGNING_FILES_IN:-}" ] || mkdir -p "$KEEP_SIGNING_FILES_IN" \
@@ -134,8 +143,8 @@ production_settings() { grep -E '^(PROD_[A-Z_]+|APP_STORE_ID)[[:space:]]*=' "$SE
 
 # The certificate goes last: once its key is on GitHub, clean_up must not revoke it any more.
 set_github_secrets() {
-  set_secret ASC_API_KEY_P8 < "$ASC_KEY_PATH"
-  printf '%s' "$ASC_KEY_ID" | set_secret ASC_KEY_ID
+  set_secret ASC_API_KEY_P8 < "$ASC_UPLOAD_KEY_PATH"
+  printf '%s' "$ASC_UPLOAD_KEY_ID" | set_secret ASC_KEY_ID
   printf '%s' "$ASC_ISSUER_ID" | set_secret ASC_ISSUER_ID
   production_settings | set_secret PROD_SECRETS_XCCONFIG
   base64 -i "$WORK/app-store.mobileprovision" | set_secret APP_STORE_PROFILE_BASE64
