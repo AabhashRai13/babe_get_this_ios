@@ -8,28 +8,20 @@ import XCTest
 /// OutlinedTextField re-renders from `listName`, so it never shows more than 40).
 @MainActor
 final class CreateListDialogFieldTests: XCTestCase {
-    private var window: UIWindow?
+    private var app: AppHost!
 
     override func tearDown() async throws {
-        window?.isHidden = true
-        window = nil
+        app?.close()
+        app = nil
     }
 
     private func hostDialog(onConfirm: @escaping (CreateListDialogState.Outcome) -> Void = { _ in }) async throws -> UITextField {
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: CreateListDialog(onDismiss: {}, onConfirm: onConfirm))
-        window.makeKeyAndVisible()
-        self.window = window
-        for _ in 0..<100 {
-            if let field = Self.textField(in: window) {
-                field.becomeFirstResponder()
-                await settle()
-                return field
-            }
-            await settle()
-        }
-        throw XCTSkip("the dialog's text field never appeared")
+        app = try await AppHost(hosting: CreateListDialog(onDismiss: {}, onConfirm: onConfirm))
+        await app.waitUntil("the dialog's text field never appeared") { Self.textField(in: app.window) != nil }
+        let field = try XCTUnwrap(Self.textField(in: app.window))
+        field.becomeFirstResponder()
+        await settle()
+        return field
     }
 
     private static func textField(in view: UIView) -> UITextField? {

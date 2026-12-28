@@ -5,69 +5,65 @@ import XCTest
 /// The list detail screen in a window, driven by taps: what SwiftUI really presents.
 @MainActor
 final class ListDetailSheetTests: XCTestCase {
-    private var window: UIWindow!
-
-    override func setUp() async throws {
-        XCTAssertTrue(HostedView.accessibilityEnabled, "could not enable accessibility automation")
-    }
+    private var app: AppHost!
 
     override func tearDown() async throws {
-        window?.isHidden = true
-        window = nil
+        app?.close()
+        app = nil
     }
 
     func testAFailedAddShowsItsErrorOverTheAddSheet() async throws {
         try await hostAListMissingFromTheDatabase()
-        try await tap(String(localized: .shoppingItemsAddFirstButton))
-        await waitFor("the add sheet") { self.textFields.count >= 2 }
-        let addSheet = try XCTUnwrap(presentedSheet)
+        try await app.tap(String(localized: .shoppingItemsAddFirstButton))
+        await app.waitUntil("never saw the add sheet") { textFields.count >= 2 }
+        let addSheet = try XCTUnwrap(app.presentedSheet)
 
         textFields[0].insertText("Milk")
         textFields[1].insertText("1")
-        try await tap(String(localized: .add), in: addSheet.view)
+        try await app.tap(String(localized: .add), in: addSheet.view)
 
-        await waitFor("the error") { self.shows(AppError.database().message, in: addSheet.view) }
-        XCTAssertTrue(presentedSheet === addSheet)
+        await app.waitUntil("never saw the error") { app.element(AppError.database().message, in: addSheet.view) != nil }
+        XCTAssertTrue(app.presentedSheet === addSheet)
     }
 
     func testShareLiveFollowsAnAddSheetThatWasUpWhenTheCodeArrived() async throws {
         let shareLive = try await hostAnEmptyList()
-        try await tap(String(localized: .shoppingItemsAddFirstButton))
-        await waitFor("the add sheet") { self.textFields.count >= 2 }
+        try await app.tap(String(localized: .shoppingItemsAddFirstButton))
+        await app.waitUntil("never saw the add sheet") { textFields.count >= 2 }
 
         await shareLive.shareLive()
-        try await tap(String(localized: .cancel))
+        try await app.tap(String(localized: .cancel))
 
-        await waitFor("the code") { self.shows(ShareLiveCopy.title, in: self.window) }
+        await app.waitFor(ShareLiveCopy.title)
     }
 
     // The list takes touches again as soon as Share live starts to slide away.
     func testAddItemOpensWhenTappedWhileShareLiveSlidesAway() async throws {
         let shareLive = try await hostAnEmptyList()
         await shareLive.shareLive()
-        await waitFor("Share live to settle") { self.presentedSheet?.isBeingPresented == false }
+        await app.waitUntil("Share live never settled") { app.presentedSheet?.isBeingPresented == false }
 
-        try await tap(ShareLiveCopy.done)
-        await waitFor("Share live to slide away") { self.presentedSheet?.isBeingDismissed == true }
-        try await tap(String(localized: .shoppingItemsAddFirstButton))
+        try await app.tap(ShareLiveCopy.done)
+        await app.waitUntil("Share live never slid away") { app.presentedSheet?.isBeingDismissed == true }
+        try await app.tap(String(localized: .shoppingItemsAddFirstButton))
 
-        await waitFor("the add sheet") { self.textFields.count >= 2 }
+        await app.waitUntil("never saw the add sheet") { textFields.count >= 2 }
     }
 
     // Behind Share live the button takes no touches, so it is activated directly.
     func testShareLiveComesBackAfterAnAddSheetThatWasAskedForAsItAppeared() async throws {
         let shareLive = try await hostAnEmptyList()
         let addFirst = String(localized: .shoppingItemsAddFirstButton)
-        await waitFor(addFirst) { self.isEnabled(addFirst, in: self.window) }
-        let button = try XCTUnwrap(element(addFirst, in: window))
+        await app.waitUntil("never saw \(addFirst)") { app.isEnabled(addFirst) }
+        let button = try XCTUnwrap(app.element(addFirst))
 
         await shareLive.shareLive()
-        await waitFor("Share live") { self.presentedSheet != nil }
+        await app.waitUntil("never saw Share live") { app.presentedSheet != nil }
         XCTAssertTrue(button.accessibilityActivate())
-        await waitFor("the add sheet") { self.textFields.count >= 2 }
-        try await tap(String(localized: .cancel))
+        await app.waitUntil("never saw the add sheet") { textFields.count >= 2 }
+        try await app.tap(String(localized: .cancel))
 
-        await waitFor("the code") { self.shows(ShareLiveCopy.title, in: self.window) }
+        await app.waitFor(ShareLiveCopy.title)
     }
 
     // MARK: - Helpers
@@ -96,51 +92,16 @@ final class ListDetailSheetTests: XCTestCase {
     }
 
     private func host(_ screen: some View, in container: AppContainer) async throws {
-        // The first test of a run can start before the app's scene has connected.
-        await waitFor("the app's scene") { self.scene != nil }
-        window = UIWindow(windowScene: try XCTUnwrap(scene))
-        window.rootViewController = UIHostingController(
-            rootView: NavigationStack { screen }.environment(container))
-        window.makeKeyAndVisible()
+        app = try await AppHost(hosting: NavigationStack { screen }.environment(container))
     }
-
-    private var scene: UIWindowScene? {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-    }
-
-    private var presentedSheet: UIViewController? { window.rootViewController?.presentedViewController }
 
     private var textFields: [UITextField] {
-        presentedSheet.map { Self.textFields(in: $0.view) } ?? []
+        app.presentedSheet.map { Self.textFields(in: $0.view) } ?? []
     }
 
     private static func textFields(in view: UIView) -> [UITextField] {
         if let field = view as? UITextField { return [field] }
         return view.subviews.flatMap(textFields)
-    }
-
-    private func element(_ label: String, in root: UIView) -> NSObject? {
-        HostedView.elements(under: root).first { $0.accessibilityLabel == label }
-    }
-
-    private func shows(_ label: String, in root: UIView) -> Bool { element(label, in: root) != nil }
-
-    private func tap(_ label: String, in root: UIView? = nil, line: UInt = #line) async throws {
-        let root: UIView = root ?? window
-        await waitFor(label, line: line) { self.isEnabled(label, in: root) }
-        XCTAssertTrue(try XCTUnwrap(element(label, in: root), line: line).accessibilityActivate(), line: line)
-    }
-
-    private func isEnabled(_ label: String, in root: UIView) -> Bool {
-        element(label, in: root).map { !$0.accessibilityTraits.contains(.notEnabled) } ?? false
-    }
-
-    private func waitFor(_ what: String, line: UInt = #line, _ condition: () -> Bool) async {
-        let deadline = ContinuousClock.now + .seconds(8)
-        while !condition() {
-            guard ContinuousClock.now < deadline else { return XCTFail("never saw \(what)", line: line) }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
     }
 }
 
