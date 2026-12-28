@@ -45,7 +45,7 @@
       ],
       "depends_on": [],
       "acceptance": [
-        "./scripts/verify.sh \"iPhone 18 Pro\" -only-testing:BabeGetThisTests/HapticsTests/testHapticMapMatchesAndroid && python3 -c 'import json,sys; sys.exit(json.load(open(\"build/results/latest.json\"))[\"executed\"] < 1)'",
+        "./scripts/verify.sh \"iPhone 18 Pro\" -only-testing:BabeGetThisTests/HapticsTests/testHapticMapUsesNativeEffects && python3 -c 'import json,sys; sys.exit(json.load(open(\"build/results/latest.json\"))[\"executed\"] < 1)'",
         "./scripts/verify.sh \"iPhone 18 Pro\" -only-testing:BabeGetThisTests/SwipeableCardTests/testSwipeFiresOncePerSettledSwipe && python3 -c 'import json,sys; sys.exit(json.load(open(\"build/results/latest.json\"))[\"executed\"] < 1)'",
         "./scripts/verify.sh \"iPhone 18 Pro\" -only-testing:BabeGetThisTests/TopAppBarTests/testNavAndActionTapsPlayLightHaptic && python3 -c 'import json,sys; sys.exit(json.load(open(\"build/results/latest.json\"))[\"executed\"] < 1)'",
         "./scripts/verify.sh \"iPhone 18 Pro\" -only-testing:BabeGetThisTests/SettingsRowTests && python3 -c 'import json,sys; sys.exit(json.load(open(\"build/results/latest.json\"))[\"executed\"] < 4)'",

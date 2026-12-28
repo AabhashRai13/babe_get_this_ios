@@ -11,12 +11,13 @@ final class RecordingHapticPlayer: HapticPlaying {
 
 @MainActor
 final class HapticsTests: XCTestCase {
-    func testHapticMapMatchesAndroid() {
+    func testHapticMapUsesNativeEffects() {
+        XCTAssertEqual(Haptic.selection.effect, .selectionChanged)
         XCTAssertEqual(Haptic.light.effect, .lightImpact)
         XCTAssertEqual(Haptic.medium.effect, .mediumImpact)
-        XCTAssertEqual(Haptic.heavy.effect, .mediumImpact)
-        XCTAssertEqual(Haptic.success.effect, .mediumImpact)
-        XCTAssertEqual(Haptic.allCases.count, 4)
+        XCTAssertEqual(Haptic.heavy.effect, .heavyImpact)
+        XCTAssertEqual(Haptic.success.effect, .successNotification)
+        XCTAssertEqual(Haptic.allCases.count, 5)
     }
 }
 

@@ -1,23 +1,28 @@
 import SwiftUI
 import UIKit
 
-/// Named haptic intents, ported from Android `Haptic`. Call sites say what the buzz means.
+/// Named haptic intents. Call sites say what the buzz means.
 enum Haptic: CaseIterable, Sendable {
-    case light, medium, heavy, success
+    case selection, light, medium, heavy, success
 }
 
-/// The physical effect a `Haptic` resolves to. Android has only two: TextHandleMove and LongPress.
+/// The physical effect a `Haptic` resolves to.
 enum HapticEffect: Equatable, Sendable {
+    case selectionChanged
     case lightImpact
     case mediumImpact
+    case heavyImpact
+    case successNotification
 }
 
 extension Haptic {
-    /// Same collapse as Android: Light is its own effect; Medium, Heavy and Success share one.
     var effect: HapticEffect {
         switch self {
+        case .selection: .selectionChanged
         case .light: .lightImpact
-        case .medium, .heavy, .success: .mediumImpact
+        case .medium: .mediumImpact
+        case .heavy: .heavyImpact
+        case .success: .successNotification
         }
     }
 }
@@ -32,8 +37,11 @@ protocol HapticPlaying {
 struct SystemHapticPlayer: HapticPlaying {
     func play(_ haptic: Haptic) {
         switch haptic.effect {
+        case .selectionChanged: UISelectionFeedbackGenerator().selectionChanged()
         case .lightImpact: UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case .mediumImpact: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        case .heavyImpact: UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        case .successNotification: UINotificationFeedbackGenerator().notificationOccurred(.success)
         }
     }
 }

@@ -58,7 +58,7 @@ struct ListsView: View {
                 }
             } else {
                 TabPillRow(selected: viewModel.selectedTab) { tab in
-                    SystemHapticPlayer().play(.medium)
+                    SystemHapticPlayer().play(.selection)
                     withAnimation(Self.tabMotion) { viewModel.selectedTab = tab }
                 }
                 ZStack {
