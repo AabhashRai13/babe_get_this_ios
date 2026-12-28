@@ -54,7 +54,7 @@ check_inputs() {
 sign_in_to_app_store_connect() {
   TOKEN="$(API_PRIVATE_KEYS_DIR="$(dirname "$ASC_KEY_PATH")" xcrun altool --generate-jwt \
     --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 \
-    | grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -1)"
+    | grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' | head -1 || true)"
   [ -n "$TOKEN" ] || fail "could not make an App Store Connect token from the API key"
 }
 
@@ -96,13 +96,14 @@ package_certificate_with_its_key() {
 }
 
 create_profile() {
-  local bundle_resource stale
+  local bundle_resource stale_profiles stale
   bundle_resource="$(asc GET "bundleIds?filter%5Bidentifier%5D=$BUNDLE_ID" \
     | jq -r --arg id "$BUNDLE_ID" '.data[] | select(.attributes.identifier == $id) | .id')"
   [ -n "$bundle_resource" ] || fail "App ID $BUNDLE_ID is not registered on this team"
 
-  for stale in $(asc GET "profiles?limit=200" \
-      | jq -r --arg name "$PROFILE_NAME" '.data[] | select(.attributes.name == $name) | .id'); do
+  stale_profiles="$(asc GET "profiles?limit=200" \
+    | jq -r --arg name "$PROFILE_NAME" '.data[] | select(.attributes.name == $name) | .id')"
+  for stale in $stale_profiles; do
     asc DELETE "profiles/$stale" >/dev/null
   done
 
