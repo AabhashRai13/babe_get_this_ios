@@ -62,10 +62,14 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 - A pull request runs the unit tests (`tests.yml`). Integration tests stay local (Docker).
 - Every merge into `development` archives `BabeGetThis-Prod`, checks the archive and uploads it to
   TestFlight (`testflight.yml`), unless it only touches docs, tests or the harness (`paths-ignore`
-  there has the list).
+  there has the list). A green run means Apple received the build: if Apple then rejects it while
+  processing, only Apple's email to the owner says so.
+- To run either workflow by hand, its file must be on the default branch (`main`): GitHub offers
+  "Run workflow" for no other. For TestFlight choose the branch `development` in that menu; the
+  environment refuses a run from any other branch.
 - Production is the same build: once testers approve it, pick it for the App Store version in
   App Store Connect and submit it for review by hand. Then merge `development` into `main`, which
-  records what shipped and triggers nothing.
+  records what shipped and uploads nothing (through a pull request, that merge runs `tests.yml`).
 - The version is `MARKETING_VERSION` in `project.yml`: raise it in a PR once a version is live on the
   App Store, because Apple then refuses further builds of it. The build number is the workflow's run
   number and attempt (`41.1`, and `41.2` when that run is re-run), so never rename `testflight.yml`.
