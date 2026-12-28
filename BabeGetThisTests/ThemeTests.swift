@@ -53,6 +53,16 @@ final class ThemeTests: XCTestCase {
         }
     }
 
+    func testShadowIsBlackInLightAndClearInDark() throws {
+        let shadow = try XCTUnwrap(UIColor(named: "Shadow", in: .main, compatibleWith: nil))
+        var white: CGFloat = 0, alpha: CGFloat = 0
+        shadow.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).getWhite(&white, alpha: &alpha)
+        XCTAssertEqual(white, 0)
+        XCTAssertEqual(alpha, 1)
+        shadow.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getWhite(&white, alpha: &alpha)
+        XCTAssertEqual(alpha, 0)
+    }
+
     // Expected values are java.lang.String.hashCode() results.
     func testJavaHashCodeMatchesJVM() {
         XCTAssertEqual(javaHashCode(""), 0)

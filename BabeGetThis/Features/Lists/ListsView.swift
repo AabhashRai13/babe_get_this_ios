@@ -501,13 +501,7 @@ struct ListCard: View {
             }
         }
         .padding(16)
-        .background(AppColors.surfaceContainerLow,
-                    in: RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous)
-                .strokeBorder(AppColors.outline.opacity(0.6), lineWidth: 0.5)
-        }
-        .shadow(color: AppColors.shadow.opacity(0.04), radius: 4, y: 2)
+        .cardSurface()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("lists.card.\(list.id)")
     }

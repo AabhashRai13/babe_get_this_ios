@@ -68,19 +68,10 @@ struct ProgressCardView: View {
         .background {
             // The pulse blends the container toward primary and back (Android `lerp`).
             RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous)
-                .fill(allDone ? AppColors.primaryContainer : AppColors.surfaceContainerLow)
-                .overlay {
-                    RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous)
-                        .fill(AppColors.primary.opacity(pulse))
-                }
+                .fill(AppColors.primary.opacity(pulse))
         }
-        .overlay {
-            if !allDone {
-                RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous)
-                    .strokeBorder(AppColors.outline.opacity(0.3), lineWidth: 0.5)
-            }
-        }
-        .shadow(color: AppColors.shadow.opacity(0.08), radius: 4, y: 2)
+        .cardSurface(allDone ? AppColors.primaryContainer : AppColors.surfaceContainerLow,
+                     elevation: .raised, isBordered: !allDone)
         .scaleEffect(cardScale)
         .animation(.easeOut(duration: 0.2), value: allDone)
         .onChange(of: allDone, initial: true) { _, done in
@@ -154,7 +145,7 @@ struct GroupHeaderView: View {
             Text(title)
                 .font(systemImage == nil ? .subheadline.weight(.medium) : .headline)
                 .foregroundStyle(systemImage == nil ? AppColors.textSecondary : AppColors.primary)
-            Rectangle().fill(AppColors.outline.opacity(0.3)).frame(height: 0.5)
+            Rectangle().fill(AppColors.outline.opacity(AppMetrics.cardBorderOpacity)).frame(height: 0.5)
         }
         .padding(.leading, systemImage == nil ? 28 : 0)
         .accessibilityAddTraits(.isHeader)
@@ -254,15 +245,10 @@ struct ItemCardView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(item.isPickedUp ? AppColors.surfaceContainer : AppColors.surfaceContainerLow,
-                    in: RoundedRectangle(cornerRadius: AppMetrics.tileRadius, style: .continuous))
-        .overlay {
-            if !item.isPickedUp {
-                RoundedRectangle(cornerRadius: AppMetrics.tileRadius, style: .continuous)
-                    .strokeBorder(AppColors.outline.opacity(0.3), lineWidth: 0.5)
-            }
-        }
-        .shadow(color: AppColors.shadow.opacity(item.isPickedUp ? 0 : 0.06), radius: 3, y: 1)
+        .cardSurface(item.isPickedUp ? AppColors.surfaceContainer : AppColors.surfaceContainerLow,
+                     radius: AppMetrics.tileRadius,
+                     elevation: item.isPickedUp ? .flat : .card,
+                     isBordered: !item.isPickedUp)
         .animation(.easeOut(duration: 0.22), value: item.isPickedUp)
         .contentShape(RoundedRectangle(cornerRadius: AppMetrics.tileRadius, style: .continuous))
         .onTapGesture(perform: onEdit)
