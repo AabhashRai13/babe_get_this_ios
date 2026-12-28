@@ -21,4 +21,9 @@ final class ListDetailMotionTests: XCTestCase {
         XCTAssertEqual(ListDetailMotion.tickFade(reduceMotion: true), .easeOut(duration: 0.22))
         XCTAssertEqual(ListDetailMotion.tickFade(reduceMotion: false), .easeOut(duration: 0.22))
     }
+
+    func testTheErrorSnackbarSlidesInUnlessMotionIsReduced() {
+        XCTAssertEqual(ListDetailMotion.snackbarSlideEdge(reduceMotion: false), .bottom)
+        XCTAssertNil(ListDetailMotion.snackbarSlideEdge(reduceMotion: true))
+    }
 }

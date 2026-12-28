@@ -22,6 +22,15 @@ enum ListDetailMotion {
         .easeOut(duration: 0.22)
     }
 
+    static func snackbarSlideEdge(reduceMotion: Bool) -> Edge? {
+        reduceMotion ? nil : .bottom
+    }
+
+    static func snackbarTransition(reduceMotion: Bool) -> AnyTransition {
+        guard let edge = snackbarSlideEdge(reduceMotion: reduceMotion) else { return .opacity }
+        return .move(edge: edge).combined(with: .opacity)
+    }
+
     private static func spring(stiffness: Double, dampingRatio: Double) -> Animation {
         .interpolatingSpring(stiffness: stiffness, damping: 2 * dampingRatio * sqrt(stiffness))
     }

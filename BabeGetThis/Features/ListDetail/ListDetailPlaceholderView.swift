@@ -233,7 +233,7 @@ struct ListDetailScreen: View {
     private var errorSnackbar: some View {
         if let message = model.errorMessage {
             Snackbar(message: message)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(ListDetailMotion.snackbarTransition(reduceMotion: reduceMotion))
         }
     }
 
