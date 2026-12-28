@@ -110,6 +110,14 @@ private struct ListDetailScreen: View {
             }
         }
         .toolbar {
+            // The bar drops its own inline title when this screen is pushed just after a sheet
+            // closed on the lists, so the name is drawn here.
+            ToolbarItem(placement: .principal) {
+                Text(list.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 ForEach(ListDetailChromeModel.topBarActions) { action in
                     Button(action.title, systemImage: action.systemImage) { chrome.perform(action) }

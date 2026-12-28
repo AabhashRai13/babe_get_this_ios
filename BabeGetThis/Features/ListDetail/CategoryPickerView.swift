@@ -22,7 +22,7 @@ struct CategoryPickerView: View {
                 } else {
                     TextField(String(localized: .shoppingItemsCategory), text: Binding(
                         get: { picker.searchText },
-                        set: { picker.searchChanged($0); isExpanded = true }),
+                        set: { if picker.searchChanged($0) { isExpanded = true } }),
                         prompt: Text(CategoryPickerModel.searchPlaceholder))
                         .accessibilityIdentifier("add-item-category")
                 }

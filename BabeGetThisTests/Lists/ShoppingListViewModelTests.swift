@@ -505,6 +505,37 @@ final class ShoppingListViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isJoining)
     }
 
+    func testSuccessfulJoinOpensTheListOnceItArrives() async throws {
+        let vm = viewModel(auth: authStateFor("user-1"), joiner: FakeListJoiner(result: .success("list-9")))
+
+        await vm.joinList(code: "ABC234")
+        XCTAssertNil(vm.openListRequest, "nothing to open until the joined list is in the lists")
+
+        try await show([list("list-9", name: "Shared groceries")], in: vm)
+        XCTAssertEqual(vm.openListRequest?.id, "list-9")
+        XCTAssertEqual(vm.openListRequest?.name, "Shared groceries")
+    }
+
+    func testSuccessfulJoinOpensAListAlreadyShown() async throws {
+        let vm = viewModel(auth: authStateFor("user-1"), joiner: FakeListJoiner(result: .success("list-9")))
+        try await show([list("list-9")], in: vm)
+
+        await vm.joinList(code: "ABC234")
+
+        XCTAssertEqual(vm.openListRequest?.id, "list-9")
+    }
+
+    func testJoinedListOpensOnlyOnce() async throws {
+        let vm = viewModel(auth: authStateFor("user-1"), joiner: FakeListJoiner(result: .success("list-9")))
+        await vm.joinList(code: "ABC234")
+        try await show([list("list-9")], in: vm)
+        vm.didOpenRequestedList()
+
+        try await show([list("list-9"), list("list-10")], in: vm)
+
+        XCTAssertNil(vm.openListRequest)
+    }
+
     func testFailedJoinKeepsTheDialogOpenWithTheErrorInline() async throws {
         let joiner = FakeListJoiner(result: .failure(.notFound("That code didn't match any list.")))
         let vm = viewModel(auth: authStateFor("user-1"), joiner: joiner)
