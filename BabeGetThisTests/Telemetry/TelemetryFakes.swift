@@ -71,7 +71,7 @@ final class CountingDataShape: TelemetryDataShapeSource, @unchecked Sendable {
 }
 
 /// A clock the test moves by hand.
-final class ManualClock: @unchecked Sendable {
+final class ManualEpochClock: @unchecked Sendable {
     private let lock = NSLock()
     private var _now: Int64 = 0
 
