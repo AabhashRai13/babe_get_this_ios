@@ -46,6 +46,7 @@ BabeGetThisIntegrationTests/  Tests against the local Docker Supabase (test plan
 TestPlans/             Unit + Integration .xctestplan files; they name targets by XcodeGen's stable ids
 supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android
 scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon)
+scripts/ci/            install-xcodegen (the fixed XcodeGen release both workflows install)
 scripts/release/       what testflight.yml runs (install-signing, build-ipa, upload-to-testflight) + setup-signing-secrets
 ```
 
