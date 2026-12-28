@@ -11,7 +11,8 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
   (ref `fpzjyusgqdzqituokrwq`) IS PRODUCTION. Real staging is "babe-get-this-real-staging"
   (ref `vdiheceziirgvbudxdxg`). Dev and tests use the local Supabase in Docker with
   migrations 001–006 (copied into `supabase/migrations` from `../android/Babe-get-this/supabase/migrations`).
-- No code signing, archiving or App Store uploads.
+- Signing, archiving and App Store uploads happen only in the TestFlight pipeline
+  (`.github/workflows/testflight.yml`, `scripts/release/`), never by hand or from the build loop.
 
 ## Reference
 - Android reference branch: `feat/got-this` (PR 39) until it merges into `main`.
@@ -36,6 +37,8 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
 ## Layout
 ```
 project.yml            XcodeGen spec (targets, configs, schemes)
+project.release.yml    project.yml + distribution signing for the app target's Prod config (pipeline only)
+.github/workflows/     tests.yml (unit tests on PRs), testflight.yml (merge into development -> TestFlight)
 Config/*.xcconfig      Dev / Staging / Prod settings; Secrets.xcconfig is git-ignored
 BabeGetThis/           App sources (App/, Core/, Features/, Resources/)
 BabeGetThisTests/      XCTest unit tests (test plan Unit, the default)
@@ -43,6 +46,7 @@ BabeGetThisIntegrationTests/  Tests against the local Docker Supabase (test plan
 TestPlans/             Unit + Integration .xctestplan files; they name targets by XcodeGen's stable ids
 supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android
 scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon)
+scripts/release/       what testflight.yml runs (install-signing, build-ipa, upload-to-testflight) + setup-signing-secrets
 ```
 
 ## Overnight harness (`harness/night/`)
@@ -52,6 +56,22 @@ scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Stagi
   Briefs: `harness/night/briefs/<task-id>.md`. Spec: `docs/superpowers/specs/2026-11-11-*`.
 - `scripts/verify.sh <sim>` is the only build entry point (max two concurrent xcodebuilds, offline package cache).
 - `scripts/git-hooks/commit-msg` (via `core.hooksPath`) rejects attribution trailers.
+
+## Release (TestFlight)
+- A pull request runs the unit tests (`tests.yml`). Integration tests stay local (Docker).
+- Every merge into `development` (docs-only merges excepted) archives `BabeGetThis-Prod`, checks the
+  archive and uploads it to TestFlight (`testflight.yml`).
+- Production is the same build: once testers approve it, pick it for the App Store version in
+  App Store Connect and submit it for review by hand. Then merge `development` into `main`, which
+  records what shipped and triggers nothing.
+- The version is `MARKETING_VERSION` in `project.yml`: raise it in a PR once a version is live on the
+  App Store, because Apple then refuses further builds of it. The build number is the workflow's run
+  number, so never rename `testflight.yml`.
+- Secrets live in the GitHub environment `testflight` (only `development` can read them).
+  The repo is public: never print a secret in a workflow, never upload the IPA as an artifact.
+- The Apple Distribution certificate and the profile "Babe Get This App Store" last one year.
+  `scripts/release/setup-signing-secrets.sh` creates them and sets every secret; the pipeline says so
+  when they have expired.
 
 ## UI
 - Colours live in the asset catalog (light + dark), ported from Android `ui/theme/Color.kt`.
