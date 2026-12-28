@@ -196,6 +196,100 @@ final class ShoppingListViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isNamingList)
     }
 
+    // MARK: - One sheet handing off to the next
+
+    func testPickingTypeHandsTheChooserOffToTheNameSheet() {
+        let vm = viewModel()
+        vm.startCreating()
+        XCTAssertEqual(vm.sheets.presented, .chooser)
+
+        vm.pickType()
+        XCTAssertNil(vm.sheets.presented)
+        XCTAssertEqual(vm.sheets.pending, .name)
+        XCTAssertTrue(vm.isSheetPresented)
+        XCTAssertTrue(vm.isNamingList)
+        XCTAssertFalse(vm.isChooserPresented)
+
+        vm.sheetDidDismiss()
+        XCTAssertEqual(vm.sheets.presented, .name)
+        XCTAssertTrue(vm.isSheetPresented)
+    }
+
+    func testAGuestPickingVoiceGetsThePromptThenSignIn() {
+        let vm = viewModel()
+        vm.startCreating()
+        vm.pickVoice()
+        vm.sheetDidDismiss()
+        XCTAssertEqual(vm.sheets.presented, .authPrompt(.voice))
+
+        vm.promptSignIn()
+        XCTAssertTrue(vm.isSheetPresented)
+        XCTAssertEqual(vm.authRoute, .login)
+
+        vm.sheetDidDismiss()
+        XCTAssertEqual(vm.sheets.presented, .auth(.login))
+    }
+
+    func testAnAccountPickingVoiceGetsTheVoiceSheet() {
+        let vm = viewModel(auth: authStateFor("u1"))
+        vm.startCreating()
+        vm.pickVoice()
+        vm.sheetDidDismiss()
+        XCTAssertEqual(vm.sheets.presented, .voice)
+    }
+
+    func testAGuestJoiningGetsThePromptThenCreateAccount() {
+        let vm = viewModel()
+        vm.startJoining()
+        XCTAssertEqual(vm.sheets.presented, .joinAuthPrompt)
+
+        vm.dismissJoinAuthPrompt()
+        vm.promptCreateAccount()
+        XCTAssertFalse(vm.isJoinAuthPromptPresented)
+
+        vm.sheetDidDismiss()
+        XCTAssertEqual(vm.sheets.presented, .auth(.register))
+    }
+
+    func testTypeInsteadHandsVoiceOffToTheNameSheet() {
+        let vm = viewModel()
+        vm.isVoicePresented = true
+        vm.typeInsteadOfVoice()
+        XCTAssertTrue(vm.isSheetPresented)
+        vm.sheetDidDismiss()
+        XCTAssertEqual(vm.sheets.presented, .name)
+    }
+
+    // The voice sheet reports its own closing as it disappears, after the handoff has started.
+    func testClosingASheetThatAlreadyHandedOffKeepsTheNextOne() {
+        let vm = viewModel()
+        vm.isVoicePresented = true
+        vm.typeInsteadOfVoice()
+        vm.isVoicePresented = false
+        vm.sheetDidDismiss()
+        XCTAssertEqual(vm.sheets.presented, .name)
+    }
+
+    func testSwipingASheetAwayPresentsNothingElse() {
+        let vm = viewModel()
+        vm.startCreating()
+        vm.sheetSwipedAway()
+        vm.sheetDidDismiss()
+        XCTAssertNil(vm.sheets.presented)
+        XCTAssertFalse(vm.isSheetPresented)
+    }
+
+    func testCancellingTheNameSheetPresentsNothingElse() {
+        let vm = viewModel()
+        vm.startCreating()
+        vm.pickType()
+        vm.sheetDidDismiss()
+        vm.isNamingList = false
+        vm.sheetDidDismiss()
+        XCTAssertNil(vm.sheets.presented)
+        XCTAssertFalse(vm.isSheetPresented)
+    }
+
     func testEditDialogHoldsTheListBeingEdited() async throws {
         let vm = viewModel()
         try await show([list("a")], in: vm)

@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// Which sheet a screen shows, and which one is waiting for it to finish closing.
 struct SheetHandoff<Route: Equatable>: Equatable {
     private(set) var presented: Route?
@@ -6,9 +8,10 @@ struct SheetHandoff<Route: Equatable>: Equatable {
 
     var isBusy: Bool { presented != nil || isDismissing }
 
-    func isRequested(_ route: Route) -> Bool {
-        presented == route || pending == route
-    }
+    /// The sheet that is up, or the one about to be.
+    var requested: Route? { presented ?? pending }
+
+    func isRequested(_ route: Route) -> Bool { requested == route }
 
     mutating func present(_ route: Route) {
         guard route != presented else { return }
@@ -41,5 +44,26 @@ struct SheetHandoff<Route: Equatable>: Equatable {
         guard presented != nil else { return }
         presented = nil
         isDismissing = true
+    }
+}
+
+enum SheetDismissal {
+    /// Longer than any sheet takes to slide away.
+    static let timeout = Duration.seconds(2)
+}
+
+extension View {
+    /// Calls `onTimeout` when a dismissal is still in progress after `timeout`. SwiftUI reports
+    /// no dismissal for a sheet that was closed before it reached the screen.
+    func sheetDismissalWatchdog(
+        isDismissing: Bool,
+        timeout: Duration = SheetDismissal.timeout,
+        clock: any Clock<Duration> = ContinuousClock(),
+        onTimeout: @escaping () -> Void
+    ) -> some View {
+        task(id: isDismissing) {
+            guard isDismissing, (try? await clock.sleep(for: timeout)) != nil else { return }
+            onTimeout()
+        }
     }
 }

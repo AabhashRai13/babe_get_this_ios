@@ -16,14 +16,11 @@ struct ListsView: View {
     private static let tabMotion = Animation.easeInOut(duration: 0.28)
 
     /// A list pushed while a sheet is up or still sliding away leaves the list's screen with an
-    /// empty large-title bar, so the push waits until the sheet is gone. The sheet's own
-    /// `onDismiss` says when; the timeout is for a sheet that never reports it.
-    private static let sheetSlideTimeout = Duration.seconds(2)
-    @State private var isAwaitingSheetDismissal = false
+    /// empty large-title bar, so the push waits until the sheet is gone.
     @State private var listToOpenAfterSheet: ShoppingListSummary?
 
     private func open(_ list: ShoppingListSummary) {
-        if viewModel.isSheetPresented || isAwaitingSheetDismissal {
+        if viewModel.isSheetPresented {
             listToOpenAfterSheet = list
         } else {
             onOpenList(list)
@@ -31,8 +28,8 @@ struct ListsView: View {
     }
 
     private func sheetDidClose() {
-        isAwaitingSheetDismissal = false
-        guard let list = listToOpenAfterSheet else { return }
+        viewModel.sheetDidDismiss()
+        guard !viewModel.isSheetPresented, let list = listToOpenAfterSheet else { return }
         listToOpenAfterSheet = nil
         onOpenList(list)
     }
@@ -90,9 +87,6 @@ struct ListsView: View {
         .navigationDestination(isPresented: $viewModel.isSettingsPresented) {
             SettingsView(consent: telemetryConsent)
         }
-        .sheet(isPresented: $viewModel.isProfilePresented, onDismiss: sheetDidClose) {
-            ProfileSheet(name: viewModel.profileName, email: viewModel.profileEmail)
-        }
         .overlay(alignment: .bottomTrailing) {
             // Android: the FAB shows on the Active tab only, and not over the empty state.
             if viewModel.hasLoadedLists && viewModel.isActiveTab && !viewModel.hasNoLists {
@@ -125,80 +119,17 @@ struct ListsView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.undoMessage)
-        .overlay {
-            if viewModel.isNamingList {
-                CreateListDialog(isBusy: viewModel.isCreatingList,
-                                 onDismiss: { viewModel.isNamingList = false }) { outcome in
-                    // Closes only once the list exists; on failure the typed name stays.
-                    if case .create(let name) = outcome {
-                        Task { await viewModel.confirmCreate(named: name) }
-                    }
-                }
-            } else if let list = viewModel.renamingList {
-                CreateListDialog(currentName: list.name, onDismiss: { viewModel.cancelRenaming() }) { outcome in
-                    if case .rename(let name) = outcome {
-                        Task { await viewModel.renameList(id: list.id, to: name) }
-                    }
-                }
-                .id(list.id)
-            }
-        }
-        .overlay {
-            if let prompt = viewModel.authPrompt {
-                AuthPromptDialog(content: prompt,
-                                 onLogin: { viewModel.promptSignIn() },
-                                 onRegister: { viewModel.promptCreateAccount() },
-                                 onDismiss: { viewModel.dismissAuthPrompt() })
-            }
-        }
-        .overlay {
-            // Joining a shared list (SHARE-04): the code dialog when signed in, else the prompt.
-            if viewModel.isJoinDialogPresented {
-                JoinListDialog(model: viewModel.joinField, error: viewModel.joinError, isJoining: viewModel.isJoining,
-                               onDismiss: { viewModel.dismissJoinDialog() },
-                               onJoin: { code in Task { await viewModel.joinList(code: code) } })
-            } else if viewModel.isJoinAuthPromptPresented {
-                AuthPromptDialog(content: .share,
-                                 onLogin: { viewModel.promptSignIn() },
-                                 onRegister: { viewModel.promptCreateAccount() },
-                                 onDismiss: { viewModel.dismissJoinAuthPrompt() })
-            }
-        }
-        .sheet(item: $viewModel.authRoute, onDismiss: sheetDidClose) { route in
-            AuthSheet(initialRoute: route) { _ in viewModel.authRoute = nil }
-        }
         .onChange(of: viewModel.openListRequest) { _, request in
             guard let request else { return }
             open(request)
             viewModel.didOpenRequestedList()
         }
-        .onChange(of: viewModel.isSheetPresented) { _, isUp in
-            if isUp { isAwaitingSheetDismissal = true }
+        .sheet(item: presentedSheet, onDismiss: sheetDidClose) { sheet in
+            content(of: sheet)
+                // The screen's own alert can't show over a sheet.
+                .errorAlert(message: $viewModel.errorMessage, isEnabled: viewModel.sheets.presented == sheet)
         }
-        .task(id: viewModel.isSheetPresented) {
-            guard !viewModel.isSheetPresented, isAwaitingSheetDismissal,
-                  (try? await Task.sleep(for: Self.sheetSlideTimeout)) != nil else { return }
-            sheetDidClose()
-        }
-        .sheet(isPresented: Binding(
-            get: { viewModel.isChooserPresented },
-            set: { if !$0 { viewModel.dismissChooser() } }
-        ), onDismiss: sheetDidClose) {
-            CreateListChooserSheet(onPickType: { viewModel.pickType() },
-                                   onPickVoice: { viewModel.pickVoice() })
-        }
-        .sheet(isPresented: $viewModel.isVoicePresented, onDismiss: sheetDidClose) {
-            if let makeVoiceViewModel {
-                VoiceCaptureSheet(
-                    viewModel: makeVoiceViewModel(),
-                    persist: { await viewModel.createListWithVoice($0) },
-                    onDismiss: { viewModel.isVoicePresented = false },
-                    onSwitchToType: {
-                        viewModel.isVoicePresented = false
-                        viewModel.isNamingList = true
-                    })
-            }
-        }
+        .sheetDismissalWatchdog(isDismissing: viewModel.sheets.isDismissing, onTimeout: sheetDidClose)
         // Android's dialog has body text only, no title. The count is the one captured for the
         // notice, so it can't drop to 0 while the alert closes; the notice waits until no
         // sheet (such as the auth sheet it follows) is up.
@@ -213,17 +144,79 @@ struct ListsView: View {
         } message: { count in
             Text(AdoptionNoticeCopy.message(count: count))
         }
-        .alert(Text(.errorAlertTitle), isPresented: Binding(
-            get: { viewModel.errorMessage != nil },
-            set: { if !$0 { viewModel.errorMessage = nil } }
-        )) {
-            Button(String(localized: .ok), role: .cancel) {}
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
+        .errorAlert(message: $viewModel.errorMessage, isEnabled: !viewModel.isSheetPresented)
         .navigationDestination(for: ShoppingListSummary.self) { list in
             ListDetailPlaceholderView(list: list)
         }
+    }
+
+    private var presentedSheet: Binding<ListsSheet?> {
+        Binding(get: { viewModel.sheets.presented },
+                set: { if $0 == nil { viewModel.sheetSwipedAway() } })
+    }
+
+    @ViewBuilder
+    private func content(of sheet: ListsSheet) -> some View {
+        switch sheet {
+        case .chooser:
+            CreateListChooserSheet(onPickType: { viewModel.pickType() },
+                                   onPickVoice: { viewModel.pickVoice() })
+        case .name: nameSheet
+        case .rename(let list): renameSheet(list)
+        case .voice: voiceSheet
+        case .authPrompt(let prompt):
+            authPromptSheet(prompt, onDismiss: { viewModel.dismissAuthPrompt() })
+        case .join: joinSheet
+        case .joinAuthPrompt:
+            authPromptSheet(.share, onDismiss: { viewModel.dismissJoinAuthPrompt() })
+        case .auth(let route):
+            AuthSheet(initialRoute: route) { _ in viewModel.authRoute = nil }
+        case .profile:
+            ProfileSheet(name: viewModel.profileName, email: viewModel.profileEmail)
+        }
+    }
+
+    private var nameSheet: some View {
+        CreateListDialog(isBusy: viewModel.isCreatingList,
+                         onDismiss: { viewModel.isNamingList = false }) { outcome in
+            // Closes only once the list exists; on failure the typed name stays.
+            if case .create(let name) = outcome {
+                Task { await viewModel.confirmCreate(named: name) }
+            }
+        }
+    }
+
+    private func renameSheet(_ list: ShoppingListSummary) -> some View {
+        CreateListDialog(currentName: list.name, onDismiss: { viewModel.cancelRenaming() }) { outcome in
+            if case .rename(let name) = outcome {
+                Task { await viewModel.renameList(id: list.id, to: name) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var voiceSheet: some View {
+        if let makeVoiceViewModel {
+            VoiceCaptureSheet(
+                viewModel: makeVoiceViewModel(),
+                persist: { await viewModel.createListWithVoice($0) },
+                onDismiss: { viewModel.isVoicePresented = false },
+                onSwitchToType: { viewModel.typeInsteadOfVoice() })
+        }
+    }
+
+    /// Joining a shared list (SHARE-04).
+    private var joinSheet: some View {
+        JoinListDialog(model: viewModel.joinField, error: viewModel.joinError, isJoining: viewModel.isJoining,
+                       onDismiss: { viewModel.dismissJoinDialog() },
+                       onJoin: { code in Task { await viewModel.joinList(code: code) } })
+    }
+
+    private func authPromptSheet(_ prompt: AuthPromptContent, onDismiss: @escaping () -> Void) -> some View {
+        AuthPromptDialog(content: prompt,
+                         onLogin: { viewModel.promptSignIn() },
+                         onRegister: { viewModel.promptCreateAccount() },
+                         onDismiss: onDismiss)
     }
 
     @ViewBuilder
@@ -241,6 +234,19 @@ struct ListsView: View {
                 .accessibilityIdentifier("lists.settings")
         case .account(let control):
             AccountControlButton(control: control, action: tap)
+        }
+    }
+}
+
+private extension View {
+    func errorAlert(message: Binding<String?>, isEnabled: Bool) -> some View {
+        alert(Text(.errorAlertTitle), isPresented: Binding(
+            get: { isEnabled && message.wrappedValue != nil },
+            set: { if !$0 { message.wrappedValue = nil } }
+        )) {
+            Button(String(localized: .ok), role: .cancel) {}
+        } message: {
+            Text(message.wrappedValue ?? "")
         }
     }
 }
