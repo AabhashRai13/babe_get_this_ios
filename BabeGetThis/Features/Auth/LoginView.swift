@@ -12,6 +12,7 @@ struct LoginView: View {
 
     @State private var passwordVisible = false
     @FocusState private var focus: Field?
+    @ScaledMetric(relativeTo: .body) private var googleLogoSide: CGFloat = 20
 
     private enum Field { case email, password }
 
@@ -188,7 +189,10 @@ struct LoginView: View {
                 ProgressView()
             } else {
                 HStack(spacing: 12) {
-                    Image(systemName: "g.circle")
+                    Image(.googleLogo)
+                        .resizable()
+                        .frame(width: googleLogoSide, height: googleLogoSide)
+                        .accessibilityHidden(true)
                     Text(LoginScreenCopy.continueWithGoogle).fontWeight(.semibold)
                 }
             }

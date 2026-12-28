@@ -123,10 +123,14 @@ final class CategoryPickerModel {
         searchText = ""
     }
 
-    /// Typing in the field drops the current selection, like Android.
-    func searchChanged(_ text: String) {
+    /// Typing in the field drops the current selection, like Android. The field also hands back
+    /// its unchanged text when it loses focus, which is not typing: that returns false.
+    @discardableResult
+    func searchChanged(_ text: String) -> Bool {
+        guard text != searchText else { return false }
         searchText = text
         selection = .none
+        return true
     }
 
     // MARK: Saving

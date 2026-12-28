@@ -15,6 +15,28 @@ struct ListsView: View {
     /// Android AnimatedContent: tab content slides in the direction of travel, 280 ms.
     private static let tabMotion = Animation.easeInOut(duration: 0.28)
 
+    /// A list pushed while a sheet is up or still sliding away leaves the list's screen with an
+    /// empty large-title bar, so the push waits until the sheet is gone. The sheet's own
+    /// `onDismiss` says when; the timeout is for a sheet that never reports it.
+    private static let sheetSlideTimeout = Duration.seconds(2)
+    @State private var isAwaitingSheetDismissal = false
+    @State private var listToOpenAfterSheet: ShoppingListSummary?
+
+    private func open(_ list: ShoppingListSummary) {
+        if viewModel.isSheetPresented || isAwaitingSheetDismissal {
+            listToOpenAfterSheet = list
+        } else {
+            onOpenList(list)
+        }
+    }
+
+    private func sheetDidClose() {
+        isAwaitingSheetDismissal = false
+        guard let list = listToOpenAfterSheet else { return }
+        listToOpenAfterSheet = nil
+        onOpenList(list)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // A lost session keeps the lists on screen and editable; the banner asks for a
@@ -43,7 +65,7 @@ struct ListsView: View {
                     ListsPaneView(pane: viewModel.pane(for: viewModel.selectedTab),
                                   greetingTitle: viewModel.greetingTitle(hour: Calendar.current.component(.hour, from: .now)),
                                   greetingSummary: viewModel.greetingSummary,
-                                  onOpen: onOpenList,
+                                  onOpen: open,
                                   onDelete: { id in Task { await viewModel.deleteList(id: id) } },
                                   onRename: { id in viewModel.startRenaming(id: id) })
                         .id(viewModel.selectedTab)
@@ -68,7 +90,7 @@ struct ListsView: View {
         .navigationDestination(isPresented: $viewModel.isSettingsPresented) {
             SettingsView(consent: telemetryConsent)
         }
-        .sheet(isPresented: $viewModel.isProfilePresented) {
+        .sheet(isPresented: $viewModel.isProfilePresented, onDismiss: sheetDidClose) {
             ProfileSheet(name: viewModel.profileName, email: viewModel.profileEmail)
         }
         .overlay(alignment: .bottomTrailing) {
@@ -142,22 +164,30 @@ struct ListsView: View {
                                  onDismiss: { viewModel.dismissJoinAuthPrompt() })
             }
         }
-        .sheet(item: $viewModel.authRoute) { route in
+        .sheet(item: $viewModel.authRoute, onDismiss: sheetDidClose) { route in
             AuthSheet(initialRoute: route) { _ in viewModel.authRoute = nil }
         }
         .onChange(of: viewModel.openListRequest) { _, request in
             guard let request else { return }
-            onOpenList(request)
+            open(request)
             viewModel.didOpenRequestedList()
+        }
+        .onChange(of: viewModel.isSheetPresented) { _, isUp in
+            if isUp { isAwaitingSheetDismissal = true }
+        }
+        .task(id: viewModel.isSheetPresented) {
+            guard !viewModel.isSheetPresented, isAwaitingSheetDismissal,
+                  (try? await Task.sleep(for: Self.sheetSlideTimeout)) != nil else { return }
+            sheetDidClose()
         }
         .sheet(isPresented: Binding(
             get: { viewModel.isChooserPresented },
             set: { if !$0 { viewModel.dismissChooser() } }
-        )) {
+        ), onDismiss: sheetDidClose) {
             CreateListChooserSheet(onPickType: { viewModel.pickType() },
                                    onPickVoice: { viewModel.pickVoice() })
         }
-        .sheet(isPresented: $viewModel.isVoicePresented) {
+        .sheet(isPresented: $viewModel.isVoicePresented, onDismiss: sheetDidClose) {
             if let makeVoiceViewModel {
                 VoiceCaptureSheet(
                     viewModel: makeVoiceViewModel(),
@@ -362,6 +392,7 @@ struct TabPillRow: View {
                     HStack(spacing: 8) {
                         Image(systemName: tab.systemImage(selected: isSelected))
                             .font(.subheadline)
+                            .accessibilityHidden(true)
                         Text(tab.title)
                             .font(.subheadline.weight(isSelected ? .semibold : .medium))
                     }

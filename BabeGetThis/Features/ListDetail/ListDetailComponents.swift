@@ -149,6 +149,7 @@ struct GroupHeaderView: View {
             if let systemImage {
                 Image(systemName: systemImage)
                     .foregroundStyle(AppColors.primary)
+                    .accessibilityHidden(true)
             }
             Text(title)
                 .font(systemImage == nil ? .subheadline.weight(.medium) : .headline)

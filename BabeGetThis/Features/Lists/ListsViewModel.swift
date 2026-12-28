@@ -154,6 +154,7 @@ final class ListsViewModel {
         isJoinAuthPromptPresented = false
         renamingList = nil
         openListRequest = nil
+        joinedListToOpen = nil
         // The Undo snackbar's timer died with the lists screen. Left on offer, the next account
         // could restore this account's list as its own.
         withdrawUndo()
@@ -224,6 +225,7 @@ final class ListsViewModel {
                 domainLists = fresh
                 lists = fresh.map(ShoppingListSummary.init)
                 hasLoadedLists = true
+                openJoinedListIfShown()
             }
         } catch is CancellationError {
         } catch {
@@ -552,10 +554,22 @@ final class ListsViewModel {
         case .success(let listId):
             isJoinDialogPresented = false
             analytics?.joinSucceeded(listId: listId)
+            joinedListToOpen = listId
+            openJoinedListIfShown()
         case .failure(let error):
             joinError = error.message
             analytics?.joinFailed(error)
         }
+    }
+
+    /// The list just joined by code, until it is among `lists` and can open. Android leaves the
+    /// joiner on the lists screen; iOS opens the list so the join visibly did something.
+    @ObservationIgnored private var joinedListToOpen: String?
+
+    private func openJoinedListIfShown() {
+        guard let joined = lists.first(where: { $0.id == joinedListToOpen }) else { return }
+        joinedListToOpen = nil
+        openListRequest = joined
     }
 
     /// Renames through the repository (which trims and validates). The dialog closes on

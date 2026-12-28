@@ -41,6 +41,26 @@ final class CategoryPickerTests: XCTestCase {
         XCTAssertNil(model.noMatchMessage)
     }
 
+    // The text field hands its unchanged text back when it loses focus.
+    func testSameSearchTextAgainKeepsThePickedCategory() {
+        let model = picker()
+        model.searchChanged("dai")
+        model.select(ProductCategory(id: "c1", name: "Dairy & Eggs", isDefault: true))
+
+        model.searchChanged("Dairy & Eggs")
+
+        XCTAssertEqual(model.selectedCategoryId, "c1")
+    }
+
+    func testEditingThePickedNameDropsTheCategory() {
+        let model = picker()
+        model.select(ProductCategory(id: "c1", name: "Dairy & Eggs", isDefault: true))
+
+        model.searchChanged("Dairy & Egg")
+
+        XCTAssertNil(model.selectedCategoryId)
+    }
+
     func testOtherCreatesCategoryAndSavesItemWithIt() async throws {
         let db = try AppDatabase.inMemory()
         let repository = CategoryRepository(dao: db.categories, safeCall: SafeCall(reporter: SilentAppErrorReporter()))
