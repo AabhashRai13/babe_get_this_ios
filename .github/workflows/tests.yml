@@ -14,7 +14,9 @@ concurrency:
 jobs:
   unit-tests:
     runs-on: xcode-27
-    timeout-minutes: 45
+    # The test step has a shorter limit of its own, so that a hang fails that step and the last
+    # step still keeps the log.
+    timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -33,13 +35,18 @@ jobs:
       - name: Test the helper scripts
         run: scripts/tests/check-android-strings.test.sh
 
+      - name: Show Xcode and the simulators
+        run: xcodebuild -version && xcrun simctl list devices available
+
+      # The runner has an iPhone 18 Pro on iOS 27.0 and on iOS 27.2, so the OS is named.
       - name: Build and run the unit tests
+        timeout-minutes: 45
         env:
           BGT_STATE_DIR: ${{ runner.temp }}/bgt-state
-        run: scripts/verify.sh "iPhone 18 Pro"
+        run: scripts/verify.sh "iPhone 18 Pro,OS=27.2"
 
-      - name: Keep the log and result bundle of a failed run
-        if: failure()
+      - name: Keep the log and result bundle of a failed or cancelled run
+        if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
