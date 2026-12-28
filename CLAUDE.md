@@ -59,8 +59,9 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 
 ## Release (TestFlight)
 - A pull request runs the unit tests (`tests.yml`). Integration tests stay local (Docker).
-- Every merge into `development` (docs-only merges excepted) archives `BabeGetThis-Prod`, checks the
-  archive and uploads it to TestFlight (`testflight.yml`).
+- Every merge into `development` archives `BabeGetThis-Prod`, checks the archive and uploads it to
+  TestFlight (`testflight.yml`), unless it only touches docs, tests or the harness (`paths-ignore`
+  there has the list).
 - Production is the same build: once testers approve it, pick it for the App Store version in
   App Store Connect and submit it for review by hand. Then merge `development` into `main`, which
   records what shipped and triggers nothing.

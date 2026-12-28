@@ -1,11 +1,21 @@
 name: TestFlight
 
-# Every merge into development becomes a TestFlight build. The unit tests ran on the pull request.
-# A build that testers approve is the one submitted to the App Store, by hand in App Store Connect.
+# Every merge into development that can change the app becomes a TestFlight build. The unit tests
+# ran on the pull request. A build that testers approve is the one submitted to the App Store, by
+# hand in App Store Connect.
 on:
   push:
     branches: [development]
-    paths-ignore: ['docs/**', 'harness/**', '**.md']
+    paths-ignore:
+      - 'docs/**'
+      - 'harness/**'
+      - '**.md'
+      - 'BabeGetThisTests/**'
+      - 'BabeGetThisIntegrationTests/**'
+      - 'TestPlans/**'
+      - 'supabase/**'
+      - 'scripts/tests/**'
+      - '.github/workflows/tests.yml'
   workflow_dispatch:
 
 permissions:
