@@ -122,9 +122,9 @@ struct ListDetailScreen: View {
         .sheet(item: presentedSheet, onDismiss: { chrome.sheetDidDismiss() }) { sheet in
             content(of: sheet)
                 // The screen's own snackbar can't show over a sheet.
-                .overlay(alignment: .bottom) {
+                .overlayPreferenceValue(PinnedActionsHeightKey.self, alignment: .bottom) { actionsHeight in
                     if chrome.sheets.presented == sheet {
-                        errorSnackbar.padding(.bottom, AppMetrics.screenPadding)
+                        errorSnackbar.padding(.bottom, actionsHeight + AppMetrics.screenPadding)
                     }
                 }
                 .animation(Self.snackbarMotion, value: model.errorMessage)

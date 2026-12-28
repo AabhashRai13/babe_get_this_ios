@@ -12,6 +12,12 @@ final class ListDetailSheetTests: XCTestCase {
         app = nil
     }
 
+    func testTheAddSheetArrivesWithItsNameFieldFocused() async throws {
+        _ = try await hostAnEmptyList()
+        try await app.tap(String(localized: .shoppingItemsAddFirstButton))
+        await app.waitUntil("the name field never took focus") { textFields.first?.isFirstResponder == true }
+    }
+
     func testAFailedAddShowsItsErrorOverTheAddSheet() async throws {
         try await hostAListMissingFromTheDatabase()
         try await app.tap(String(localized: .shoppingItemsAddFirstButton))
@@ -24,6 +30,23 @@ final class ListDetailSheetTests: XCTestCase {
 
         await app.waitUntil("never saw the error") { app.element(AppError.database().message, in: addSheet.view) != nil }
         XCTAssertTrue(app.presentedSheet === addSheet)
+    }
+
+    func testAFailedAddLeavesTheSheetsButtonsUncovered() async throws {
+        try await hostAListMissingFromTheDatabase()
+        try await app.tap(String(localized: .shoppingItemsAddFirstButton))
+        await app.waitUntil("never saw the add sheet") { textFields.count >= 2 }
+        let sheet = try XCTUnwrap(app.presentedSheet).view
+        textFields[0].insertText("Milk")
+        textFields[1].insertText("1")
+        try await app.tap(String(localized: .add), in: sheet)
+        await app.waitUntil("never saw the error") { app.element(AppError.database().message, in: sheet) != nil }
+
+        let error = try XCTUnwrap(app.element(AppError.database().message, in: sheet)).accessibilityFrame
+        for title in [String(localized: .cancel), String(localized: .add)] {
+            let button = try XCTUnwrap(app.element(title, in: sheet)).accessibilityFrame
+            XCTAssertFalse(error.intersects(button), "the error at \(error) covers \(title) at \(button)")
+        }
     }
 
     func testShareLiveFollowsAnAddSheetThatWasUpWhenTheCodeArrived() async throws {

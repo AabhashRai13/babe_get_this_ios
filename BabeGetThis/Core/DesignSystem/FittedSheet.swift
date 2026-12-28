@@ -18,6 +18,16 @@ extension EnvironmentValues {
     @Entry var fittedSheetMaxHeight: CGFloat = .infinity
 }
 
+/// How much of a sheet's bottom its pinned actions take, so a message drawn over the sheet can
+/// sit above them. Zero for a sheet without pinned actions.
+struct PinnedActionsHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /// A sheet as tall as its content: a pinned title, content that scrolls when it has to, and
 /// actions pinned at the bottom, above the keyboard.
 struct FittedSheet<Content: View, Actions: View>: View {
@@ -41,6 +51,7 @@ struct FittedSheet<Content: View, Actions: View>: View {
             scrollingContent
         }
         .onChange(of: naturalHeights.total, initial: true) { _, total in fit(to: total) }
+        .preference(key: PinnedActionsHeightKey.self, value: naturalHeights.actions)
         .presentationDetents([FittedSheetSizing.detent(contentHeight: fittedHeight, maxHeight: maxHeight)])
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(AppMetrics.sheetRadius)

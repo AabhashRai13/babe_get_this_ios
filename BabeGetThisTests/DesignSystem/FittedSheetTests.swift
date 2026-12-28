@@ -37,10 +37,11 @@ final class SheetLayoutTests: XCTestCase {
     func testActionsStackAtAccessibilitySizes() {
         XCTAssertGreaterThanOrEqual(size(of: row(), at: .accessibility3).height, 2 * AppMetrics.buttonHeight)
     }
-    func testAnIconFieldShowsItsLabelAndCounter() {
-        let hosted = HostedView(IconField(systemImage: "cart", label: "Item name", counter: "60/60") { Text("Milk") })
-        XCTAssertTrue(hosted.labels.contains("Item name"), "labels: \(hosted.labels)")
-        XCTAssertTrue(hosted.labels.contains("60/60"), "labels: \(hosted.labels)")
-        XCTAssertTrue(hosted.labels.contains("Milk"))
+    func testAnIconFieldShowsItsLabelAndCounter() throws {
+        let hosted = HostedView(IconField(systemImage: "cart", label: "Item name", counter: "60/60") {
+            TextField("Untitled", text: .constant("Milk"))
+        })
+        XCTAssertEqual(hosted.labels, ["Item name", "60/60"])
+        XCTAssertEqual(try XCTUnwrap(hosted.element(labelled: "Item name")).accessibilityValue, "Milk")
     }
 }

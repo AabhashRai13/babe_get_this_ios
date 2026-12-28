@@ -252,6 +252,26 @@ final class HostedView {
     func element(labelled text: String) -> NSObject? {
         elements.first { ($0.accessibilityLabel ?? "").contains(text) }
     }
+
+    func element(withIdentifier identifier: String) -> NSObject? {
+        elements.first { $0.value(forKey: "accessibilityIdentifier") as? String == identifier }
+    }
+
+    /// Waits for an element with exactly this label, then activates the last one.
+    func activateLast(_ label: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        waitUntil { labels.contains(label) }
+        let element = try XCTUnwrap(elements.last { $0.accessibilityLabel == label },
+                                    "no \(label) in \(labels)", file: file, line: line)
+        XCTAssertTrue(element.accessibilityActivate(), file: file, line: line)
+    }
+
+    /// Lets SwiftUI update until the condition holds; the caller asserts on what it then sees.
+    func waitUntil(_ condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(8)
+        while !condition(), Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
+    }
 }
 
 private extension UIAccessibilityCustomAction {

@@ -8,15 +8,10 @@ struct CategoryPickerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(.shoppingItemsCategory)
-                .font(.caption)
-                .foregroundStyle(AppColors.textSecondary)
-                .accessibilityHidden(true)
             HStack {
                 if picker.isCreatingNewCategory {
                     Text(CategoryPickerModel.otherTitle)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        // The visible label above is hidden from VoiceOver, so name the field here.
                         .accessibilityLabel(Text(.shoppingItemsCategory))
                         .accessibilityValue(CategoryPickerModel.otherTitle)
                 } else {
@@ -24,6 +19,7 @@ struct CategoryPickerView: View {
                         get: { picker.searchText },
                         set: { if picker.searchChanged($0) { isExpanded = true } }),
                         prompt: Text(CategoryPickerModel.searchPlaceholder))
+                        .accessibilityLabel(Text(.shoppingItemsCategory))
                         .accessibilityIdentifier("add-item-category")
                 }
                 Button {
@@ -31,7 +27,6 @@ struct CategoryPickerView: View {
                 } label: {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                 }
-                .buttonStyle(.borderless)
                 .accessibilityLabel(isExpanded ? Text(.categoryHideOptions) : Text(.categoryShowOptions))
             }
             if isExpanded {
@@ -39,6 +34,7 @@ struct CategoryPickerView: View {
             }
             if picker.isCreatingNewCategory {
                 TextField(CategoryPickerModel.newCategoryLabel, text: $picker.newCategoryName)
+                    .accessibilityLabel(CategoryPickerModel.newCategoryLabel)
                     .accessibilityIdentifier("add-item-new-category")
             }
         }

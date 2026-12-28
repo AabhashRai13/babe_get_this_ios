@@ -30,30 +30,44 @@ struct IconField<Field: View>: View {
     private let label: String
     private let counter: String?
     private let isError: Bool
+    private let labelsField: Bool
     private let field: Field
 
+    /// Pass `labelsField: false` for a field made of several controls: one label over all of them
+    /// would replace each control's own name for VoiceOver.
     init(systemImage: String, label: String, counter: String? = nil, isError: Bool = false,
-         @ViewBuilder field: () -> Field) {
+         labelsField: Bool = true, @ViewBuilder field: () -> Field) {
         self.systemImage = systemImage
         self.label = label
         self.counter = counter
         self.isError = isError
+        self.labelsField = labelsField
         self.field = field()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: AppMetrics.fieldLabelSpacing) {
-            caption(label)
-            HStack {
+            caption(label).accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline) {
                 Image(systemName: systemImage)
                     .foregroundStyle(AppColors.primary)
                     .accessibilityHidden(true)
-                field.frame(maxWidth: .infinity, alignment: .leading)
+                namedField.frame(maxWidth: .infinity, alignment: .leading)
             }
+            .padding(.vertical, AppMetrics.fieldPadding)
             .modifier(FieldChrome(isError: isError))
             if let counter {
                 caption(counter).frame(maxWidth: .infinity, alignment: .trailing)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var namedField: some View {
+        if labelsField {
+            field.accessibilityLabel(label)
+        } else {
+            field
         }
     }
 
