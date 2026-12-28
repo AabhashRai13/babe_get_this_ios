@@ -23,13 +23,17 @@ OPENSSL=/usr/bin/openssl
 umask 077
 WORK="$(mktemp -d)"
 CERTIFICATE_ID=""
-SETUP_FINISHED=""
+CERTIFICATE_KEY_IS_ON_GITHUB=""
 
 # A certificate whose key never reached GitHub is useless and would block the next run.
 clean_up() {
-  if [ -n "$CERTIFICATE_ID" ] && [ -z "$SETUP_FINISHED" ]; then
-    asc DELETE "certificates/$CERTIFICATE_ID" >/dev/null \
-      && echo "Revoked the new certificate, because the setup did not finish." >&2
+  if [ -n "$CERTIFICATE_ID" ] && [ -z "$CERTIFICATE_KEY_IS_ON_GITHUB" ]; then
+    if asc DELETE "certificates/$CERTIFICATE_ID" >/dev/null; then
+      echo "Revoked the new certificate, because the setup did not finish." >&2
+    else
+      echo "Could not revoke the new certificate. Revoke it at" >&2
+      echo "developer.apple.com/account/resources/certificates before running this again." >&2
+    fi
   fi
   rm -rf "$WORK"
 }
@@ -41,6 +45,9 @@ check_inputs() {
   [ "$(basename "$ASC_KEY_PATH")" = "AuthKey_$ASC_KEY_ID.p8" ] && [ -f "$ASC_KEY_PATH" ] \
     || fail "ASC_KEY_PATH must be an existing file named AuthKey_$ASC_KEY_ID.p8"
   [ -f "$SECRETS_XCCONFIG_PATH" ] || fail "$SECRETS_XCCONFIG_PATH is missing"
+  production_settings >/dev/null || fail "$SECRETS_XCCONFIG_PATH has no PROD_* lines"
+  [ -z "${KEEP_SIGNING_FILES_IN:-}" ] || mkdir -p "$KEEP_SIGNING_FILES_IN" \
+    || fail "cannot create the folder $KEEP_SIGNING_FILES_IN"
   REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || fail "gh cannot see this repo"
 }
 
@@ -124,20 +131,22 @@ set_secret() { gh secret set "$1" --env "$ENVIRONMENT" --repo "$REPO" >/dev/null
 
 production_settings() { grep -E '^(PROD_[A-Z_]+|APP_STORE_ID)[[:space:]]*=' "$SECRETS_XCCONFIG_PATH"; }
 
+# The certificate goes last: once its key is on GitHub, clean_up must not revoke it any more.
 set_github_secrets() {
   set_secret ASC_API_KEY_P8 < "$ASC_KEY_PATH"
   printf '%s' "$ASC_KEY_ID" | set_secret ASC_KEY_ID
   printf '%s' "$ASC_ISSUER_ID" | set_secret ASC_ISSUER_ID
-  base64 -i "$WORK/distribution.p12" | set_secret DISTRIBUTION_CERTIFICATE_P12_BASE64
-  tr -d '\n' < "$WORK/p12-password" | set_secret DISTRIBUTION_CERTIFICATE_PASSWORD
-  base64 -i "$WORK/app-store.mobileprovision" | set_secret APP_STORE_PROFILE_BASE64
   production_settings | set_secret PROD_SECRETS_XCCONFIG
+  base64 -i "$WORK/app-store.mobileprovision" | set_secret APP_STORE_PROFILE_BASE64
+  tr -d '\n' < "$WORK/p12-password" | set_secret DISTRIBUTION_CERTIFICATE_PASSWORD
+  base64 -i "$WORK/distribution.p12" | set_secret DISTRIBUTION_CERTIFICATE_P12_BASE64
+  CERTIFICATE_KEY_IS_ON_GITHUB=yes
 }
 
 keep_signing_files_if_asked() {
   [ -n "${KEEP_SIGNING_FILES_IN:-}" ] || return 0
-  mkdir -p "$KEEP_SIGNING_FILES_IN"
-  cp "$WORK/distribution.p12" "$WORK/p12-password" "$WORK/app-store.mobileprovision" "$KEEP_SIGNING_FILES_IN/"
+  cp "$WORK/distribution.p12" "$WORK/p12-password" "$WORK/app-store.mobileprovision" "$KEEP_SIGNING_FILES_IN/" \
+    || echo "The secrets are set, but the signing files could not be copied to $KEEP_SIGNING_FILES_IN." >&2
 }
 
 check_inputs
@@ -149,7 +158,6 @@ package_certificate_with_its_key
 create_profile
 set_github_secrets
 keep_signing_files_if_asked
-SETUP_FINISHED=yes
 
 echo "SETUP PASS for $REPO, environment $ENVIRONMENT"
 echo "  Apple Distribution certificate and profile \"$PROFILE_NAME\" expire on $CERTIFICATE_EXPIRES: run this again then."
