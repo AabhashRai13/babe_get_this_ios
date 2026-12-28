@@ -9,7 +9,13 @@ set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
 OUT="build/release"
 ARCHIVE="$OUT/BabeGetThis.xcarchive"
-REQUIRED_APP_SETTINGS=(BGTSupabaseURL BGTSupabaseAnonKey GIDClientID)
+# Empty, each of these switches something off in production without any error: the backend,
+# Google sign-in (the client id and its URL scheme), analytics and crash reports.
+REQUIRED_APP_SETTINGS=(
+  BGTSupabaseURL BGTSupabaseAnonKey
+  GIDClientID CFBundleURLTypes:0:CFBundleURLSchemes:0
+  BGTFirebaseGoogleAppID BGTFirebaseGCMSenderID BGTFirebaseAPIKey BGTFirebaseProjectID
+)
 
 fail() { echo "BUILD IPA FAIL: $1" >&2; exit "${2:-1}"; }
 
