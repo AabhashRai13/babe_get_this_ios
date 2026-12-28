@@ -14,6 +14,9 @@ CERTIFICATE="$RUNNER_TEMP/distribution.p12"
 PROFILE="$RUNNER_TEMP/app-store.mobileprovision"
 PROFILES_DIR="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 
+umask 077
+trap 'rm -f "$CERTIFICATE" "$PROFILE"' EXIT
+
 create_keychain() {
   security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
   security set-keychain-settings -lut 21600 "$KEYCHAIN"
@@ -37,7 +40,9 @@ put_keychain_first_in_search_list() {
 }
 
 require_valid_distribution_identity() {
-  if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -q "Apple Distribution"; then
+  # No grep -q: it stops reading at the first match, and if `security` is still writing then,
+  # pipefail reports a certificate that is there as missing.
+  if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep "Apple Distribution" >/dev/null; then
     echo "No valid Apple Distribution certificate: it may have expired." >&2
     echo "Renew it with scripts/release/setup-signing-secrets.sh." >&2
     exit 1
