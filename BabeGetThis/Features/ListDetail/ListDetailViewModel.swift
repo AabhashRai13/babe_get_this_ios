@@ -74,8 +74,10 @@ final class ListDetailViewModel {
     var hasPendingTicks: Bool { !ticks.moments.isEmpty }
 
     /// How the row looks. While its tick is pending, `item.isPickedUp` only says which section it is in.
+    /// A row fading out of its section still holds the item from before the tick, so the stored row decides.
     func isShownPickedUp(_ item: ShoppingItem) -> Bool {
-        ticks.shown(item.id, stored: item.isPickedUp)
+        let storedItem = storedItems.first { $0.id == item.id }
+        return ticks.shown(item.id, stored: storedItem?.isPickedUp ?? item.isPickedUp)
     }
 
     /// Snackbar copy for the pending delete (Android `snackbar_deleted`, "%1$s deleted").

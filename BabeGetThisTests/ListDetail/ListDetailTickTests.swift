@@ -104,6 +104,28 @@ final class ListDetailTickTests: XCTestCase {
         XCTAssertEqual(source.toggled.map(\.isPickedUp), [true])
     }
 
+    func testARowStillHoldingTheItemFromBeforeItsTickKeepsTheTickedLook() async {
+        await show([TestData.storedItem("a")])
+        let stale = model.items[0]
+        await tickAndConfirm("a", isPickedUp: true)
+        XCTAssertFalse(model.hasPendingTicks)
+        XCTAssertTrue(model.isShownPickedUp(stale))
+    }
+
+    func testARowStillHoldingTheItemFromBeforeItsUntickKeepsTheUntickedLook() async {
+        await show([TestData.storedItem("a", isPickedUp: true)])
+        let stale = model.items[0]
+        await tickAndConfirm("a", isPickedUp: false)
+        XCTAssertFalse(model.hasPendingTicks)
+        XCTAssertFalse(model.isShownPickedUp(stale))
+    }
+
+    func testAnItemTheListDoesNotHoldShowsItsOwnValue() async {
+        await show([TestData.storedItem("a")])
+        XCTAssertTrue(model.isShownPickedUp(ShoppingItem(TestData.storedItem("gone", isPickedUp: true))))
+        XCTAssertFalse(model.isShownPickedUp(ShoppingItem(TestData.storedItem("gone"))))
+    }
+
     func testFinishingAListCelebratesWhenTheTickSettlesNotBefore() async {
         await show([TestData.storedItem("a")])
         model.tick("a")
@@ -148,6 +170,13 @@ final class ListDetailTickTests: XCTestCase {
         model = nil
         XCTAssertNil(popped)
         XCTAssertNotNil(ticks, "the tick itself is still pending")
+    }
+
+    private func tickAndConfirm(_ id: String, isPickedUp: Bool) async {
+        model.tick(id)
+        clock.advance(by: TickMoment.settleDelay)
+        await settle()
+        await show([TestData.storedItem(id, isPickedUp: isPickedUp)])
     }
 
     /// The database emits `items`; returns once the view model has them.
