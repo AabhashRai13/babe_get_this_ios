@@ -58,7 +58,9 @@ private struct PebbleMascotDrawing {
 }
 
 /// Runs a pebble drawing's clock. Under Reduce Motion it stays at 0, the resting pose.
-private struct PebbleStage: View {
+struct PebbleStage: View {
+    private static let frameInterval = 1.0 / 30
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startedAt = Date()
 
@@ -71,13 +73,17 @@ private struct PebbleStage: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: Self.frameInterval, paused: reduceMotion)) { timeline in
             Canvas { context, size in
-                draw(&context, size, reduceMotion ? 0 : max(0, timeline.date.timeIntervalSince(startedAt)))
+                draw(&context, size, Self.elapsed(at: timeline.date, since: startedAt, reduceMotion: reduceMotion))
             }
         }
         .aspectRatio(designSize, contentMode: .fit)
         .accessibilityHidden(true)
+    }
+
+    static func elapsed(at now: Date, since start: Date, reduceMotion: Bool) -> Double {
+        reduceMotion ? 0 : max(0, now.timeIntervalSince(start))
     }
 }
 
