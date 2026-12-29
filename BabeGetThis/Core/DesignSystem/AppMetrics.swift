@@ -8,6 +8,7 @@ enum AppMetrics {
     static let cardRadius: CGFloat = 20
     static let buttonRadius: CGFloat = 16
     static let tileRadius: CGFloat = 14
+    static let smallRadius: CGFloat = 8
 
     static let cardBorderWidth: CGFloat = 0.5
     static let cardBorderOpacity: Double = 0.6
@@ -18,6 +19,7 @@ enum AppMetrics {
 
     static let buttonHeight: CGFloat = 56
     static let listTileSize: CGFloat = 48
+    static let iconTileSize: CGFloat = 32
     static let headerSpacing: CGFloat = 12
 
     static let sheetRadius: CGFloat = 28

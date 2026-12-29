@@ -21,6 +21,7 @@ private struct LeaveEmptyListModifier: ViewModifier {
                         } label: {
                             Image(systemName: "chevron.backward")
                                 .fontWeight(.semibold)
+                                .foregroundStyle(AppColors.primary)
                         }
                         .accessibilityLabel(Text(.back))
                         .accessibilityIdentifier("detail.back")

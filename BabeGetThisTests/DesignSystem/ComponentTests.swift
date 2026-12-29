@@ -176,6 +176,11 @@ final class SettingsRowTests: XCTestCase {
         XCTAssertTrue(clicked)
     }
 
+    func testTheIconIsDecorative() {
+        let hosted = HostedView(SettingsRow(title: "Crash reports", icon: "ladybug", onTap: {}))
+        XCTAssertEqual(hosted.labels, ["Crash reports"])
+    }
+
     // With a trailing Toggle the row and the toggle are separate elements, so the toggle's
     // value and action stay reachable with VoiceOver.
     func testATrailingToggleIsItsOwnAccessibilityElement() throws {

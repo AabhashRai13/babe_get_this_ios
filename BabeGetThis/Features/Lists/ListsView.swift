@@ -228,9 +228,11 @@ struct ListsView: View {
         switch action {
         case .join:
             Button(JoinListCopy.action, systemImage: "person.badge.plus", action: tap)
+                .foregroundStyle(AppColors.primary)
                 .accessibilityIdentifier("lists.join")
         case .settings:
             Button(SettingsView.title, systemImage: "gearshape", action: tap)
+                .foregroundStyle(AppColors.primary)
                 .accessibilityIdentifier("lists.settings")
         case .account(let control):
             AccountControlButton(control: control, action: tap)

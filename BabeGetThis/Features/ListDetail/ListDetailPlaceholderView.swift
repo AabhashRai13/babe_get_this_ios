@@ -120,6 +120,7 @@ struct ListDetailScreen: View {
                 ForEach(ListDetailChromeModel.topBarActions) { action in
                     Button(action.title, systemImage: action.systemImage) { chrome.perform(action) }
                         .labelStyle(.iconOnly)
+                        .foregroundStyle(AppColors.primary)
                         .accessibilityIdentifier("detail.\(action.rawValue)")
                 }
             }
@@ -304,7 +305,7 @@ struct ListDetailScreen: View {
                     .plainRow(bottom: 8)
                 ForEach(model.activeGroups) { shopGroup in
                     if model.showsShopHeader(shopGroup) {
-                        GroupHeaderView(title: shopGroup.title, systemImage: "mappin.and.ellipse")
+                        GroupHeaderView(title: shopGroup.title, systemImage: "storefront")
                             .plainRow(top: 8, bottom: 4)
                     }
                     ForEach(shopGroup.categories) { category in
