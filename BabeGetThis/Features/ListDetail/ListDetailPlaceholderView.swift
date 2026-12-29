@@ -44,6 +44,9 @@ struct ListDetailScreen: View {
     @State private var errorTask: Task<Void, Never>?
     @State private var chrome: ListDetailChromeModel
     @State private var leaveGuard: ListLeaveGuard
+    @State private var isHeaderVisible = true
+    @State private var titleMaxY: CGFloat?
+    @State private var barMaxY: CGFloat = 0
     @Environment(\.leaveAuthFromList) private var leaveAuthFromList
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let makeVoiceViewModel: () -> VoiceCaptureViewModel
@@ -70,12 +73,13 @@ struct ListDetailScreen: View {
             if !model.hasLoaded {
                 Color.clear
             } else if model.isEmpty {
-                FirstItemPromptView { chrome.addItemTapped() }
+                emptyList
             } else {
                 itemList
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { barEdgeReader }
         .background(AppColors.background)
         .overlay(alignment: .bottomTrailing) {
             VStack(alignment: .trailing, spacing: AppMetrics.fabSpacing) {
@@ -110,6 +114,9 @@ struct ListDetailScreen: View {
                     .font(.headline)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityHidden(isHeaderVisible)
+                    .opacity(isHeaderVisible ? 0 : 1)
+                    .animation(ListDetailMotion.barTitleFade, value: isHeaderVisible)
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 ForEach(ListDetailChromeModel.topBarActions) { action in
@@ -237,8 +244,54 @@ struct ListDetailScreen: View {
         }
     }
 
+    private var header: some View {
+        ListDetailHeaderView(name: list.name, accent: ListAccent(listId: list.id)) { frame in
+            titleMaxY = frame.maxY
+            updateHeaderVisibility()
+        }
+    }
+
+    /// The screen's content starts at the navigation bar's bottom edge.
+    private var barEdgeReader: some View {
+        GeometryReader { proxy in
+            Color.clear.onChange(of: proxy.frame(in: .global).minY, initial: true) { _, minY in
+                barMaxY = minY
+                updateHeaderVisibility()
+            }
+        }
+    }
+
+    private func updateHeaderVisibility() {
+        guard let titleMaxY else { return }
+        isHeaderVisible = HeaderVisibility.isVisible(titleMaxY: titleMaxY, barMaxY: barMaxY)
+    }
+
+    /// The list also drops its header row when its last item goes, and the empty screen then
+    /// shows a header of its own.
+    private func headerRowDisappeared() {
+        if !model.isEmpty { isHeaderVisible = false }
+    }
+
+    /// Fills the screen, and scrolls when the largest text sizes make it taller than that.
+    private var emptyList: some View {
+        GeometryReader { screen in
+            ScrollView {
+                VStack(spacing: 0) {
+                    header.padding(.horizontal, AppMetrics.screenPadding)
+                    FirstItemPromptView { chrome.addItemTapped() }
+                }
+                .frame(minHeight: screen.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
     private var itemList: some View {
         List {
+            header
+                .plainRow(bottom: AppMetrics.headerSpacing)
+                .onDisappear { headerRowDisappeared() }
+
             ProgressCardView(total: model.totalCount, pickedUp: model.pickedUpCount)
                 .plainRow(top: 8, bottom: 16)
 

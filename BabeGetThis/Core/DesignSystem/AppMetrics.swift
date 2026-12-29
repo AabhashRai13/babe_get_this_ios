@@ -18,6 +18,7 @@ enum AppMetrics {
 
     static let buttonHeight: CGFloat = 56
     static let listTileSize: CGFloat = 48
+    static let headerSpacing: CGFloat = 12
 
     static let sheetRadius: CGFloat = 28
     static let sheetPadding: CGFloat = 24

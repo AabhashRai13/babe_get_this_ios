@@ -22,6 +22,8 @@ enum ListDetailMotion {
         .easeOut(duration: 0.22)
     }
 
+    static let barTitleFade = Animation.easeInOut(duration: 0.15)
+
     static func snackbarSlideEdge(reduceMotion: Bool) -> Edge? {
         reduceMotion ? nil : .bottom
     }

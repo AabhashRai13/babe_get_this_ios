@@ -1,5 +1,63 @@
 import SwiftUI
 
+enum HeaderVisibility {
+    /// The large title counts as visible while any of it is below the navigation bar.
+    static func isVisible(titleMaxY: CGFloat, barMaxY: CGFloat) -> Bool {
+        titleMaxY > barMaxY
+    }
+}
+
+/// The list's name as the screen's large title, beside its coloured tile.
+struct ListDetailHeaderView: View {
+    let name: String
+    let accent: ListAccent
+    let onTitleFrameChange: (CGRect) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// `onTitleFrameChange` gets the title text's frame in global coordinates.
+    init(name: String, accent: ListAccent, onTitleFrameChange: @escaping (CGRect) -> Void = { _ in }) {
+        self.name = name
+        self.accent = accent
+        self.onTitleFrameChange = onTitleFrameChange
+    }
+
+    var body: some View {
+        layout {
+            ListIconTile(systemImage: "cart", accent: accent)
+                .accessibilityHidden(true)
+            title
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var layout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: AppMetrics.headerSpacing))
+            : AnyLayout(HStackLayout(spacing: AppMetrics.headerSpacing))
+    }
+
+    private var title: some View {
+        Text(name)
+            .font(.title.bold())
+            .foregroundStyle(AppColors.textPrimary)
+            .multilineTextAlignment(.leading)
+            .lineLimit(typeSize.titleLineLimit)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+            .background { titleFrameReader }
+    }
+
+    /// Reports on appearing as well: a recycled row can come back with the frame it left with.
+    private var titleFrameReader: some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in: .global)
+            Color.clear
+                .onAppear { onTitleFrameChange(frame) }
+                .onChange(of: frame) { _, frame in onTitleFrameChange(frame) }
+        }
+    }
+}
+
 /// Decides when the progress card celebrates (Android `ProgressCard`'s `hasInitialized` guard):
 /// only on a change from not finished to finished, never for the first value it is shown,
 /// so opening a finished list doesn't replay the celebration.
