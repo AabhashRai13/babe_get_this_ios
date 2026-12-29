@@ -7,6 +7,10 @@ struct RootView: View {
     @State private var appliedInitialPath = false
     @State private var fittedSheetMaxHeight = CGFloat.infinity
 
+    init() {
+        BackChevron.install()
+    }
+
     var body: some View {
         Group {
             switch container.session.screen {
@@ -20,6 +24,7 @@ struct RootView: View {
                               makeVoiceViewModel: { container.makeVoiceCaptureViewModel() },
                               onOpenList: { navigation.open($0) })
                 }
+                    .tint(AppColors.primary)
                     .environment(\.leaveAuthFromList) { exit in navigation.leaveAuth(exit) }
                     .onAppear {
                         guard !appliedInitialPath else { return }

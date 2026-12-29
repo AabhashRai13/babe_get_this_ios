@@ -120,7 +120,6 @@ struct ListDetailScreen: View {
                 ForEach(ListDetailChromeModel.topBarActions) { action in
                     Button(action.title, systemImage: action.systemImage) { chrome.perform(action) }
                         .labelStyle(.iconOnly)
-                        .foregroundStyle(AppColors.primary)
                         .accessibilityIdentifier("detail.\(action.rawValue)")
                 }
             }

@@ -146,6 +146,17 @@ final class TopAppBarTests: XCTestCase {
     }
 }
 
+@MainActor
+final class BackChevronTests: XCTestCase {
+    func testTheSystemBackChevronKeepsItsOwnColour() throws {
+        BackChevron.install()
+
+        let chevron = try XCTUnwrap(UINavigationBar.appearance().backIndicatorImage)
+        XCTAssertEqual(chevron.renderingMode, .alwaysOriginal)
+        XCTAssertEqual(UINavigationBar.appearance().backIndicatorTransitionMaskImage, chevron)
+    }
+}
+
 /// Port of Android SettingsRowTest: renders the row and asserts on what is shown and tapped.
 @MainActor
 final class SettingsRowTests: XCTestCase {
