@@ -2,30 +2,20 @@ import UIKit
 import XCTest
 @testable import BabeGetThis
 
-/// APP-04: the launch screen is Android's splash (`values/splash.xml`, `values-night/splash.xml`): the
-/// first-frame background with the monochrome glyph drawn in the primary colour.
+/// APP-04: the launch screen is iOS's own (spec D8), the app icon art on the app background.
 final class LaunchScreenTests: XCTestCase {
-    func testLaunchColoursMatchAndroidSplash() throws {
-        let launch = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "UILaunchScreen") as? [String: Any],
-                                   "Info.plist has no UILaunchScreen")
-        let colorName = try XCTUnwrap(launch["UIColorName"] as? String, "the launch screen has no background colour")
-        let imageName = try XCTUnwrap(launch["UIImageName"] as? String, "the launch screen has no icon")
+    func testLaunchShowsTheIconArtOnTheAppBackground() throws {
+        let launch = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "UILaunchScreen") as? [String: Any])
+        let background = try XCTUnwrap(UIColor(named: try XCTUnwrap(launch["UIColorName"] as? String), in: .main, compatibleWith: nil))
+        assertRGB(background.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), 0xF7F3EC, "light background")
+        assertRGB(background.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)), 0x121212, "dark background")
 
-        let background = try XCTUnwrap(UIColor(named: colorName, in: .main, compatibleWith: nil))
-        assertRGB(background.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), 0xF7F3EC,
-                  "light background")
-        assertRGB(background.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)), 0x121212,
-                  "dark background")
-
-        for (style, icon) in [(UIUserInterfaceStyle.light, 0x607D8B), (.dark, 0xB0BEC5)] {
-            let traits = UITraitCollection(userInterfaceStyle: style)
-            let image = try XCTUnwrap(UIImage(named: imageName, in: .main, compatibleWith: traits),
-                                      "no launch icon for \(style)")
-            let colours = Self.opaquePixelColours(of: image)
-            XCTAssertFalse(colours.isEmpty, "the \(style) launch icon draws nothing")
-            let wrong = colours.filter { !Self.isClose($0, icon) }.map { String(format: "%06X", $0) }.sorted()
-            XCTAssertTrue(wrong.isEmpty, "\(style) launch icon has pixels \(wrong.prefix(5)), want " +
-                          String(format: "%06X", icon))
+        let imageName = try XCTUnwrap(launch["UIImageName"] as? String)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let image = try XCTUnwrap(UIImage(named: imageName, in: .main, compatibleWith: UITraitCollection(userInterfaceStyle: style)))
+            XCTAssertEqual(image.size, CGSize(width: 160, height: 160))
+            XCTAssertEqual(Self.alpha(of: image, atFraction: CGPoint(x: 0, y: 0)), 0, "the corner is cut away")
+            XCTAssertEqual(Self.alpha(of: image, atFraction: CGPoint(x: 0.5, y: 0.5)), 255, "the centre is drawn")
         }
     }
 
@@ -38,27 +28,19 @@ final class LaunchScreenTests: XCTestCase {
         XCTAssertEqual(b * 255, CGFloat(hex & 0xFF), accuracy: 0.5, "\(message) blue", file: file, line: line)
     }
 
-    /// The distinct colours (0xRRGGBB) of the fully opaque pixels; anti-aliased edges are left out.
-    private static func opaquePixelColours(of image: UIImage) -> Set<Int> {
+    private static func alpha(of image: UIImage, atFraction point: CGPoint) -> UInt8? {
         let width = Int(image.size.width * image.scale), height = Int(image.size.height * image.scale)
         guard width > 0, height > 0,
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                       bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let data = context.data else { return [] }
+              let data = context.data else { return nil }
         UIGraphicsPushContext(context)
         image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
         UIGraphicsPopContext()
 
         let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        var colours = Set<Int>()
-        for offset in stride(from: 0, to: width * height * 4, by: 4) where pixels[offset + 3] == 255 {
-            colours.insert(Int(pixels[offset]) << 16 | Int(pixels[offset + 1]) << 8 | Int(pixels[offset + 2]))
-        }
-        return colours
-    }
-
-    private static func isClose(_ colour: Int, _ want: Int) -> Bool {
-        [16, 8, 0].allSatisfy { abs(((colour >> $0) & 0xFF) - ((want >> $0) & 0xFF)) <= 2 }
+        let column = Int(point.x * CGFloat(width - 1)), row = Int(point.y * CGFloat(height - 1))
+        return pixels[(row * width + column) * 4 + 3]
     }
 }

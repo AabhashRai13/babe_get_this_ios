@@ -42,7 +42,8 @@ BabeGetThisTests/      XCTest unit tests (test plan Unit, the default)
 BabeGetThisIntegrationTests/  Tests against the local Docker Supabase (test plan Integration only)
 TestPlans/             Unit + Integration .xctestplan files; they name targets by XcodeGen's stable ids
 supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android
-scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon)
+scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon),
+                       make-launch-icon.swift (regenerates LaunchIcon from the AppIcon art)
 ```
 
 ## Overnight harness (`harness/night/`)
