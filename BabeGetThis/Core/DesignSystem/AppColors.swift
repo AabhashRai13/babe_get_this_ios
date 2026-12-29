@@ -55,6 +55,15 @@ enum AppColors {
     static let pebbleBlush = Color("PebbleBlush")
     static let pebbleEye = Color("PebbleEye")
 
+    /// The two pebble characters from the app icon. They look the same in light and dark,
+    /// as the icon does: their colours are who they are, not part of the screen's theme.
+    static let pebbleBody = Color("PebbleBody")
+    static let pebbleBodyDeep = Color("PebbleBodyDeep")
+    static let pebbleMist = Color("PebbleMist")
+    static let pebbleMistDeep = Color("PebbleMistDeep")
+    static let pebbleOutline = Color("PebbleOutline")
+    static let pebbleFoot = Color("PebbleFoot")
+
     /// Every named colour asset, so a test can prove none is missing.
     static let assetNames = [
         "AccentColor", "OnPrimary", "PrimaryContainer", "OnPrimaryContainer",
@@ -65,10 +74,11 @@ enum AppColors {
         "TextPrimary", "TextSecondary", "Outline", "Shadow", "Error", "OnError",
     ] + (0..<ListAccent.count).flatMap { ["ListAccent\($0)Container", "ListAccent\($0)OnContainer"] }
 
-    /// Assets that are deliberately the same in light and dark, because Android's are.
+    /// Assets that are deliberately the same in light and dark.
     static let fixedAssetNames = [
         "SwipeDelete", "SwipeComplete", "OnSwipe",
         "PebbleSlate", "PebbleCream", "PebblePupil", "PebbleBlush", "PebbleEye",
+        "PebbleBody", "PebbleBodyDeep", "PebbleMist", "PebbleMistDeep", "PebbleOutline", "PebbleFoot",
     ]
 }
 
