@@ -13,12 +13,14 @@ concurrency:
 
 jobs:
   unit-tests:
-    runs-on: xcode-27
+    # macos-26 and Xcode 26.6, not the Xcode 27 the app is developed with: the xcode-27 runners
+    # mostly never pick a job up (actions/runner-images#15609). Go back once they do.
+    runs-on: macos-26
     # The test step has a shorter limit of its own, so that a hang fails that step and the last
     # step still keeps the log.
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -37,12 +39,12 @@ jobs:
       - name: Show Xcode and the simulators
         run: xcodebuild -version && xcrun simctl list devices available
 
-      # The runner has an iPhone 18 Pro on iOS 27.0 and on iOS 27.2, so the OS is named.
+      # The runner has an iPhone 17 Pro on iOS 26.2, 26.4 and 26.5, so the OS is named.
       - name: Build and run the unit tests
         timeout-minutes: 45
         env:
           BGT_STATE_DIR: ${{ runner.temp }}/bgt-state
-        run: scripts/verify.sh "iPhone 18 Pro,OS=27.2"
+        run: scripts/verify.sh "iPhone 17 Pro,OS=26.5"
 
       - name: Keep the log and result bundle of a failed or cancelled run
         if: failure() || cancelled()
