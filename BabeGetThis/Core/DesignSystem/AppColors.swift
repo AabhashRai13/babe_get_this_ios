@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Brand colours ported from the Android Compose theme (ui/theme/Color.kt, Theme.kt).
+/// Primary, the list accents and the dark palette are the Android Compose theme's (ui/theme/Color.kt,
+/// Theme.kt); the light surfaces and blush are iOS's own.
 /// Each asset has a light and a dark variant. `primary` is the app's global tint (AccentColor).
 enum AppColors {
     static let primary = Color.accentColor
@@ -16,6 +17,10 @@ enum AppColors {
     static let tertiary = Color("Tertiary")
     static let tertiaryContainer = Color("TertiaryContainer")
     static let onTertiaryContainer = Color("OnTertiaryContainer")
+
+    static let blush = Color("Blush")
+    static let blushContainer = Color("BlushContainer")
+    static let onBlushContainer = Color("OnBlushContainer")
 
     static let background = Color("Background")
     static let surface = Color("Surface")
@@ -69,6 +74,7 @@ enum AppColors {
         "AccentColor", "OnPrimary", "PrimaryContainer", "OnPrimaryContainer",
         "Secondary", "SecondaryContainer", "OnSecondaryContainer",
         "Tertiary", "TertiaryContainer", "OnTertiaryContainer",
+        "BlushContainer", "OnBlushContainer",
         "Background", "Surface", "SurfaceContainerLowest", "SurfaceContainerLow",
         "SurfaceContainer", "SurfaceContainerHigh", "SurfaceContainerHighest",
         "TextPrimary", "TextSecondary", "Outline", "Shadow", "Error", "OnError",
@@ -76,7 +82,7 @@ enum AppColors {
 
     /// Assets that are deliberately the same in light and dark.
     static let fixedAssetNames = [
-        "SwipeDelete", "SwipeComplete", "OnSwipe",
+        "SwipeDelete", "SwipeComplete", "OnSwipe", "Blush",
         "PebbleSlate", "PebbleCream", "PebblePupil", "PebbleBlush", "PebbleEye",
         "PebbleBody", "PebbleBodyDeep", "PebbleMist", "PebbleMistDeep", "PebbleOutline", "PebbleFoot",
     ]

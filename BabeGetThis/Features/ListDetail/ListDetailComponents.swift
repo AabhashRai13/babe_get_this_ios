@@ -106,10 +106,10 @@ struct ProgressCardView: View {
                 Spacer()
                 Text("\(Int(progress * 100))%")
                     .font(.footnote.weight(.bold))
-                    .foregroundStyle(allDone ? AppColors.onPrimary : AppColors.onPrimaryContainer)
+                    .foregroundStyle(allDone ? AppColors.onBlushContainer : AppColors.onPrimaryContainer)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
-                    .background(allDone ? AppColors.primary : AppColors.primaryContainer,
+                    .background(allDone ? AppColors.blushContainer : AppColors.primaryContainer,
                                 in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             GeometryReader { proxy in

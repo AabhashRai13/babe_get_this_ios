@@ -54,7 +54,8 @@ scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Stagi
 - `scripts/git-hooks/commit-msg` (via `core.hooksPath`) rejects attribution trailers.
 
 ## UI
-- Colours live in the asset catalog (light + dark), ported from Android `ui/theme/Color.kt`.
+- Colours live in the asset catalog (light + dark). Primary, the list accents and the dark palette are Android's
+  (`ui/theme/Color.kt`); the light surfaces are iOS's own warm cream and blush (spec 2026-12-28).
   Use `AppColors.*` and `ListAccent(listId:)`; never hard-code hex values in views.
 - Spacing and radii: `AppMetrics`. Buttons: `PrimaryButtonStyle`, `OutlinedButtonStyle`, `TonalFABStyle`.
 - System font (SF) with Dynamic Type text styles; Android uses default Roboto, so there is nothing to port.

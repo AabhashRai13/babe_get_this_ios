@@ -13,9 +13,10 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    func testFixedColorAssetsExistAndMatchAndroidInBothModes() {
+    func testFixedColorAssetsExistWithOneValueInBothModes() {
         let expected: [String: (CGFloat, CGFloat, CGFloat)] = [
             "SwipeDelete": (0xE5, 0x39, 0x35), "SwipeComplete": (0x43, 0xA0, 0x47), "OnSwipe": (0xFF, 0xFF, 0xFF),
+            "Blush": (0xE8, 0x9B, 0x9B),
             "PebbleSlate": (0x5E, 0x7B, 0x87), "PebbleCream": (0xF3, 0xED, 0xE1), "PebblePupil": (0x17, 0x24, 0x2E),
             "PebbleBlush": (0xE8, 0x9B, 0x9B), "PebbleEye": (0xFF, 0xFF, 0xFF),
             "PebbleBody": (0x6D, 0x87, 0x94), "PebbleBodyDeep": (0x52, 0x6D, 0x7A),
@@ -35,6 +36,27 @@ final class ThemeTests: XCTestCase {
                 XCTAssertEqual(b * 255, want.2, accuracy: 0.5, "\(name) blue")
             }
         }
+    }
+
+    func testTheLightPaletteIsWarm() {
+        let expected: [String: Int] = [
+            "Background": 0xF7F3EC, "Surface": 0xF7F3EC, "SurfaceContainerLow": 0xFFFDFA,
+            "SurfaceContainer": 0xEFEAE2, "SurfaceContainerHigh": 0xE8E2D9, "SurfaceContainerHighest": 0xDFD8CD,
+            "Outline": 0xD8D0C4, "TextSecondary": 0x6B6B6B,
+            "BlushContainer": 0xF6DADA, "OnBlushContainer": 0x8A4B4B,
+        ]
+        for (name, hex) in expected { XCTAssertEqual(Self.hex(name, .light), hex, name) }
+        XCTAssertEqual(Self.hex("BlushContainer", .dark), 0x4A2E2E)
+        XCTAssertEqual(Self.hex("OnBlushContainer", .dark), 0xF1C4C4)
+        XCTAssertEqual(Self.hex("Background", .dark), 0x121212)
+    }
+
+    func testSecondaryTextReadsOnTheBackgroundAndOnCards() {
+        for surface in ["Background", "SurfaceContainerLow"] {
+            XCTAssertGreaterThanOrEqual(Self.contrast("TextSecondary", on: surface, .light), 4.5, surface)
+        }
+        XCTAssertGreaterThanOrEqual(Self.contrast("OnBlushContainer", on: "BlushContainer", .light), 4.5)
+        XCTAssertGreaterThanOrEqual(Self.contrast("OnBlushContainer", on: "BlushContainer", .dark), 4.5)
     }
 
     // Android's theme sets no error colours, so Compose uses the Material 3 baseline.
@@ -79,5 +101,30 @@ final class ThemeTests: XCTestCase {
         for id in ["a", "list-1", UUID().uuidString] {
             XCTAssertTrue((0..<ListAccent.count).contains(ListAccent(listId: id).index))
         }
+    }
+
+    private static func hex(_ name: String, _ style: UIUserInterfaceStyle) -> Int? {
+        guard let color = UIColor(named: name, in: .main, compatibleWith: nil) else { return nil }
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return [r, g, b].reduce(0) { $0 << 8 | Int(($1 * 255).rounded()) }
+    }
+
+    /// WCAG 2 contrast ratio; a missing colour counts as no contrast.
+    private static func contrast(_ text: String, on surface: String, _ style: UIUserInterfaceStyle) -> Double {
+        guard let textHex = hex(text, style), let surfaceHex = hex(surface, style) else { return 0 }
+        let luminances = [relativeLuminance(textHex), relativeLuminance(surfaceHex)]
+        let flare = 0.05
+        return (luminances.max()! + flare) / (luminances.min()! + flare)
+    }
+
+    private static func relativeLuminance(_ hex: Int) -> Double {
+        let red = linearChannel(hex >> 16), green = linearChannel(hex >> 8), blue = linearChannel(hex)
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+
+    private static func linearChannel(_ byte: Int) -> Double {
+        let encoded = Double(byte & 0xFF) / 255
+        return encoded <= 0.04045 ? encoded / 12.92 : pow((encoded + 0.055) / 1.055, 2.4)
     }
 }

@@ -12,7 +12,7 @@ final class LaunchScreenTests: XCTestCase {
         let imageName = try XCTUnwrap(launch["UIImageName"] as? String, "the launch screen has no icon")
 
         let background = try XCTUnwrap(UIColor(named: colorName, in: .main, compatibleWith: nil))
-        assertRGB(background.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), 0xEDF1F4,
+        assertRGB(background.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)), 0xF7F3EC,
                   "light background")
         assertRGB(background.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)), 0x121212,
                   "dark background")
