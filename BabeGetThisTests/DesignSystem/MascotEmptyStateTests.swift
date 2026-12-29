@@ -19,9 +19,10 @@ final class MascotEmptyStateTests: XCTestCase {
         XCTAssertEqual(taps, 1)
     }
 
-    func testTheMascotStopsGrowingAfterTheFirstAccessibilitySize() {
+    func testTheMascotGrowsUpToTheFirstAccessibilitySize() {
         let mascot = CappedPebbleMascot(look: PebbleLook(), height: 140)
         XCTAssertEqual(size(of: mascot, at: .large).height, 140, accuracy: 0.5)
+        XCTAssertGreaterThan(size(of: mascot, at: .accessibility1).height, size(of: mascot, at: .large).height)
         XCTAssertEqual(size(of: mascot, at: .accessibility5).height,
                        size(of: mascot, at: .accessibility1).height, accuracy: 0.5)
     }

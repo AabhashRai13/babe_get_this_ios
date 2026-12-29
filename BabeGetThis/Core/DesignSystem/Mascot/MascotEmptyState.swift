@@ -93,7 +93,7 @@ private struct ScaledPebbleMascot: View {
     init(look: PebbleLook, hearts: Bool, height: CGFloat) {
         self.look = look
         self.hearts = hearts
-        _height = ScaledMetric(wrappedValue: height)
+        _height = ScaledMetric(wrappedValue: height, relativeTo: .largeTitle)
     }
 
     var body: some View {

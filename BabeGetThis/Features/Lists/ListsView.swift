@@ -49,10 +49,9 @@ struct ListsView: View {
                 // Only the background until the first value: no empty state flashing on launch.
                 Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewModel.hasNoLists {
-                ScrollView {
+                CenteredScrollView {
                     EmptyListsView { viewModel.startCreating() }
-                        .padding(.top, 48)
-                        .padding(.horizontal, AppMetrics.screenPadding)
+                        .padding(AppMetrics.screenPadding)
                 }
             } else {
                 TabPillRow(selected: viewModel.selectedTab) { tab in
@@ -372,16 +371,11 @@ private struct ListsPaneView: View {
         }
     }
 
-    /// Centred while it fits, scrolling once the largest text sizes make it taller than the pane.
     private var emptyState: some View {
-        GeometryReader { area in
-            ScrollView {
-                MascotEmptyState(look: pane.emptyLook, hearts: pane.emptyShowsHearts, message: pane.emptyMessage)
-                    .padding(.horizontal, AppMetrics.screenPadding)
-                    .padding(.bottom, Self.fabClearance)
-                    .frame(minHeight: area.size.height)
-            }
-            .scrollBounceBehavior(.basedOnSize)
+        CenteredScrollView {
+            MascotEmptyState(look: pane.emptyLook, hearts: pane.emptyShowsHearts, message: pane.emptyMessage)
+                .padding(.horizontal, AppMetrics.screenPadding)
+                .padding(.bottom, Self.fabClearance)
         }
     }
 }
