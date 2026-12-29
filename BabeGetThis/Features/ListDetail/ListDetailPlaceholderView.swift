@@ -247,6 +247,9 @@ struct ListDetailScreen: View {
             titleMaxY = frame.maxY
             updateHeaderVisibility()
         }
+        // One element first: `accessibilityHidden(false)` would bring the hidden tile back.
+        .accessibilityElement(children: .combine)
+        .accessibilityHidden(!isHeaderVisible)
     }
 
     /// The screen's content starts at the navigation bar's bottom edge.
@@ -292,7 +295,6 @@ struct ListDetailScreen: View {
     private var itemList: some View {
         List {
             header
-                .accessibilityHidden(!isHeaderVisible)
                 .plainRow(bottom: AppMetrics.headerSpacing)
                 .onDisappear { headerRowDisappeared() }
 

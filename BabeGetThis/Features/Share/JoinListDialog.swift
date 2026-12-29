@@ -42,6 +42,7 @@ struct JoinListDialog: View {
             Text(JoinListCopy.fieldLabel)
                 .font(.caption)
                 .foregroundStyle(error == nil ? AppColors.textSecondary : AppColors.error)
+                .accessibilityHidden(true)
             TextField(JoinListCopy.fieldLabel, text: $text, prompt: Text(JoinListCopy.placeholder))
                 .textInputAutocapitalization(.characters)
                 .autocorrectionDisabled()

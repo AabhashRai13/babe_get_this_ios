@@ -105,6 +105,32 @@ final class ListDetailHeaderTests: XCTestCase {
                                     bar.convert(bar.bounds, to: nil).maxY)
     }
 
+    func testAScrolledEmptyListNamesItselfOnce() async throws {
+        let empty = ShoppingListSummary(id: "empty", name: longName, totalItems: 0, pickedUpItems: 0, createdAt: .now)
+        // Short enough for the whole title to scroll under the bar.
+        app = try await AppHost(hosting: NavigationStack { ListDetailPlaceholderView(list: empty) }
+            .frame(height: 400).frame(maxHeight: .infinity, alignment: .top)
+            .environment(AppContainer.preview).environment(\.dynamicTypeSize, .accessibility5))
+        await app.waitFor(String(localized: .shoppingItemsAddFirstButton))
+        let screen = try XCTUnwrap(Self.first(UIScrollView.self, in: app.window))
+        let bar = try XCTUnwrap(Self.first(UINavigationBar.self, in: app.window))
+        XCTAssertEqual(HostedView.elements(under: screen).first?.accessibilityLabel, longName, "in \(app.labels)")
+
+        screen.contentOffset.y = screen.contentSize.height - screen.bounds.height
+
+        await app.waitUntil("the bar title never showed") { app.element(longName, in: bar) != nil }
+        await app.waitUntil("expected one title in \(app.labels)") {
+            app.labels.filter { $0 == longName }.count == 1
+        }
+    }
+
+    func testTheHeadersTileIsNotAnnounced() async throws {
+        let list = try await hostALongList()
+        let header = try XCTUnwrap(HostedView.elements(under: list).first)
+        XCTAssertEqual(header.accessibilityLabel, listName, "in \(app.labels)")
+        XCTAssertTrue(header.accessibilityTraits.contains(.header))
+    }
+
     func testTheNameShowsOnceWhenTheItemsCannotBeRead() async throws {
         let container = AppContainer.preview
         let source = FakeListDetailItemsSource()
