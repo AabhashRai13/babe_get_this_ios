@@ -52,8 +52,9 @@ enum AppColors {
     /// Icon on a swipe background (Android `Color.White`).
     static let onSwipe = Color("OnSwipe")
 
-    /// The pebble mascot on the voice recording screen (Android PebbleListeningIndicator.kt,
-    /// matching the app-icon mascot). Android uses the same values in light and dark.
+    /// The pebble on the voice recording screen (Android PebbleListeningIndicator.kt, matching the
+    /// app-icon mascot), whose face and cheek colours the other pebbles share. Android uses the same
+    /// values in light and dark.
     static let pebbleSlate = Color("PebbleSlate")
     static let pebbleCream = Color("PebbleCream")
     static let pebblePupil = Color("PebblePupil")

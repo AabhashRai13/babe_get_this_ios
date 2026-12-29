@@ -34,7 +34,6 @@ struct RootView: View {
                     }
             }
         }
-        .bgtTypography()
         .environment(\.profileViewModel, container.profile)
         // Every screen below, sheets included, reports itself through it (TEL-03).
         .environment(\.screenTracker, container.screenTracker)
@@ -53,6 +52,7 @@ struct RootView: View {
         .onChange(of: container.session.screen) { _, screen in
             if screen == .welcome { navigation.signedOut() }
         }
+        .bgtTypography()
     }
 
     /// Ignores the safe area as the launch screen does, so the icon does not move at hand-over.

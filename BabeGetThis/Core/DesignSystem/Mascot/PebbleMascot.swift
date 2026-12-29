@@ -40,9 +40,9 @@ private struct PebbleMascotDrawing {
     let frame: PebbleFrame
 
     private let leftHeart = FloatingPebbleHeart(
-        start: CGPoint(x: 13, y: 38), rise: 28, width: 20, color: AppColors.pebbleSlate)
+        start: CGPoint(x: 13, y: 38), rise: 28, width: 20, color: AppColors.pebbleBody)
     private let rightHeart = FloatingPebbleHeart(
-        start: CGPoint(x: 108, y: 34), rise: 26, width: 17, color: AppColors.pebbleBlush)
+        start: CGPoint(x: 108, y: 34), rise: 26, width: 17, color: AppColors.blush)
 
     func draw(in context: inout GraphicsContext, size: CGSize) {
         if hearts { drawHearts(in: context, size: size) }

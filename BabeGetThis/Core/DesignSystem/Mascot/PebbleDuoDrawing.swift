@@ -45,7 +45,7 @@ struct PebbleDuoDrawing {
         let center = CGPoint(x: 160, y: 28)
         var tilted = context
         tilted.rotate(around: center, by: .degrees(20))
-        PebbleHeart(center: center, width: 30, color: AppColors.pebbleBlush).draw(in: tilted)
+        PebbleHeart(center: center, width: 30, color: AppColors.blush).draw(in: tilted)
     }
 
     private func drawCard(in context: GraphicsContext) {

@@ -7,7 +7,7 @@ struct WelcomeView: View {
     @State private var showSignIn = false
 
     var body: some View {
-        ScrollView {
+        CenteredScrollView {
             VStack(spacing: 0) {
                 BrandMark()
                 Text(.appName)
@@ -37,9 +37,7 @@ struct WelcomeView: View {
             .padding(.horizontal, AppMetrics.welcomePadding)
             .padding(.vertical, 32)
             .frame(maxWidth: .infinity)
-            .containerRelativeFrame(.vertical, alignment: .center)
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(AppColors.background)
         .toolbar(.hidden, for: .navigationBar)
         .reportsScreen(.welcome)
