@@ -35,6 +35,9 @@ final class LaunchScreenTests: XCTestCase {
                                       bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
               let data = context.data else { return nil }
+        // UIKit draws from the top left, and so does this, to make (0, 0) the image's top-left pixel.
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: 1, y: -1)
         UIGraphicsPushContext(context)
         image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
         UIGraphicsPopContext()

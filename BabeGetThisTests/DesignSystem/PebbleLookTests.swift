@@ -19,8 +19,8 @@ final class PebbleLookTests: XCTestCase {
     }
 
     func testWorriedLiftsTheBrowsAndTurnsTheMouthDown() {
-        let face = PebbleFace(expression: .worried, blink: 1)
-        XCTAssertEqual(face.eyes, .open(1))
+        let face = PebbleFace(expression: .worried, blink: 0.12)
+        XCTAssertEqual(face.eyes, .open(0.12))
         XCTAssertEqual(face.browTilt, 14)
         XCTAssertEqual(face.smile, -0.5)
     }
