@@ -1,0 +1,37 @@
+import XCTest
+@testable import BabeGetThis
+
+final class HeartBurstTests: XCTestCase {
+    func testNothingFliesBeforeTheStartOrAfterTheLastHeartLands() {
+        XCTAssertEqual(HeartBurstTimeline.particles(at: -0.1), [])
+        let end = HeartBurstTimeline.duration + HeartBurstTimeline.stagger * Double(HeartBurstTimeline.count)
+        XCTAssertEqual(HeartBurstTimeline.particles(at: end), [])
+    }
+
+    func testMidFlightEveryHeartIsRisingAndVisible() {
+        let hearts = HeartBurstTimeline.particles(at: 0.6)
+        XCTAssertEqual(hearts.count, HeartBurstTimeline.count)
+        for heart in hearts {
+            XCTAssertTrue((0...1).contains(heart.rise))
+            XCTAssertTrue((-1...1).contains(heart.x))
+            XCTAssertGreaterThan(heart.opacity, 0)
+            XCTAssertLessThanOrEqual(heart.opacity, 0.95)
+        }
+    }
+
+    func testLaterHeartsTrailEarlierOnesAndColoursAlternate() {
+        let hearts = HeartBurstTimeline.particles(at: 0.6)
+        XCTAssertGreaterThan(hearts[0].rise, hearts[8].rise)
+        XCTAssertNotEqual(hearts[0].isBlush, hearts[1].isBlush)
+    }
+
+    func testTheSameInstantAlwaysDrawsTheSameHearts() {
+        XCTAssertEqual(HeartBurstTimeline.particles(at: 0.3), HeartBurstTimeline.particles(at: 0.3))
+    }
+
+    func testNoFlightStartsUnderReduceMotion() {
+        let now = Date()
+        XCTAssertEqual(HeartBurst.flightStart(at: now, reduceMotion: false), now)
+        XCTAssertNil(HeartBurst.flightStart(at: now, reduceMotion: true))
+    }
+}

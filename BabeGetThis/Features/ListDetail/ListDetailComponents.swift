@@ -73,7 +73,7 @@ struct ProgressCardCelebration: Equatable {
 
 /// "3 of 7 picked up", percentage badge and progress bar (Android `ProgressCard`).
 /// On the transition to finished the card pops from 0.85 back to 1 with a spring, the check
-/// pops in with a bouncy spring, and the container pulses toward primary and back.
+/// pops in with a bouncy spring, the container pulses toward primary and back, and hearts rise from it.
 /// The Success haptic is the view model's (`ListDetailViewModel.completionCount`).
 struct ProgressCardView: View {
     let total: Int
@@ -83,6 +83,7 @@ struct ProgressCardView: View {
     @State private var cardScale: CGFloat = 1
     @State private var checkScale: CGFloat = 1
     @State private var pulse: Double = 0
+    @State private var burstCount = 0
 
     private var progress: Double { total == 0 ? 0 : Double(pickedUp) / Double(total) }
     private var allDone: Bool { total > 0 && pickedUp == total }
@@ -131,6 +132,7 @@ struct ProgressCardView: View {
         .cardSurface(allDone ? AppColors.primaryContainer : AppColors.surfaceContainerLow,
                      elevation: .raised, isBordered: !allDone)
         .scaleEffect(cardScale)
+        .overlay { HeartBurst(trigger: burstCount) }
         .animation(.easeOut(duration: 0.2), value: allDone)
         .onChange(of: allDone, initial: true) { _, done in
             if celebration.update(allDone: done) {
@@ -145,6 +147,7 @@ struct ProgressCardView: View {
     }
 
     private func celebrate() {
+        burstCount += 1
         var snap = Transaction()
         snap.disablesAnimations = true
         withTransaction(snap) {

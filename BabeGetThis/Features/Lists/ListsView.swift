@@ -492,10 +492,36 @@ private struct TimePeriodHeader: View {
 }
 
 private struct GreetingCard: View {
+    private static let mascotHeight: CGFloat = 56
+    /// How much of the pebble, feet first, is hidden under the card's bottom edge.
+    private static let mascotSink: CGFloat = 10
+
     let title: String
     let summary: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous)
+    }
 
     var body: some View {
+        layout {
+            words
+            peekingPebble
+        }
+        .background(AppColors.primaryContainer.opacity(0.4))
+        .clipShape(shape)
+    }
+
+    /// At the accessibility sizes the words need the card's full width, so the pebble peeks
+    /// from under them instead of beside them.
+    private var layout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .bottom, spacing: AppMetrics.headerSpacing))
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.title2.bold())
@@ -506,8 +532,12 @@ private struct GreetingCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
-        .background(AppColors.primaryContainer.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous))
+    }
+
+    private var peekingPebble: some View {
+        CappedPebbleMascot(look: PebbleLook(), height: Self.mascotHeight)
+            .padding(.trailing, AppMetrics.screenPadding)
+            .padding(.bottom, -Self.mascotSink)
     }
 }
 

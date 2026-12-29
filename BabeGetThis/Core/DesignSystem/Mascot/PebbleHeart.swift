@@ -40,13 +40,17 @@ struct FloatingPebbleHeart {
     func draw(in context: GraphicsContext, progress: Double) {
         guard progress > 0, progress < 1 else { return }
         PebbleHeart(center: CGPoint(x: start.x, y: start.y - rise * progress),
-                    width: width * (0.5 + 0.55 * progress),
+                    width: width * Self.scale(at: progress),
                     color: color,
-                    opacity: opacity(at: progress))
+                    opacity: Self.opacity(at: progress))
             .draw(in: context)
     }
 
-    private func opacity(at progress: Double) -> Double {
+    static func scale(at progress: Double) -> Double {
+        0.5 + 0.55 * progress
+    }
+
+    static func opacity(at progress: Double) -> Double {
         progress < 0.18 ? progress / 0.18 * 0.95 : 0.95 * (1 - (progress - 0.18) / 0.82)
     }
 }
