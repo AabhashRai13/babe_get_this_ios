@@ -148,10 +148,11 @@ final class TopAppBarTests: XCTestCase {
 
 @MainActor
 final class BackChevronTests: XCTestCase {
-    func testTheSystemBackButtonIsGivenTheChevronAsDrawn() {
+    func testTheSystemBackButtonIsGivenTheChevronAsDrawnOnlyWhereItIgnoresTheTint() {
         BackChevron.install()
 
         let appearance = UINavigationBar.appearance()
+        guard #available(iOS 26, *) else { return XCTAssertNil(appearance.backIndicatorImage) }
         XCTAssertEqual(appearance.backIndicatorImage, BackChevron.image)
         XCTAssertEqual(appearance.backIndicatorTransitionMaskImage, BackChevron.image)
         XCTAssertEqual(BackChevron.image.renderingMode, .alwaysOriginal)
