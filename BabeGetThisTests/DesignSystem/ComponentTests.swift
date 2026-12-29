@@ -148,12 +148,78 @@ final class TopAppBarTests: XCTestCase {
 
 @MainActor
 final class BackChevronTests: XCTestCase {
-    func testTheSystemBackChevronKeepsItsOwnColour() throws {
+    func testTheSystemBackButtonIsGivenTheChevronAsDrawn() {
         BackChevron.install()
 
-        let chevron = try XCTUnwrap(UINavigationBar.appearance().backIndicatorImage)
-        XCTAssertEqual(chevron.renderingMode, .alwaysOriginal)
-        XCTAssertEqual(UINavigationBar.appearance().backIndicatorTransitionMaskImage, chevron)
+        let appearance = UINavigationBar.appearance()
+        XCTAssertEqual(appearance.backIndicatorImage, BackChevron.image)
+        XCTAssertEqual(appearance.backIndicatorTransitionMaskImage, BackChevron.image)
+        XCTAssertEqual(BackChevron.image.renderingMode, .alwaysOriginal)
+    }
+
+    func testTheChevronIsTheAccentColourInLightAndDark() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            var drawn: UIImage?
+            traits.performAsCurrent {
+                drawn = UIGraphicsImageRenderer(size: BackChevron.image.size).image { _ in
+                    BackChevron.image.draw(at: .zero)
+                }
+            }
+            let ink = try XCTUnwrap(Pixels(XCTUnwrap(drawn?.cgImage)).solidColour)
+
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+            AppColors.primaryUIColor.resolvedColor(with: traits)
+                .getRed(&red, green: &green, blue: &blue, alpha: nil)
+            XCTAssertEqual(ink.red, red * 255, accuracy: 3, "style \(style.rawValue)")
+            XCTAssertEqual(ink.green, green * 255, accuracy: 3, "style \(style.rawValue)")
+            XCTAssertEqual(ink.blue, blue * 255, accuracy: 3, "style \(style.rawValue)")
+        }
+    }
+
+    func testTheDrawnChevronPointsTheWayBackInBothDirections() throws {
+        XCTAssertLessThan(try tipPosition(in: .leftToRight), 0.5)
+        XCTAssertGreaterThan(try tipPosition(in: .rightToLeft), 0.5)
+    }
+
+    /// Where the ink of the middle row sits across the chevron, from 0 (left) to 1 (right).
+    private func tipPosition(in direction: LayoutDirection) throws -> Double {
+        let renderer = ImageRenderer(content: BackChevron.label.environment(\.layoutDirection, direction))
+        renderer.scale = 3
+        let pixels = try Pixels(XCTUnwrap(renderer.cgImage))
+        return try XCTUnwrap(pixels.inkCentre(ofRow: pixels.height / 2))
+    }
+}
+
+/// An image's pixels as sRGB bytes.
+private struct Pixels {
+    let width: Int
+    let height: Int
+    private let bytes: [UInt8]
+
+    init(_ image: CGImage) throws {
+        width = image.width
+        height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        self.bytes = bytes
+    }
+
+    /// The colour of the first fully opaque pixel, past any anti-aliased edge.
+    var solidColour: (red: Double, green: Double, blue: Double)? {
+        stride(from: 0, to: bytes.count, by: 4)
+            .first { bytes[$0 + 3] == 255 }
+            .map { (Double(bytes[$0]), Double(bytes[$0 + 1]), Double(bytes[$0 + 2])) }
+    }
+
+    func inkCentre(ofRow row: Int) -> Double? {
+        let inked = (0..<width).filter { bytes[(row * width + $0) * 4 + 3] > 127 }
+        guard !inked.isEmpty else { return nil }
+        return Double(inked.reduce(0, +)) / Double(inked.count) / Double(width - 1)
     }
 }
 

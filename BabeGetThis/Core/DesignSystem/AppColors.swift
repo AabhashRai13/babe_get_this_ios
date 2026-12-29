@@ -4,6 +4,7 @@ import SwiftUI
 /// Each asset has a light and a dark variant. `primary` is the app's global tint (AccentColor).
 enum AppColors {
     static let primary = Color.accentColor
+    static let primaryUIColor = UIColor(resource: .accent)
     static let onPrimary = Color("OnPrimary")
     static let primaryContainer = Color("PrimaryContainer")
     static let onPrimaryContainer = Color("OnPrimaryContainer")

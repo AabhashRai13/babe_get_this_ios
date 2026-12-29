@@ -19,8 +19,7 @@ private struct LeaveEmptyListModifier: ViewModifier {
                         Button {
                             if leaveGuard.backTapped(model) { dismiss() }
                         } label: {
-                            Image(systemName: "chevron.backward")
-                                .fontWeight(.semibold)
+                            BackChevron.label
                         }
                         .accessibilityLabel(Text(.back))
                         .accessibilityIdentifier("detail.back")
