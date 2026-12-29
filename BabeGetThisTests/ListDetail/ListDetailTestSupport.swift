@@ -10,6 +10,8 @@ final class FakeListDetailItemsSource: ListDetailItemsSource, @unchecked Sendabl
     private var current: [StoredShoppingItem]?
     private var continuations: [AsyncThrowingStream<[StoredShoppingItem], any Error>.Continuation] = []
 
+    /// Set, reading the items throws it instead of emitting any.
+    var readError: AppError?
     var addResult: Result<String, AppError> = .success("new-id")
     var toggleResult: Result<Void, AppError> = .success(())
     var updateResult: Result<Void, AppError> = .success(())
@@ -38,6 +40,7 @@ final class FakeListDetailItemsSource: ListDetailItemsSource, @unchecked Sendabl
 
     func itemsByListId(_ listId: String) -> AsyncThrowingStream<[StoredShoppingItem], any Error> {
         AsyncThrowingStream { continuation in
+            if let readError { return continuation.finish(throwing: readError) }
             let initial = lock.withLock {
                 continuations.append(continuation)
                 return current

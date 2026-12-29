@@ -54,8 +54,8 @@ final class ListDetailHeaderTests: XCTestCase {
         for distance in [distanceToTheBar - 2, distanceToTheBar + 2, distanceToTheBar - 2] {
             list.contentOffset.y = top + distance
             let shows = distance > distanceToTheBar
-            await app.waitUntil("scrolled \(distance), the bar title should \(shows ? "show" : "hide")") {
-                (app.element(listName, in: bar) != nil) == shows
+            await app.waitUntil("scrolled \(distance), only the \(shows ? "bar" : "large") title should be there") {
+                (app.element(listName, in: bar) != nil) == shows && (app.element(listName, in: list) == nil) == shows
             }
         }
     }
@@ -72,8 +72,9 @@ final class ListDetailHeaderTests: XCTestCase {
         }
 
         list.contentOffset.y = top
-        await app.waitUntil("the bar title never hid") { app.element(listName, in: bar) == nil }
-        XCTAssertNotNil(app.element(listName, in: list))
+        await app.waitUntil("the large title never took over again") {
+            app.element(listName, in: bar) == nil && app.element(listName, in: list) != nil
+        }
     }
 
     func testTheBarTitleStaysHiddenWhenTheLastItemGoes() async throws {
@@ -102,6 +103,25 @@ final class ListDetailHeaderTests: XCTestCase {
         XCTAssertNil(app.element(longName, in: bar))
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(app.element(longName)).accessibilityFrame.minY,
                                     bar.convert(bar.bounds, to: nil).maxY)
+    }
+
+    func testTheNameShowsOnceWhenTheItemsCannotBeRead() async throws {
+        let container = AppContainer.preview
+        let source = FakeListDetailItemsSource()
+        source.readError = .database()
+        let items = ListDetailViewModel(listId: "unread", source: source, analytics: NoopListDetailAnalytics())
+        let summary = ShoppingListSummary(id: "unread", name: listName, totalItems: 0, pickedUpItems: 0, createdAt: .now)
+        let screen = ListDetailScreen(
+            list: summary,
+            models: ListDetailModels(items: items, shareLive: container.makeListDetailModels(forList: "unread").shareLive),
+            authState: { .loading }, makeVoiceViewModel: { container.makeVoiceCaptureViewModel() },
+            leaveCleaner: container.listRepository)
+        app = try await AppHost(hosting: NavigationStack { screen }.environment(container))
+
+        await app.waitUntil("the read never failed") { items.errorMessage != nil }
+        await app.waitUntil("expected one title in \(app.labels)") { app.labels.filter { $0 == listName }.count == 1 }
+        XCTAssertFalse(items.hasLoaded)
+        XCTAssertNil(app.element(String(localized: .shoppingItemsAddFirstButton)))
     }
 
     /// Worked out from the row: the title's accessibility frame is its whole cell. The title is

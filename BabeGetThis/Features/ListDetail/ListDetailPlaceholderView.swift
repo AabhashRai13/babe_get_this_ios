@@ -70,10 +70,8 @@ struct ListDetailScreen: View {
 
     var body: some View {
         Group {
-            if !model.hasLoaded {
-                Color.clear
-            } else if model.isEmpty {
-                emptyList
+            if model.isEmpty {
+                screenWithoutItems
             } else {
                 itemList
             }
@@ -269,18 +267,23 @@ struct ListDetailScreen: View {
     /// The list also drops its header row when its last item goes, and the empty screen then
     /// shows a header of its own.
     private func headerRowDisappeared() {
-        if !model.isEmpty { isHeaderVisible = false }
+        guard !model.isEmpty else { return }
+        titleMaxY = nil
+        isHeaderVisible = false
     }
 
+    /// Only the title until the items have been read, so an unread list is not taken for an empty one.
     /// Fills the screen, and scrolls when the largest text sizes make it taller than that.
-    private var emptyList: some View {
+    private var screenWithoutItems: some View {
         GeometryReader { screen in
             ScrollView {
                 VStack(spacing: 0) {
                     header.padding(.horizontal, AppMetrics.screenPadding)
-                    FirstItemPromptView { chrome.addItemTapped() }
+                    if model.hasLoaded {
+                        FirstItemPromptView { chrome.addItemTapped() }
+                    }
                 }
-                .frame(minHeight: screen.size.height)
+                .frame(minHeight: screen.size.height, alignment: .top)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -289,6 +292,7 @@ struct ListDetailScreen: View {
     private var itemList: some View {
         List {
             header
+                .accessibilityHidden(!isHeaderVisible)
                 .plainRow(bottom: AppMetrics.headerSpacing)
                 .onDisappear { headerRowDisappeared() }
 
