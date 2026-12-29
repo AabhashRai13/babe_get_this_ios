@@ -78,8 +78,9 @@ struct HeartBurst: View {
 
     /// Takes the timeline away once the last heart has faded, so nothing animates while idle.
     private func land() async {
-        guard startedAt != nil else { return }
-        try? await Task.sleep(for: .seconds(HeartBurstTimeline.totalDuration))
+        guard let takeOff = startedAt else { return }
+        let remaining = HeartBurstTimeline.totalDuration - Date.now.timeIntervalSince(takeOff)
+        try? await Task.sleep(for: .seconds(remaining))
         if !Task.isCancelled { startedAt = nil }
     }
 }
