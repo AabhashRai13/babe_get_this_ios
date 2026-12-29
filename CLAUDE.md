@@ -59,6 +59,8 @@ scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Stagi
 - Spacing and radii: `AppMetrics`. Buttons: `PrimaryButtonStyle`, `OutlinedButtonStyle`, `TonalFABStyle`.
 - System font (SF) with Dynamic Type text styles; Android uses default Roboto, so there is nothing to port.
   No numeric font sizes: a size that must be a number is an `@ScaledMetric` (`PolishPassTests` checks).
+- The mascot is drawn in code: `PebbleMascot(look)` and `PebbleDuo()` in `Core/DesignSystem/Mascot/`. Decorative,
+  hidden from VoiceOver, still under Reduce Motion.
 - Copy lives in `BabeGetThis/Resources/Localizable.xcstrings` under Android's `strings.xml` keys (iOS-only
   keys get a comment). Use the generated symbols, `Text(.shoppingListEmptyTitle)` /
   `String(localized: .snackbarDeleted(name))`; never a user-facing literal. `TextField(LocalizedStringResource, ...)`
