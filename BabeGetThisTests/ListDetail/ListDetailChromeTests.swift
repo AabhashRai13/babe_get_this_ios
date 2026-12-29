@@ -204,6 +204,27 @@ final class ListDetailChromeTests: XCTestCase {
         XCTAssertEqual(chrome.shareLive?.shareCode, "ABC234")
     }
 
+    func testASignInPromptForAShareWaitsUntilAddItemHasClosed() async {
+        let session = Session()
+        let chrome = sharingChrome { session.state }
+        chrome.perform(.shareLive)
+        session.state = .sessionExpired(userId: "u1")
+        chrome.addItemTapped()
+        await chrome.shareTask?.value
+        XCTAssertEqual(chrome.sheets.presented, .addItem, "the draft is kept")
+        XCTAssertNil(chrome.authPrompt)
+
+        chrome.sheetSwipedAway()
+        XCTAssertNil(chrome.authPrompt, "add item is still sliding away")
+
+        chrome.sheetDidDismiss()
+        XCTAssertEqual(chrome.sheets.presented, .authPrompt(.share))
+
+        chrome.sheetSwipedAway()
+        chrome.sheetDidDismiss()
+        XCTAssertFalse(chrome.sheets.isBusy, "it asks once")
+    }
+
     func testACodeThatArrivesWhileVoiceHandsOffWaitsForAddItemToo() async {
         let chrome = sharingChrome()
         chrome.perform(.shareLive)
@@ -221,12 +242,17 @@ final class ListDetailChromeTests: XCTestCase {
         XCTAssertTrue(chrome.isShareLivePresented)
     }
 
-    private func sharingChrome() -> ListDetailChromeModel {
-        let signedIn = { AuthState.authenticated(userId: "u1") }
-        let shareLive = ShareLiveViewModel(listId: "L1", authState: signedIn, sharer: CodeSharer(),
+    private final class Session {
+        var state = AuthState.authenticated(userId: "u1")
+    }
+
+    private func sharingChrome(
+        authState: @escaping () -> AuthState = { .authenticated(userId: "u1") }
+    ) -> ListDetailChromeModel {
+        let shareLive = ShareLiveViewModel(listId: "L1", authState: authState, sharer: CodeSharer(),
                                            analytics: NoopListDetailAnalytics(), reportError: { _ in },
                                            copyToClipboard: { _ in })
-        return ListDetailChromeModel(listName: "Groceries", authState: signedIn,
+        return ListDetailChromeModel(listName: "Groceries", authState: authState,
                                      haptics: RecordingHaptics(), shareLive: shareLive)
     }
 }

@@ -25,8 +25,8 @@ enum ListDetailTopBarAction: String, CaseIterable, Identifiable, Equatable {
     }
 }
 
-/// The sheets the list detail screen routes. One is up at a time. The Share live sheet and the
-/// system share sheet present themselves: neither is chained to another sheet.
+/// The sheets the list detail screen routes. One is up at a time. The Share live sheet has its own
+/// presentation but waits until no routed sheet is up; the system share sheet is on its own.
 enum ListDetailSheet: Identifiable, Equatable {
     case authPrompt(AuthPromptContent)
     case auth(ListDetailChromeModel.AuthRoute)
@@ -115,19 +115,27 @@ final class ListDetailChromeModel {
     /// before the share reached the server, gets the share sign-in prompt instead.
     private func shareLiveTapped() {
         guard isAuthenticated else {
-            sheets.present(.authPrompt(.share))
+            presentSharePrompt()
             return
         }
         guard let shareLive, shareTask == nil else { return }
         shareTask = Task { [weak self] in
             await shareLive.shareLive()
             guard let self else { return }
-            if shareLive.showsAuthPrompt {
-                shareLive.dismissAuthPrompt()
-                sheets.present(.authPrompt(.share))
-            }
+            presentWaitingSharePrompt()
             shareTask = nil
         }
+    }
+
+    /// Waits for a sheet the user opened during the share: closing it would drop what they typed.
+    private func presentWaitingSharePrompt() {
+        guard shareLive?.showsAuthPrompt == true, !sheets.isBusy else { return }
+        presentSharePrompt()
+    }
+
+    private func presentSharePrompt() {
+        shareLive?.dismissAuthPrompt()
+        sheets.present(.authPrompt(.share))
     }
 
     private func shareAsTextTapped() {
@@ -142,7 +150,10 @@ final class ListDetailChromeModel {
 
     func sheetSwipedAway() { sheets.swipedAway() }
 
-    func sheetDidDismiss() { sheets.didDismiss() }
+    func sheetDidDismiss() {
+        sheets.didDismiss()
+        presentWaitingSharePrompt()
+    }
 
     /// Leaves any other sheet alone: a sheet that already handed off may still report its closing.
     private func dismiss(_ sheet: ListDetailSheet?) {
