@@ -32,3 +32,15 @@ private func everyWorkerIsBlocked(in ticks: [TickWrites], blockedCount: Int) -> 
     let pendingItems = running.reduce(0) { $0 + $1.moments.count }
     return running.allSatisfy { !$0.moments.isEmpty } && pendingItems == blockedCount
 }
+
+extension ListDetailViewModel {
+    /// Ticks the item and lets its write, and the wait for the store after it, run to the end.
+    func tickAndFinish(_ id: String, on clock: ManualClock,
+                       file: StaticString = #filePath, line: UInt = #line) async {
+        tick(id)
+        for wait in [TickMoment.settleDelay, TickMoment.confirmationGrace] {
+            clock.advance(by: wait)
+            await settleTicks({ [ticks] }, on: clock, heldWrites: { 0 }, file: file, line: line)
+        }
+    }
+}

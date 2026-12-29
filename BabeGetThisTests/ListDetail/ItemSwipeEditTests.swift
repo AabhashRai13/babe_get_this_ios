@@ -71,14 +71,15 @@ final class ItemCardTests: XCTestCase {
 
     func testTogglingAPickedUpItemUnticksIt() async {
         let source = FakeListDetailItemsSource()
+        let clock = ManualClock()
         let vm = ListDetailViewModel(listId: "L1", source: source,
-                                     analytics: NoopListDetailAnalytics(), haptics: RecordingHapticPlayer())
+                                     analytics: NoopListDetailAnalytics(), haptics: RecordingHapticPlayer(), clock: clock)
         let observation = Task { await vm.observeItems() }
         defer { observation.cancel() }
         source.send([TestData.storedItem("a", isPickedUp: true)])
         await listDetailEventually { vm.items.count == 1 }
 
-        await vm.toggle("a")
+        await vm.tickAndFinish("a", on: clock)
         XCTAssertEqual(source.toggled.first?.isPickedUp, false)
     }
 

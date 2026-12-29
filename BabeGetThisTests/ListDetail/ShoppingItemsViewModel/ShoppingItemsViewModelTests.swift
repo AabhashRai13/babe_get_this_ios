@@ -52,6 +52,7 @@ private final class RecordingListItemsAdder: ListItemsAdding, @unchecked Sendabl
 final class ShoppingItemsViewModelTests: XCTestCase {
     private var source: FakeListDetailItemsSource!
     private var haptics: RecordingHapticPlayer!
+    private var clock: ManualClock!
     private var cleaner: FakeListLeaveCleaner!
     private var leaveGuard: ListLeaveGuard!
     private var observers: [Task<Void, Never>] = []
@@ -59,6 +60,7 @@ final class ShoppingItemsViewModelTests: XCTestCase {
     override func setUp() async throws {
         source = FakeListDetailItemsSource()
         haptics = RecordingHapticPlayer()
+        clock = ManualClock()
         cleaner = FakeListLeaveCleaner()
         leaveGuard = ListLeaveGuard(listId: "L1", cleaner: cleaner)
     }
@@ -71,7 +73,7 @@ final class ShoppingItemsViewModelTests: XCTestCase {
     /// Android's `buildViewModel()`: the view model starts collecting straight away.
     private func buildViewModel() -> ListDetailViewModel {
         let vm = ListDetailViewModel(listId: "L1", source: source,
-                                     analytics: NoopListDetailAnalytics(), haptics: haptics)
+                                     analytics: NoopListDetailAnalytics(), haptics: haptics, clock: clock)
         observers.append(Task { await vm.observeItems() })
         return vm
     }
@@ -460,7 +462,8 @@ final class ShoppingItemsViewModelTests: XCTestCase {
     //
     // Adapted from Android 690 ("add dialog opens and dismisses") and 701 ("edit dialog holds
     // the item being edited"): which sheet is up belongs to `ListDetailChromeModel`, so
-    // `ListDetailChromeTests` covers opening and dismissing. These cover the drafts: a blank add draft can't be saved, and the edit draft starts from the item.
+    // `ListDetailChromeTests` covers opening and dismissing. These cover the drafts: a blank add
+    // draft can't be saved, and the edit draft starts from the item.
     // docs/PARITY.md (DET-14) lists them as adapted.
 
     func testABlankAddDraftCannotBeSaved() async {
@@ -516,8 +519,8 @@ final class ShoppingItemsViewModelTests: XCTestCase {
         let vm = buildViewModel()
         await emit([item("1"), item("2", isPickedUp: true)], to: vm)
 
-        await vm.toggle("1")
-        await vm.toggle("2")
+        await vm.tickAndFinish("1", on: clock)
+        await vm.tickAndFinish("2", on: clock)
 
         XCTAssertEqual(source.toggled.map(\.itemId), ["1", "2"])
         XCTAssertEqual(source.toggled.map(\.isPickedUp), [true, false])
@@ -528,7 +531,7 @@ final class ShoppingItemsViewModelTests: XCTestCase {
         let vm = buildViewModel()
         await emit([item("1")], to: vm)
 
-        await vm.toggle("1")
+        await vm.tickAndFinish("1", on: clock)
 
         XCTAssertEqual(vm.errorMessage, "toggle failed")
     }

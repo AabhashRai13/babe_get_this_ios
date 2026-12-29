@@ -6,6 +6,7 @@ import XCTest
 @MainActor
 final class ListDetailTickTests: XCTestCase {
     private var source: FakeListDetailItemsSource!
+    private var analytics: ToggleRecordingAnalytics!
     private var clock: ManualClock!
     private var model: ListDetailViewModel!
     private var observation: Task<Void, Never>!
@@ -14,8 +15,9 @@ final class ListDetailTickTests: XCTestCase {
 
     override func setUp() async throws {
         source = FakeListDetailItemsSource()
+        analytics = ToggleRecordingAnalytics()
         clock = ManualClock()
-        model = ListDetailViewModel(listId: "L1", source: source, analytics: NoopListDetailAnalytics(),
+        model = ListDetailViewModel(listId: "L1", source: source, analytics: analytics,
                                     haptics: RecordingHapticPlayer(), clock: clock)
         ticks = model.ticks
         observation = Task { [model] in await model?.observeItems() }
@@ -92,6 +94,29 @@ final class ListDetailTickTests: XCTestCase {
         XCTAssertNotNil(model.errorMessage)
         XCTAssertFalse(model.isShownPickedUp(model.items[0]))
         XCTAssertFalse(model.hasPendingTicks)
+    }
+
+    func testASavedTickIsReportedOnceWithItsNewValue() async {
+        source.holdsToggles = true
+        await show([TestData.storedItem("a")])
+        model.tick("a")
+        clock.advance(by: TickMoment.settleDelay)
+        await settle()
+        XCTAssertEqual(source.toggled.count, 1)
+        XCTAssertEqual(analytics.toggles, [], "nothing is saved yet")
+        source.releaseToggle()
+        await settle()
+        XCTAssertEqual(analytics.toggles, [.init(listId: "L1", isPickedUp: true)])
+    }
+
+    func testAFailedTickIsNotReported() async {
+        await show([TestData.storedItem("a")])
+        source.toggleResult = .failure(.unknown())
+        model.tick("a")
+        clock.advance(by: TickMoment.settleDelay)
+        await settle()
+        XCTAssertEqual(source.toggled.count, 1)
+        XCTAssertEqual(analytics.toggles, [])
     }
 
     func testLeavingTheScreenStillSavesTheTick() async {
@@ -191,4 +216,25 @@ final class ListDetailTickTests: XCTestCase {
         await settleTicks({ [ticks].compactMap { $0 } }, on: clock, heldWrites: { source.heldToggleCount },
                           file: file, line: line)
     }
+}
+
+/// Records the ticks reported; the other events don't matter here.
+private final class ToggleRecordingAnalytics: ListDetailAnalytics {
+    struct Toggle: Equatable {
+        let listId: String
+        let isPickedUp: Bool
+    }
+
+    private(set) var toggles: [Toggle] = []
+
+    func itemToggled(inList listId: String, isPickedUp: Bool) {
+        toggles.append(Toggle(listId: listId, isPickedUp: isPickedUp))
+    }
+
+    func itemAdded(toList listId: String, categoryId: String?) {}
+    func voiceItemsAdded(toList listId: String, categoryIds: [String?]) {}
+    func itemEdited(inList listId: String, fromCategoryId: String?, toCategoryId: String?) {}
+    func listCompleted(itemCount: Int) {}
+    func shareCodeShown(forList listId: String) {}
+    func shareCodeCopied() {}
 }

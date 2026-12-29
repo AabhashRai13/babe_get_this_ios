@@ -9,11 +9,13 @@ import XCTest
 final class ListDetailViewModelTests: XCTestCase {
     private var source: FakeListDetailItemsSource!
     private var haptics: RecordingHapticPlayer!
+    private var clock: ManualClock!
     private var observation: Task<Void, Never>?
 
     override func setUp() async throws {
         source = FakeListDetailItemsSource()
         haptics = RecordingHapticPlayer()
+        clock = ManualClock()
     }
 
     override func tearDown() async throws {
@@ -25,7 +27,7 @@ final class ListDetailViewModelTests: XCTestCase {
     private func buildViewModel(listId: String = "L1", source: (any ListDetailItemsSource)? = nil) -> ListDetailViewModel {
         let fake: any ListDetailItemsSource = self.source
         let vm = ListDetailViewModel(listId: listId, source: source ?? fake,
-                                     analytics: NoopListDetailAnalytics(), haptics: haptics)
+                                     analytics: NoopListDetailAnalytics(), haptics: haptics, clock: clock)
         observation = Task { await vm.observeItems() }
         return vm
     }
@@ -70,7 +72,7 @@ final class ListDetailViewModelTests: XCTestCase {
         XCTAssertEqual(vm.activeGroups.map(\.shop), ["Aldi", nil])
 
         // Ticking goes through the repository, and the database change comes back live.
-        await vm.toggle("a")
+        await vm.tickAndFinish("a", on: clock)
         await listDetailEventually { vm.completedItems.map(\.id) == ["a"] }
         let ticked = try await db.items.itemRaw(id: "a")
         XCTAssertEqual(ticked?.isPickedUp, true)

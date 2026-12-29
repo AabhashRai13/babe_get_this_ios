@@ -15,6 +15,7 @@ final class ShoppingItemsViewModelTelemetryTests: XCTestCase {
     private var analytics: RecordingAnalytics!
     private var scratch: ScratchMarkers!
     private var source: FakeListDetailItemsSource!
+    private var clock: ManualClock!
     private var observers: [Task<Void, Never>] = []
 
     override func setUp() async throws {
@@ -22,6 +23,7 @@ final class ShoppingItemsViewModelTelemetryTests: XCTestCase {
         analytics = RecordingAnalytics()
         scratch = ScratchMarkers()
         source = FakeListDetailItemsSource()
+        clock = ManualClock()
     }
 
     override func tearDown() async throws {
@@ -38,7 +40,7 @@ final class ShoppingItemsViewModelTelemetryTests: XCTestCase {
     /// Android's `buildViewModel()`: the view model starts collecting straight away.
     private func buildViewModel(auth: AuthStateManager = authStateFor(nil)) -> ListDetailViewModel {
         let vm = ListDetailViewModel(listId: "L1", source: source, analytics: adapter(auth: auth),
-                                     haptics: RecordingHapticPlayer())
+                                     haptics: RecordingHapticPlayer(), clock: clock)
         observers.append(Task { await vm.observeItems() })
         return vm
     }
@@ -140,10 +142,10 @@ final class ShoppingItemsViewModelTelemetryTests: XCTestCase {
     func testCheckingAnItemOffIsReportedUncheckingIsNot() async {
         let vm = buildViewModel()
         await emit([item("i1")], to: vm)
-        await vm.toggle("i1")
+        await vm.tickAndFinish("i1", on: clock)
         await emit([item("i1", isPickedUp: true)], to: vm)
 
-        await vm.toggle("i1")
+        await vm.tickAndFinish("i1", on: clock)
 
         // Un-checking is a correction; counting it would inflate the shopping activity.
         XCTAssertEqual(source.toggled.map(\.isPickedUp), [true, false])
@@ -204,8 +206,8 @@ final class ShoppingItemsViewModelTelemetryTests: XCTestCase {
         let vm = buildViewModel()
         await emit([item("i1"), item("i2")], to: vm)
 
-        await vm.toggle("i1")
-        await vm.toggle("i2")
+        await vm.tickAndFinish("i1", on: clock)
+        await vm.tickAndFinish("i2", on: clock)
 
         XCTAssertEqual(analytics.count(.sharedListFirstEditByJoiner), 1)
     }
@@ -216,7 +218,7 @@ final class ShoppingItemsViewModelTelemetryTests: XCTestCase {
         let vm = buildViewModel()
         await emit([item("i1")], to: vm)
 
-        await vm.toggle("i1")
+        await vm.tickAndFinish("i1", on: clock)
 
         XCTAssertEqual(source.toggled.count, 1)
         XCTAssertEqual(analytics.count(.sharedListFirstEditByJoiner), 0)

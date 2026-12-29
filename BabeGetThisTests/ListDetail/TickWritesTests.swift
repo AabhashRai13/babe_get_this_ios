@@ -95,6 +95,21 @@ final class TickWritesTests: XCTestCase {
         XCTAssertTrue(ticks.isIdle)
     }
 
+    func testAStoreThatConfirmsBeforeTheWriteReturnsEndsTheMomentWithIt() async {
+        gate = true
+        ticks.tap("a", stored: false)
+        clock.advance(by: TickMoment.settleDelay)
+        await settle()
+        ticks.storeChanged(["a": true])
+        await settle()
+        XCTAssertNotNil(ticks.moments["a"], "the write is still running")
+        release(succeeding: true)
+        await settle()
+        XCTAssertNil(ticks.moments["a"])
+        XCTAssertEqual(endedMoments, ["a"])
+        XCTAssertTrue(ticks.isIdle, "no clock time passed since the write returned")
+    }
+
     func testAnUnconfirmedTickEndsAfterTheGrace() async {
         ticks.tap("a", stored: false)
         clock.advance(by: TickMoment.settleDelay)

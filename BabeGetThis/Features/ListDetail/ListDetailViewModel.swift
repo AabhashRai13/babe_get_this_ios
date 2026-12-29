@@ -167,14 +167,6 @@ final class ListDetailViewModel {
 
     // MARK: Actions
 
-    /// Writes the opposite of the stored value at once. iOS v1 never writes `picked_up_at` (the repository doesn't).
-    func toggle(_ id: String) async {
-        guard let item = storedItems.first(where: { $0.id == id }) else { return }
-        let isPickedUp = !item.isPickedUp
-        guard await run({ try await source.togglePickedUp(itemId: id, isPickedUp: isPickedUp) }) else { return }
-        analytics.itemToggled(inList: listId, isPickedUp: isPickedUp)
-    }
-
     func delete(_ id: String) async {
         // Cached before deleting so Undo can restore it.
         let item = storedItems.first { $0.id == id }
