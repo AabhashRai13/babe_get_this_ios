@@ -553,6 +553,17 @@ final class ListsViewModelTests: XCTestCase {
         XCTAssertEqual(ListCardContent(list: empty, isCompletedTab: false).subtitle, "No items yet")
         XCTAssertEqual(ListCardContent(list: empty, isCompletedTab: true).subtitle, "No items yet")
     }
+
+    // MARK: - Empty tabs
+
+    func testAnEmptyActiveTabCelebratesAndAnEmptyCompletedTabSleeps() {
+        let active = ListsViewModel.Pane(tab: .active, showsGreeting: false, sections: [])
+        let completed = ListsViewModel.Pane(tab: .completed, showsGreeting: false, sections: [])
+        XCTAssertEqual(active.emptyLook, PebbleLook(expression: .joyful))
+        XCTAssertTrue(active.emptyShowsHearts)
+        XCTAssertEqual(completed.emptyLook, PebbleLook(expression: .sleepy))
+        XCTAssertFalse(completed.emptyShowsHearts)
+    }
 }
 
 final class GreetingTests: XCTestCase {

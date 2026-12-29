@@ -709,3 +709,8 @@ struct ListCardContent: Equatable {
         isNameMuted = isCompletedTab
     }
 }
+
+extension ListsViewModel.Pane {
+    var emptyLook: PebbleLook { PebbleLook(expression: tab == .active ? .joyful : .sleepy) }
+    var emptyShowsHearts: Bool { tab == .active }
+}

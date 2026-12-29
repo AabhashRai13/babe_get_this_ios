@@ -380,25 +380,15 @@ struct FirstItemPromptView: View {
     let onAddItem: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            BrandMark()
-            Text(.shoppingItemsListCreated)
-                .font(.title2.bold())
-                .foregroundStyle(AppColors.textPrimary)
-                .padding(.top, 24)
-            Text(.shoppingItemsAddFirst)
-                .font(.body)
-                .foregroundStyle(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 8)
-            Button(action: onAddItem) {
-                Label(.shoppingItemsAddFirstButton, systemImage: "plus")
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .padding(.top, 32)
-            .accessibilityIdentifier("add-first-item-button")
-        }
-        .padding(.horizontal, 32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        MascotEmptyState(look: PebbleLook(tone: .mist),
+                         title: String(localized: .shoppingItemsListCreated),
+                         message: String(localized: .shoppingItemsAddFirst),
+                         action: EmptyStateAction(title: String(localized: .shoppingItemsAddFirstButton),
+                                                  systemImage: "plus",
+                                                  identifier: "add-first-item-button",
+                                                  perform: onAddItem))
+            .padding(.horizontal, 32)
+            .padding(.vertical, AppMetrics.screenPadding)
+            .frame(maxHeight: .infinity)
     }
 }

@@ -84,7 +84,10 @@ struct VoiceCaptureSheet: View {
         }
     }
 
+    @ViewBuilder
     private func messageBlock(_ message: String) -> some View {
+        CappedPebbleMascot(look: PebbleLook(expression: .worried), height: 120)
+            .padding(.top, 16)
         Text(message)
             .font(.subheadline)
             .foregroundStyle(AppColors.textSecondary)

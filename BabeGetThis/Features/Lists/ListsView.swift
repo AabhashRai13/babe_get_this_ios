@@ -325,6 +325,9 @@ private struct SessionExpiredBanner: View {
 
 /// One tab's content. Built from its own `Pane`, so the outgoing pane keeps its data mid-slide.
 private struct ListsPaneView: View {
+    /// Keeps the last rows from resting under the create button.
+    private static let fabClearance: CGFloat = 96
+
     let pane: ListsViewModel.Pane
     let greetingTitle: String
     let greetingSummary: String
@@ -334,12 +337,7 @@ private struct ListsPaneView: View {
 
     var body: some View {
         if pane.isEmpty {
-            Text(pane.emptyMessage)
-                .font(.subheadline)
-                .foregroundStyle(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, AppMetrics.screenPadding)
+            emptyState
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -369,8 +367,21 @@ private struct ListsPaneView: View {
                     }
                 }
                 .padding(.horizontal, AppMetrics.screenPadding)
-                .padding(.bottom, 96)
+                .padding(.bottom, Self.fabClearance)
             }
+        }
+    }
+
+    /// Centred while it fits, scrolling once the largest text sizes make it taller than the pane.
+    private var emptyState: some View {
+        GeometryReader { area in
+            ScrollView {
+                MascotEmptyState(look: pane.emptyLook, hearts: pane.emptyShowsHearts, message: pane.emptyMessage)
+                    .padding(.horizontal, AppMetrics.screenPadding)
+                    .padding(.bottom, Self.fabClearance)
+                    .frame(minHeight: area.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }
@@ -587,23 +598,12 @@ private struct EmptyListsView: View {
     let onCreate: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            BrandMark()
-            Text(.shoppingListEmptyTitle)
-                .font(.title2.bold())
-                .foregroundStyle(AppColors.textPrimary)
-                .padding(.top, 8)
-            Text(.shoppingListEmptySubtitle)
-                .font(.subheadline)
-                .foregroundStyle(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-            Button(.shoppingListEmptyCta, action: onCreate)
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.top, 16)
-                .accessibilityIdentifier("lists.createFirst")
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 8)
+        MascotEmptyState(look: PebbleLook(),
+                         title: String(localized: .shoppingListEmptyTitle),
+                         message: String(localized: .shoppingListEmptySubtitle),
+                         action: EmptyStateAction(title: String(localized: .shoppingListEmptyCta),
+                                                  identifier: "lists.createFirst",
+                                                  perform: onCreate))
     }
 }
 
