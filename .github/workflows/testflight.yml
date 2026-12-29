@@ -27,13 +27,15 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: xcode-27
+    # macos-26 and Xcode 26.6, not the Xcode 27 the app is developed with: the xcode-27 runners
+    # mostly never pick a job up (actions/runner-images#15609). Go back once they do.
+    runs-on: macos-26
     # The long steps have shorter limits of their own, so that a hang fails a step and the last
     # step still keeps the logs.
     timeout-minutes: 60
     environment: testflight
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
