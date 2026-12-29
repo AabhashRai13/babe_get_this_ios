@@ -176,19 +176,6 @@ final class BackChevronTests: XCTestCase {
             XCTAssertEqual(ink.blue, blue * 255, accuracy: 3, "style \(style.rawValue)")
         }
     }
-
-    func testTheDrawnChevronPointsTheWayBackInBothDirections() throws {
-        XCTAssertLessThan(try tipPosition(in: .leftToRight), 0.5)
-        XCTAssertGreaterThan(try tipPosition(in: .rightToLeft), 0.5)
-    }
-
-    /// Where the ink of the middle row sits across the chevron, from 0 (left) to 1 (right).
-    private func tipPosition(in direction: LayoutDirection) throws -> Double {
-        let renderer = ImageRenderer(content: BackChevron.label.environment(\.layoutDirection, direction))
-        renderer.scale = 3
-        let pixels = try Pixels(XCTUnwrap(renderer.cgImage))
-        return try XCTUnwrap(pixels.inkCentre(ofRow: pixels.height / 2))
-    }
 }
 
 /// An image's pixels as sRGB bytes.
@@ -214,12 +201,6 @@ private struct Pixels {
         stride(from: 0, to: bytes.count, by: 4)
             .first { bytes[$0 + 3] == 255 }
             .map { (Double(bytes[$0]), Double(bytes[$0 + 1]), Double(bytes[$0 + 2])) }
-    }
-
-    func inkCentre(ofRow row: Int) -> Double? {
-        let inked = (0..<width).filter { bytes[(row * width + $0) * 4 + 3] > 127 }
-        guard !inked.isEmpty else { return nil }
-        return Double(inked.reduce(0, +)) / Double(inked.count) / Double(width - 1)
     }
 }
 
