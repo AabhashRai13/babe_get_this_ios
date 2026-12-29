@@ -2,7 +2,8 @@ import XCTest
 
 /// UI-08 polish pass, checked on the app's source files: no hard-coded user-facing strings (copy comes from
 /// `Localizable.xcstrings`), a VoiceOver label on every icon-only button, and no fixed font sizes, so Dynamic
-/// Type reaches all text. The simulator reads the files straight from the source tree.
+/// Type reaches all text. The files are resources of the test bundle, so the tests also run where the
+/// source tree is not available, as in Xcode Cloud.
 final class PolishPassTests: XCTestCase {
     /// Files whose prose-looking literals are not copy.
     static let notCopyFiles = [
@@ -130,17 +131,12 @@ struct AppSource {
     private let characters: [Character]
     private let lineStarts: [Int]
 
-    static let appRoot = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent()   // Localization
-        .deletingLastPathComponent()   // BabeGetThisTests
-        .deletingLastPathComponent()   // repository root
-        .appending(path: "BabeGetThis")
-
     static func all() throws -> [AppSource] {
+        let appRoot = try XCTUnwrap(Bundle(for: PolishPassTests.self).resourceURL)
         let enumerator = try XCTUnwrap(FileManager.default.enumerator(at: appRoot, includingPropertiesForKeys: nil),
                                        "cannot read \(appRoot.path)")
         let files = enumerator.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
-        XCTAssertGreaterThan(files.count, 50, "expected the app's Swift files under \(appRoot.path)")
+        XCTAssertGreaterThan(files.count, 50, "expected the app's Swift files in \(appRoot.path)")
         let rootDepth = appRoot.standardizedFileURL.pathComponents.count
         return try files.map { url in
             let path = url.standardizedFileURL.pathComponents.dropFirst(rootDepth).joined(separator: "/")
