@@ -1,0 +1,15 @@
+# The App Store build: project.yml plus distribution signing for the app target's Prod configuration.
+# Signing is set on the app target only, because Swift package targets reject provisioning profiles.
+# Used by scripts/release/build-ipa.sh: xcodegen generate --spec project.release.yml
+include:
+  - project.yml
+
+targets:
+  BabeGetThis:
+    settings:
+      configs:
+        Prod:
+          CODE_SIGN_STYLE: Manual
+          DEVELOPMENT_TEAM: D2P98R57L2
+          CODE_SIGN_IDENTITY: Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER: Babe Get This App Store

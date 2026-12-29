@@ -2,7 +2,8 @@
 # Build and test on one simulator. Prints only errors, failing tests and the summary.
 # At most BGT_BUILD_SLOTS (default 2) xcodebuild runs at once, machine-wide.
 #
-# Usage: scripts/verify.sh <simulator-name> [extra xcodebuild args...]
+# Usage: scripts/verify.sh <simulator-name>[,OS=<version>] [extra xcodebuild args...]
+# Without an OS, xcodebuild takes the newest runtime that has a simulator of that name.
 # Writes build/results/<stamp>.{log,xcresult} and build/results/latest.json. Exit 0 = all tests passed.
 set -uo pipefail
 SIM="${1:?usage: scripts/verify.sh <simulator-name>}"; shift
