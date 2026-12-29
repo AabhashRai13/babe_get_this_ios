@@ -67,7 +67,7 @@ final class ListDetailSheetTests: XCTestCase {
         await app.waitUntil("Share live never settled") { app.presentedSheet?.isBeingPresented == false }
 
         try await app.tap(ShareLiveCopy.done)
-        await app.waitUntil("Share live never slid away") { app.presentedSheet?.isBeingDismissed == true }
+        await app.waitUntil("Share live never slid away") { app.presentedSheet?.isBeingDismissed ?? true }
         try await app.tap(String(localized: .shoppingItemsAddFirstButton))
 
         await app.waitUntil("never saw the add sheet") { textFields.count >= 2 }

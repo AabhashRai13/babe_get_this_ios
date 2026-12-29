@@ -81,9 +81,14 @@ final class SheetDismissalWatchdogTests: XCTestCase {
         dismissal.isInProgress = false
         await waitUntil { clock.sleeperCount == 0 }
         clock.advance(by: SheetDismissal.timeout)
+        await letAnyWrongTimeoutLand()
 
         XCTAssertEqual(dismissal.timeouts, 0)
         withExtendedLifetime(hosted) {}
+    }
+
+    private func letAnyWrongTimeoutLand() async {
+        for _ in 0..<50 { await Task.yield() }
     }
 
     private func waitUntil(line: UInt = #line, _ condition: () -> Bool) async {
