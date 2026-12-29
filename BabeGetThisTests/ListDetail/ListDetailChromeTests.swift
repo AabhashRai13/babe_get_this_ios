@@ -135,11 +135,9 @@ final class ListDetailChromeTests: XCTestCase {
         XCTAssertEqual(chrome.sheets.presented, .auth(.login))
     }
 
-    // The prompt's buttons report its closing before they ask for the next screen.
-    func testCreateAccountFollowsASharePromptThatClosedItselfFirst() {
+    func testCreateAccountFollowsTheSharePrompt() {
         let chrome = makeModel(.unauthenticated)
         chrome.perform(.shareLive)
-        chrome.dismissAuthPrompt()
         chrome.promptCreateAccount()
         chrome.sheetDidDismiss()
         XCTAssertEqual(chrome.sheets.presented, .auth(.register))
@@ -148,7 +146,7 @@ final class ListDetailChromeTests: XCTestCase {
     func testDismissingThePromptOpensNothing() {
         let chrome = makeModel(.unauthenticated)
         chrome.voiceFabTapped()
-        chrome.dismissAuthPrompt()
+        chrome.sheetSwipedAway()
         chrome.sheetDidDismiss()
         XCTAssertNil(chrome.sheets.presented)
         XCTAssertFalse(chrome.sheets.isBusy)

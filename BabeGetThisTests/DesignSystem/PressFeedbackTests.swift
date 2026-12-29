@@ -62,7 +62,7 @@ final class PressInteractionTests: XCTestCase {
         XCTAssertEqual(press.tapRecognised(), .tap)
     }
 
-    func testAPressCancelledByAScrollOrSwipeEndsThePressedLook() {
+    func testEndingThePressEndsThePressedLook() {
         var press = PressInteraction()
         press.pressingChanged(true)
         press.pressingChanged(false)

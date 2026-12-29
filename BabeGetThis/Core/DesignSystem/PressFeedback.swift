@@ -55,7 +55,8 @@ private struct PressFeedbackModifier: ViewModifier {
     let onLongPress: (() -> Void)?
     @State private var press = PressInteraction()
 
-    /// Without a long press action the press never completes, so a hold of any length ends as a tap.
+    /// Without a long press action the gesture is only there for its pressing callback, so it must
+    /// never complete.
     private var minimumDuration: TimeInterval {
         onLongPress == nil ? .infinity : AppMetrics.longPressDuration
     }

@@ -243,7 +243,6 @@ final class ShoppingListViewModelTests: XCTestCase {
         vm.startJoining()
         XCTAssertEqual(vm.sheets.presented, .joinAuthPrompt)
 
-        vm.dismissJoinAuthPrompt()
         vm.promptCreateAccount()
         XCTAssertFalse(vm.isJoinAuthPromptPresented)
 
@@ -582,7 +581,7 @@ final class ShoppingListViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isJoinDialogPresented)
         XCTAssertTrue(vm.isJoinAuthPromptPresented)
 
-        vm.dismissJoinAuthPrompt()
+        vm.sheetSwipedAway()
         XCTAssertFalse(vm.isJoinAuthPromptPresented)
     }
 

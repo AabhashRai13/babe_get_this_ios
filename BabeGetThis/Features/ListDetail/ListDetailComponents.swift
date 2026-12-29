@@ -203,7 +203,7 @@ struct GroupHeaderView: View {
             Text(title)
                 .font(systemImage == nil ? .subheadline.weight(.medium) : .headline)
                 .foregroundStyle(systemImage == nil ? AppColors.textSecondary : AppColors.primary)
-            Rectangle().fill(AppColors.outline.opacity(AppMetrics.cardBorderOpacity)).frame(height: 0.5)
+            Rectangle().fill(AppColors.outline.opacity(AppMetrics.cardBorderOpacity)).frame(height: AppMetrics.cardBorderWidth)
         }
         .padding(.leading, systemImage == nil ? 28 : 0)
         .accessibilityAddTraits(.isHeader)
@@ -308,7 +308,6 @@ struct ItemCardView: View {
     }
 }
 
-/// The round tick of an item card. It pops whenever its look changes.
 private struct TickCircle: View {
     let isPickedUp: Bool
     @State private var scale: CGFloat = 1

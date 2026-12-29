@@ -13,7 +13,7 @@ struct ListsView: View {
     /// Pushes a list's detail screen onto the navigation path (a tap on a card, or a new list).
     var onOpenList: (ShoppingListSummary) -> Void = { _ in }
 
-    /// Android AnimatedContent: tab content slides in the direction of travel, 280 ms.
+    /// The 280 ms of Android's AnimatedContent.
     private static let tabMotion = Animation.easeInOut(duration: 0.28)
 
     /// A list pushed while a sheet is up or still sliding away leaves the list's screen with an
@@ -169,11 +169,9 @@ struct ListsView: View {
         case .name: nameSheet
         case .rename(let list): renameSheet(list)
         case .voice: voiceSheet
-        case .authPrompt(let prompt):
-            authPromptSheet(prompt, onDismiss: { viewModel.dismissAuthPrompt() })
+        case .authPrompt(let prompt): authPromptSheet(prompt)
         case .join: joinSheet
-        case .joinAuthPrompt:
-            authPromptSheet(.share, onDismiss: { viewModel.dismissJoinAuthPrompt() })
+        case .joinAuthPrompt: authPromptSheet(.share)
         case .auth(let route):
             AuthSheet(initialRoute: route) { _ in viewModel.authRoute = nil }
         case .profile:
@@ -217,11 +215,10 @@ struct ListsView: View {
                        onJoin: { code in Task { await viewModel.joinList(code: code) } })
     }
 
-    private func authPromptSheet(_ prompt: AuthPromptContent, onDismiss: @escaping () -> Void) -> some View {
+    private func authPromptSheet(_ prompt: AuthPromptContent) -> some View {
         AuthPromptDialog(content: prompt,
                          onLogin: { viewModel.promptSignIn() },
-                         onRegister: { viewModel.promptCreateAccount() },
-                         onDismiss: onDismiss)
+                         onRegister: { viewModel.promptCreateAccount() })
     }
 
     @ViewBuilder

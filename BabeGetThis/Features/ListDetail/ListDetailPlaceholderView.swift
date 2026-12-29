@@ -212,8 +212,7 @@ struct ListDetailScreen: View {
     private func authPromptSheet(_ prompt: AuthPromptContent) -> some View {
         AuthPromptDialog(content: prompt,
                          onLogin: { chrome.promptSignIn() },
-                         onRegister: { chrome.promptCreateAccount() },
-                         onDismiss: { chrome.dismissAuthPrompt() })
+                         onRegister: { chrome.promptCreateAccount() })
     }
 
     /// NAV-03: Close and success both pop this screen to the lists, like Android.

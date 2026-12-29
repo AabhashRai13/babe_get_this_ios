@@ -347,8 +347,6 @@ final class ListsViewModel {
     /// Create button: opens the chooser.
     func startCreating() { isChooserPresented = true }
 
-    func dismissChooser() { isChooserPresented = false }
-
     func pickType() { isNamingList = true }
 
     func typeInsteadOfVoice() { isNamingList = true }
@@ -361,8 +359,6 @@ final class ListsViewModel {
             sheets.present(.authPrompt(.voice))
         }
     }
-
-    func dismissAuthPrompt() { dismiss(authPrompt.map(ListsSheet.authPrompt)) }
 
     /// Where the auth prompt sends a guest (AUTH-10).
     enum AuthRoute: String, Identifiable {
@@ -595,8 +591,6 @@ final class ListsViewModel {
     func dismissJoinDialog() { isJoinDialogPresented = false }
 
     static var joinUnavailableMessage: String { String(localized: .joinListUnavailable) }
-
-    func dismissJoinAuthPrompt() { isJoinAuthPromptPresented = false }
 
     /// On success the replica lands in the database and the list appears through the live
     /// query, so nothing else happens here. On failure the dialog stays open with the error.

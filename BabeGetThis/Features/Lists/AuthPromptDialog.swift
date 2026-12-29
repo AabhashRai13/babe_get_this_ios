@@ -23,7 +23,6 @@ struct AuthPromptDialog: View {
     let content: AuthPromptContent
     let onLogin: () -> Void
     let onRegister: () -> Void
-    let onDismiss: () -> Void
 
     var body: some View {
         FittedSheet(title: content.title) {
@@ -47,6 +46,6 @@ struct AuthPromptDialog: View {
 
 #Preview {
     Color.clear.sheet(isPresented: .constant(true)) {
-        AuthPromptDialog(content: .voice, onLogin: {}, onRegister: {}, onDismiss: {})
+        AuthPromptDialog(content: .voice, onLogin: {}, onRegister: {})
     }
 }

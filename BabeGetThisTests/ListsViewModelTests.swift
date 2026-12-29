@@ -283,7 +283,7 @@ final class ListsViewModelTests: XCTestCase {
         let vm = observedViewModel()
         vm.startCreating()
         XCTAssertTrue(vm.isChooserPresented)
-        vm.dismissChooser()
+        vm.sheetSwipedAway()
         XCTAssertFalse(vm.isChooserPresented)
     }
 
@@ -325,7 +325,7 @@ final class ListsViewModelTests: XCTestCase {
     func testDismissAuthPromptClearsIt() {
         let vm = observedViewModel()
         vm.pickVoice()
-        vm.dismissAuthPrompt()
+        vm.sheetSwipedAway()
         XCTAssertNil(vm.authPrompt)
     }
 
@@ -519,7 +519,7 @@ final class ListsViewModelTests: XCTestCase {
         // The other sheets on this screen hold it too.
         vm.startCreating()
         XCTAssertFalse(vm.isAdoptionNoticePresented)
-        vm.dismissChooser()
+        vm.sheetSwipedAway()
         vm.isVoicePresented = true
         XCTAssertFalse(vm.isAdoptionNoticePresented)
         vm.isVoicePresented = false

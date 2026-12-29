@@ -184,8 +184,6 @@ final class ListDetailChromeModel {
         if case .authPrompt(let content) = sheets.requested { content } else { nil }
     }
 
-    func dismissAuthPrompt() { dismiss(authPrompt.map(ListDetailSheet.authPrompt)) }
-
     /// Where the prompt sends a guest.
     var authRoute: AuthRoute? {
         get { if case .auth(let route) = sheets.requested { route } else { nil } }

@@ -150,8 +150,7 @@ final class PromptSheetTests: XCTestCase {
     private func presentTheSignInPrompt() async throws {
         try await present(AuthPromptDialog(content: .share,
                                            onLogin: { self.calls.append("login") },
-                                           onRegister: { self.calls.append("register") },
-                                           onDismiss: { self.calls.append("dismiss") }))
+                                           onRegister: { self.calls.append("register") }))
     }
 
     private func present(_ prompt: some View) async throws {
