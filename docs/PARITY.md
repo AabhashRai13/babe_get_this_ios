@@ -60,7 +60,8 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **UI-05** [done] (K/core/ui/components/SettingsRow.kt) Settings row: 24pt icon, tinted title, optional subtitle, optional trailing control, whole row tappable. Port the 4 SettingsRow cases of SettingsTest.
 - **UI-06** [done] (K/core/ui/haptics/Haptics.kt) Haptics map:
   - Light: nav, top-bar actions, checkbox, swipe-toggle, undo.
-  - Medium: FABs, tab switch, swipe-delete.
+  - Medium: FABs, swipe-delete.
+  - Selection: tab switch (a deliberate iOS choice; Android plays Medium; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D4).
   - Success: list just completed.
 - **UI-07** [done] (K/navigation/BgtNavGraph.kt) Motion: push to detail slides from the right (300 ms) with the old screen shifting a quarter width left; tab content slides in the direction of travel (280 ms).
 - **UI-08** [done] (TODO.md) Polish pass: no hard-coded user-facing strings (the Android TODO lists 13), VoiceOver labels on every icon button, Dynamic Type everywhere.
@@ -96,7 +97,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **HOME-17** [done] (K/feature/shoppinglist/ui/components/ShoppingListCard.kt) List card deltas:
   - A check instead of the cart on the Completed tab, and a muted name there.
   - Subtitle "No items yet" when empty and "Y items" on Completed (Active keeps "X/Y items").
-- **HOME-08** [done] (K/feature/shoppinglist/ui/components/TabPillRow.kt) Tab pills: outlined icon when inactive, filled when active; the selected pill is primary with a 200 ms colour animation; Medium haptic. Empty-tab text per tab (TabEmptyState.kt).
+- **HOME-08** [done] (K/feature/shoppinglist/ui/components/TabPillRow.kt) Tab pills: outlined icon when inactive, filled when active; the selected pill is primary with a 200 ms colour animation; selection haptic (a deliberate iOS choice; Android plays Medium; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D4). Empty-tab text per tab (TabEmptyState.kt).
 - **HOME-09** [done] (K/feature/shoppinglist/ui/viewModels/ShoppingListViewModel.kt) Swipe left deletes a list (Medium haptic):
   - Guest lists are hard-deleted, account lists soft-deleted.
   - Snackbar "<name> deleted" / "Undo" restores the list and its items on an app-lifetime task.
@@ -127,7 +128,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Completed is one flat list in DAO order. Items store a category id from `DefaultCategories` and show its name.
 - **DET-04** [done] (K/feature/shoppingitems/ui/components/ProgressCard.kt) Progress card: "X of Y picked up", a truncated "NN%" badge and an 8pt bar. The finished state shows a check on primaryContainer (`ProgressCardView`). Remaining work is DET-16.
 - **DET-16** [done] (K/feature/shoppingitems/ui/components/ProgressCard.kt) Progress card celebration (scale spring, check pop, colour pulse), played only on the transition to finished.
-- **DET-05** [done] (K/feature/shoppingitems/ui/components/ShoppingItemCard.kt) Swipe right toggles picked up (green, Light haptic). The checkbox pops (1→1.15→1). A picked-up name is struck through at 45% alpha. Chips show on active items only. Items move between sections with a no-bounce spring.
+- **DET-05** [done] (K/feature/shoppingitems/ui/components/ShoppingItemCard.kt) Swipe right toggles picked up (green, Light haptic). The checkbox pops (1→1.15→1). A picked-up name is struck through at 45% alpha. Chips show on active items only. Items move between sections with a no-bounce spring. iOS shows the pop in place, writes 350 ms later through a per-item queue, and moves the row once the store confirms (spec 2026-12-28, D3).
 - **DET-06** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) Tapping an item opens the Edit Item dialog. Editing keeps id, listId, createdAt and isPickedUp.
 - **DET-07** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) Dialog limits in `ItemDraft` / `AddItemSheet`:
   - Name max 60. Quantity is required ("Quantity (required)", placeholder "e.g. 2 large, slightly firm").
