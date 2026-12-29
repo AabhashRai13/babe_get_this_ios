@@ -7,6 +7,7 @@ struct ListsView: View {
     /// Handed to Settings: the container's `TelemetryConsent`, so a toggle applies at once (TEL-02).
     let telemetryConsent: any TelemetryConsentStore
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Builds the voice sheet's view model; nil where voice isn't wired (previews).
     var makeVoiceViewModel: (() -> VoiceCaptureViewModel)?
     /// Pushes a list's detail screen onto the navigation path (a tap on a card, or a new list).
@@ -66,9 +67,7 @@ struct ListsView: View {
                                   onDelete: { id in Task { await viewModel.deleteList(id: id) } },
                                   onRename: { id in viewModel.startRenaming(id: id) })
                         .id(viewModel.selectedTab)
-                        // Active sits left of Completed, so each pane enters and leaves on its own side.
-                        .transition(.move(edge: viewModel.selectedTab == .active ? .leading : .trailing)
-                            .combined(with: .opacity))
+                        .transition(paneTransition(for: viewModel.selectedTab))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
@@ -148,6 +147,12 @@ struct ListsView: View {
         .navigationDestination(for: ShoppingListSummary.self) { list in
             ListDetailPlaceholderView(list: list)
         }
+    }
+
+    /// Active sits left of Completed, so each pane enters and leaves on its own side.
+    private func paneTransition(for tab: ListsViewModel.Tab) -> AnyTransition {
+        guard TabPillMotion(reduceMotion: reduceMotion).slidesPanes else { return .opacity }
+        return .move(edge: tab == .active ? .leading : .trailing).combined(with: .opacity)
     }
 
     private var presentedSheet: Binding<ListsSheet?> {
@@ -373,13 +378,18 @@ private struct ListsPaneView: View {
     }
 }
 
-/// Pill-style tab row (Android TabPillRow): the selected pill is filled with the primary
-/// colour and its icon filled; colour changes animate over 200 ms.
+/// Pill-style tab row (Android TabPillRow): the selected tab sits on a pill in the primary
+/// colour and its icon is filled. `TabPillMotion` decides how both change.
 struct TabPillRow: View {
     let selected: ListsViewModel.Tab
     let onSelect: (ListsViewModel.Tab) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pillNamespace
+    @State private var bounceCounts: [ListsViewModel.Tab: Int] = [:]
+
+    private var motion: TabPillMotion { TabPillMotion(reduceMotion: reduceMotion) }
 
     /// At the accessibility sizes two half-width pills break "Completed" mid-word, so the pills
     /// stack, each the full width.
@@ -391,32 +401,70 @@ struct TabPillRow: View {
         let track = stacked ? AnyShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) : AnyShape(Capsule())
         layout {
             ForEach(ListsViewModel.Tab.allCases) { tab in
-                let isSelected = tab == selected
-                Button { onSelect(tab) } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: tab.systemImage(selected: isSelected))
-                            .font(.subheadline)
-                            .accessibilityHidden(true)
-                        Text(tab.title)
-                            .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                    }
-                    .foregroundStyle(isSelected ? AppColors.onPrimary : AppColors.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(isSelected ? AppColors.primary : Color.clear, in: Capsule())
-                    .shadow(color: AppColors.shadow.opacity(isSelected ? 0.12 : 0), radius: 2, y: 1)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("lists.tab.\(tab.rawValue)")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                tabButton(tab)
             }
         }
+        .background { slidingPill }
         .padding(4)
         .background(AppColors.surfaceContainer, in: track)
         .padding(.horizontal, AppMetrics.screenPadding)
         .padding(.vertical, 8)
-        .animation(.easeInOut(duration: 0.2), value: selected)
+        .animation(motion.animation, value: selected)
+        .onChange(of: selected) { old, new in
+            guard let tab = motion.tabToBounce(from: old, to: new) else { return }
+            bounceCounts[tab, default: 0] += 1
+        }
+    }
+
+    private func tabButton(_ tab: ListsViewModel.Tab) -> some View {
+        let isSelected = tab == selected
+        return Button { onSelect(tab) } label: {
+            tabLabel(tab, isSelected: isSelected)
+                .foregroundStyle(isSelected ? AppColors.onPrimary : AppColors.textSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background { tabBackground(tab, isSelected: isSelected) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("lists.tab.\(tab.rawValue)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func tabLabel(_ tab: ListsViewModel.Tab, isSelected: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: tab.systemImage(selected: isSelected))
+                .font(.subheadline)
+                .symbolEffect(.bounce, value: bounceCounts[tab, default: 0])
+                .accessibilityHidden(true)
+            Text(tab.title)
+                .font(.subheadline.weight(isSelected ? .semibold : .medium))
+        }
+    }
+
+    /// The one pill, which takes the frame of the selected tab.
+    @ViewBuilder
+    private var slidingPill: some View {
+        if motion.slidesPill {
+            pill(isVisible: true)
+                .matchedGeometryEffect(id: selected, in: pillNamespace, isSource: false)
+        }
+    }
+
+    /// The frame the sliding pill travels to or, when it doesn't slide, this tab's own pill.
+    @ViewBuilder
+    private func tabBackground(_ tab: ListsViewModel.Tab, isSelected: Bool) -> some View {
+        if motion.slidesPill {
+            Color.clear.matchedGeometryEffect(id: tab, in: pillNamespace)
+        } else {
+            pill(isVisible: isSelected)
+        }
+    }
+
+    private func pill(isVisible: Bool) -> some View {
+        Capsule()
+            .fill(isVisible ? AppColors.primary : Color.clear)
+            .shadow(color: AppColors.shadow.opacity(isVisible ? 0.12 : 0), radius: 2, y: 1)
     }
 }
 
