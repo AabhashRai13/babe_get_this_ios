@@ -11,8 +11,9 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
   (ref `fpzjyusgqdzqituokrwq`) IS PRODUCTION. Real staging is "babe-get-this-real-staging"
   (ref `vdiheceziirgvbudxdxg`). Dev and tests use the local Supabase in Docker with
   migrations 001–006 (copied into `supabase/migrations` from `../android/Babe-get-this/supabase/migrations`).
-- Signing, archiving and App Store uploads happen only in the TestFlight pipeline
-  (`.github/workflows/testflight.yml`, `scripts/release/`), never by hand or from the build loop.
+- Signing, archiving and App Store uploads happen in the TestFlight pipeline
+  (`.github/workflows/testflight.yml`, `scripts/release/`), never from the build loop. Only the owner
+  runs `scripts/release/setup-signing-secrets.sh` (once a year) or rehearses `build-ipa.sh` on the Mac.
 
 ## Reference
 - Android reference branch: `feat/got-this` (PR 39) until it merges into `main`.
@@ -73,9 +74,13 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 - The version is `MARKETING_VERSION` in `project.yml`: raise it in a PR once a version is live on the
   App Store, because Apple then refuses further builds of it. The build number is the workflow's run
   number and attempt (`41.1`, and `41.2` when that run is re-run), so never rename `testflight.yml`.
-- Secrets live in the GitHub environment `testflight` (only `development` can read them).
+- Secrets live in the GitHub environment `testflight`, which only runs for the branch `development`.
+  That rule is all that keeps them from a fork or a pull request, so: never use the environment in
+  a workflow triggered by `pull_request_target`, never add a second branch to it, and do not make
+  `development` the default branch (`schedule`, `issue_comment` and `workflow_run` run on the
+  default branch). Whoever can push to `development` can read the secrets.
   The repo is public: never print a secret in a workflow, never upload the IPA as an artifact.
-- The pipeline's App Store Connect key (`ASC_API_KEY_P8`, `ASC_KEY_ID`) is an upload key: role
+- The pipeline's App Store Connect key (`ASC_API_KEY_P8`, `ASC_KEY_ID`) must be an upload key: role
   Developer, enough to upload a build. The key that creates and revokes certificates stays on the
   owner's Mac and is never stored in GitHub.
 - The Apple Distribution certificate and the profile "Babe Get This App Store" last one year.
