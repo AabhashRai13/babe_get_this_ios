@@ -40,7 +40,7 @@ struct SettingsView: View {
             .font(.subheadline.bold())
             .foregroundStyle(AppColors.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 20)
+            .padding(.leading, AppMetrics.screenPadding + AppMetrics.settingsRowPadding)
             .padding(.top, 16)
             .padding(.bottom, 4)
             .accessibilityAddTraits(.isHeader)

@@ -18,8 +18,10 @@ enum AppMetrics {
     static let longPressDuration: TimeInterval = 0.5
 
     static let buttonHeight: CGFloat = 56
+    static let minTapTarget: CGFloat = 44
     static let listTileSize: CGFloat = 48
     static let iconTileSize: CGFloat = 32
+    static let settingsRowPadding: CGFloat = 20
     static let headerSpacing: CGFloat = 12
 
     static let sheetRadius: CGFloat = 28
@@ -31,6 +33,8 @@ enum AppMetrics {
     static let fieldMinHeight: CGFloat = 52
     static let fieldPadding: CGFloat = 12
     static let fieldLabelSpacing: CGFloat = 4
+    static let fieldIconWidth: CGFloat = 24
+    static let optionRowPadding: CGFloat = 6
     static let fieldBorderWidth: CGFloat = 1
     static let fieldBorderOpacity: Double = 0.5
 

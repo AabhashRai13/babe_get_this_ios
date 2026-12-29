@@ -63,6 +63,39 @@ final class FieldFocusTests: XCTestCase {
         await app.waitUntil("the option was not picked") { (self.fields[2] as? UITextField)?.text == "Appliances" }
     }
 
+    func testTheCategoryOptionsTakeTapsBetweenTheirNames() async throws {
+        try await host(AddItemSheet { _, _ in true }, fieldCount: 5)
+        try await tapElement(String(localized: .categoryShowOptions))
+        await app.waitFor(CategoryPickerModel.noneTitle)
+
+        let elements = HostedView.elements(under: app.window)
+        let none = try XCTUnwrap(elements.firstIndex { $0.accessibilityLabel == CategoryPickerModel.noneTitle })
+        let next = elements[none + 1]
+        XCTAssertEqual(elements[none].accessibilityFrame.maxY, next.accessibilityFrame.minY, accuracy: 0.5)
+        try await app.window.tap(at: CGPoint(x: next.accessibilityFrame.maxX - 4, y: next.accessibilityFrame.minY + 2))
+
+        await app.waitUntil("\(next.accessibilityLabel ?? "") was not picked") {
+            (self.fields[2] as? UITextField)?.text == next.accessibilityLabel
+        }
+    }
+
+    func testTheCategoryChevronTakesTapsAroundItsGlyph() async throws {
+        try await host(AddItemSheet { _, _ in true }, fieldCount: 5)
+        let chevron = try XCTUnwrap(app.element(String(localized: .categoryShowOptions))).accessibilityFrame
+        XCTAssertGreaterThanOrEqual(chevron.width, AppMetrics.minTapTarget)
+        XCTAssertGreaterThanOrEqual(chevron.height, AppMetrics.minTapTarget)
+
+        try await app.window.tap(at: CGPoint(x: chevron.minX + 4, y: chevron.maxY - 4))
+
+        await app.waitFor(String(localized: .categoryHideOptions))
+    }
+
+    func testTheAddItemFieldsStartTheirTextOnOneLine() async throws {
+        try await host(AddItemSheet { _, _ in true }, fieldCount: 5)
+        let starts = fields.map { $0.convert($0.bounds, to: app.window).minX }
+        for start in starts { XCTAssertEqual(start, starts[0], accuracy: 0.5, "starts: \(starts)") }
+    }
+
     // MARK: - Helpers
 
     private static func belowTheText(_ text: CGRect) -> CGPoint { CGPoint(x: text.midX, y: text.maxY + 10) }

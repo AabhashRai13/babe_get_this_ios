@@ -30,6 +30,7 @@ struct FieldChrome: ViewModifier {
 
 /// A labelled field with a leading icon and, when there is a limit to show, a counter.
 struct IconField<Field: View>: View {
+    @ScaledMetric(relativeTo: .body) private var iconWidth = AppMetrics.fieldIconWidth
     private let systemImage: String
     private let label: String
     private let counter: String?
@@ -55,6 +56,7 @@ struct IconField<Field: View>: View {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: systemImage)
                     .foregroundStyle(AppColors.primary)
+                    .frame(width: iconWidth)
                     .accessibilityHidden(true)
                 namedField.frame(maxWidth: .infinity, alignment: .leading)
             }

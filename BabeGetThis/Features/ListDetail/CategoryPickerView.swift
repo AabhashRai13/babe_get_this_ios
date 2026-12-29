@@ -7,7 +7,7 @@ struct CategoryPickerView: View {
     @State private var isExpanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: AppMetrics.fieldPadding) {
             HStack {
                 if picker.isCreatingNewCategory {
                     Text(CategoryPickerModel.otherTitle)
@@ -26,11 +26,15 @@ struct CategoryPickerView: View {
                     isExpanded.toggle()
                 } label: {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .frame(minWidth: AppMetrics.minTapTarget, minHeight: AppMetrics.minTapTarget, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
+                // The tap target reaches into the box's padding, so the field stays one line tall.
+                .padding(.vertical, -AppMetrics.fieldPadding)
                 .accessibilityLabel(isExpanded ? Text(.categoryHideOptions) : Text(.categoryShowOptions))
             }
             if isExpanded {
-                options
+                VStack(alignment: .leading, spacing: 0) { options }
             }
             if picker.isCreatingNewCategory {
                 TextField(CategoryPickerModel.newCategoryLabel, text: $picker.newCategoryName)
@@ -50,6 +54,7 @@ struct CategoryPickerView: View {
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(AppColors.textSecondary)
+                .padding(.vertical, AppMetrics.optionRowPadding)
         } else {
             ForEach(picker.filteredCategories) { category in
                 optionRow(category.name, isSelected: picker.selection == .category(category.id)) {
@@ -68,9 +73,10 @@ struct CategoryPickerView: View {
         Button(action: action) {
             Text(title)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, AppMetrics.optionRowPadding)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.vertical, 4)
         // VoiceOver says which option is the current choice.
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

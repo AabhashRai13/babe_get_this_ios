@@ -66,6 +66,14 @@ final class SettingsTests: XCTestCase {
 
     // -- Screen --
 
+    func testASectionsHeaderLinesUpWithItsRowsContent() throws {
+        let hosted = HostedView(SettingsView(consent: RecordingConsentStore()))
+        let header = try XCTUnwrap(hosted.element(labelled: SettingsStrings.aboutSection), "labels: \(hosted.labels)")
+        let row = try XCTUnwrap(hosted.element(labelled: "Privacy policy"))
+        XCTAssertEqual(header.accessibilityFrame.minX, row.accessibilityFrame.minX + AppMetrics.settingsRowPadding,
+                       accuracy: 0.5)
+    }
+
     // Android: Play's User Data policy wants the privacy policy reachable inside the app, not only
     // from the store listing. App Review asks the same (guideline 5.1.1).
     func testThePrivacyPolicyRowOpensThePublishedPolicy() throws {

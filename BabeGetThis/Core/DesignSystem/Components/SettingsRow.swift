@@ -49,7 +49,7 @@ struct SettingsRow<Trailing: View>: View {
             // Navigation row: one button, read as "title, subtitle".
             Button(action: model.tap) {
                 label
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, AppMetrics.settingsRowPadding)
                     .padding(.vertical, 16)
                     .contentShape(Rectangle())
             }
@@ -62,14 +62,14 @@ struct SettingsRow<Trailing: View>: View {
             layout {
                 Button(action: model.tap) {
                     label
-                        .padding(.leading, 20)
-                        .padding(.trailing, stacked ? 20 : 0)
+                        .padding(.leading, AppMetrics.settingsRowPadding)
+                        .padding(.trailing, stacked ? AppMetrics.settingsRowPadding : 0)
                         .padding(.vertical, 16)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 trailing
-                    .padding(stacked ? .leading : .trailing, 20)
+                    .padding(stacked ? .leading : .trailing, AppMetrics.settingsRowPadding)
                     .padding(.bottom, stacked ? 16 : 0)
             }
             .accessibilityElement(children: .contain)
