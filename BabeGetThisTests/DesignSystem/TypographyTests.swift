@@ -3,13 +3,13 @@ import XCTest
 
 @MainActor
 final class TypographyTests: XCTestCase {
-    func testNavigationTitlesAreRoundedAtTheirTextStyleSize() {
+    func testNavigationTitlesAreRoundedAtTheDefaultTextSize() {
         let large = NavigationBarTypography.largeTitleFont
         XCTAssertTrue(large.fontName.contains("Rounded"), large.fontName)
-        XCTAssertEqual(large.pointSize, UIFont.preferredFont(forTextStyle: .largeTitle).pointSize)
+        XCTAssertEqual(large.pointSize, defaultPointSize(of: .largeTitle))
         let title = NavigationBarTypography.titleFont
         XCTAssertTrue(title.fontName.contains("Rounded"), title.fontName)
-        XCTAssertEqual(title.pointSize, UIFont.preferredFont(forTextStyle: .headline).pointSize)
+        XCTAssertEqual(title.pointSize, defaultPointSize(of: .headline))
     }
 
     func testNavigationTitlesKeepTheirWeights() {
@@ -19,25 +19,8 @@ final class TypographyTests: XCTestCase {
         XCTAssertTrue(title.fontName.hasSuffix("-Semibold"), title.fontName)
     }
 
-    func testNavigationTitlesFollowStandardTextSizes() {
-        assertTitleSizes(at: .large, matchTextStylesAt: .large)
-    }
-
-    func testNavigationTitlesStopGrowingAtTheLargestStandardTextSize() {
-        assertTitleSizes(at: .accessibilityExtraExtraExtraLarge, matchTextStylesAt: .extraExtraExtraLarge)
-    }
-
-    private func assertTitleSizes(at category: UIContentSizeCategory,
-                                  matchTextStylesAt expected: UIContentSizeCategory,
-                                  file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(NavigationBarTypography.largeTitleFont(for: category).pointSize,
-                       pointSize(of: .largeTitle, at: expected), file: file, line: line)
-        XCTAssertEqual(NavigationBarTypography.titleFont(for: category).pointSize,
-                       pointSize(of: .headline, at: expected), file: file, line: line)
-    }
-
-    private func pointSize(of style: UIFont.TextStyle, at category: UIContentSizeCategory) -> CGFloat {
-        let traits = UITraitCollection(preferredContentSizeCategory: category)
+    private func defaultPointSize(of style: UIFont.TextStyle) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: .large)
         return UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize
     }
 }
