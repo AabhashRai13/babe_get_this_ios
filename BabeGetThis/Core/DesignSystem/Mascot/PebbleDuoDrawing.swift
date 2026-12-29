@@ -41,13 +41,11 @@ struct PebbleDuoDrawing {
             .draw(in: &standing, size: PebbleCharacterDrawing.designSize)
     }
 
-    /// The mist glow keeps the cream heart visible on a cream screen.
     private func drawHeart(in context: GraphicsContext) {
         let center = CGPoint(x: 160, y: 28)
         var tilted = context
         tilted.rotate(around: center, by: .degrees(20))
-        tilted.addFilter(.shadow(color: AppColors.pebbleMistDeep, radius: 1.5))
-        PebbleHeart(center: center, width: 30, color: AppColors.pebbleOutline).draw(in: tilted)
+        PebbleHeart(center: center, width: 30, color: AppColors.pebbleBlush).draw(in: tilted)
     }
 
     private func drawCard(in context: GraphicsContext) {
