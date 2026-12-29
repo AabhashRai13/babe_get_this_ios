@@ -9,6 +9,7 @@ struct RootView: View {
 
     init() {
         BackChevron.install()
+        NavigationBarTypography.apply()
     }
 
     var body: some View {
@@ -33,6 +34,7 @@ struct RootView: View {
                     }
             }
         }
+        .bgtTypography()
         .environment(\.profileViewModel, container.profile)
         // Every screen below, sheets included, reports itself through it (TEL-03).
         .environment(\.screenTracker, container.screenTracker)

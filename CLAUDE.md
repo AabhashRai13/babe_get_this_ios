@@ -58,7 +58,7 @@ scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Stagi
   (`ui/theme/Color.kt`); the light surfaces are iOS's own warm cream and blush (spec 2026-12-28).
   Use `AppColors.*` and `ListAccent(listId:)`; never hard-code hex values in views.
 - Spacing and radii: `AppMetrics`. Buttons: `PrimaryButtonStyle`, `OutlinedButtonStyle`, `TonalFABStyle`.
-- System font (SF) with Dynamic Type text styles; Android uses default Roboto, so there is nothing to port.
+- System font in the rounded design (`bgtTypography()`, `NavigationBarTypography`) with Dynamic Type text styles.
   No numeric font sizes: a size that must be a number is an `@ScaledMetric` (`PolishPassTests` checks).
 - The mascot is drawn in code: `PebbleMascot(look)` and `PebbleDuo()` in `Core/DesignSystem/Mascot/`. Decorative,
   hidden from VoiceOver, still under Reduce Motion.
