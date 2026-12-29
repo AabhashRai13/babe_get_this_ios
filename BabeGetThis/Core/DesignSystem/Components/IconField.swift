@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The rounded, outlined box around a text field.
+/// The rounded, outlined box around a text field. A tap anywhere in it focuses the field.
 struct FieldChrome: ViewModifier {
+    @FocusState private var isFocused: Bool
     private let isError: Bool
 
     init(isError: Bool = false) {
@@ -14,6 +15,7 @@ struct FieldChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .focused($isFocused)
             .padding(.horizontal, AppMetrics.fieldPadding)
             .frame(minHeight: AppMetrics.fieldMinHeight)
             .background(AppColors.surface, in: shape)
@@ -21,6 +23,8 @@ struct FieldChrome: ViewModifier {
                 shape.strokeBorder(isError ? AppColors.error : AppColors.outline.opacity(AppMetrics.fieldBorderOpacity),
                                    lineWidth: AppMetrics.fieldBorderWidth)
             }
+            .contentShape(shape)
+            .onTapGesture { isFocused = true }
     }
 }
 
