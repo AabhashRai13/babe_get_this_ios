@@ -57,7 +57,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **UI-02** [done] (K/ui/theme/Theme.kt) Spacing/radii (`AppMetrics`) and button styles (primary 56pt radius 16, outlined, tonal FAB).
 - **UI-03** [done] (K/core/ui/components/BgtTopAppBar.kt) Top app bar: large collapsing variant on home (bold title) and small variant on detail and settings; Light haptic on nav and action taps.
 - **UI-04** [done] (K/core/ui/components/SwipeableCard.kt) Swipeable card: left = delete (red #E53935 at 90%, trash icon), optional right = action (green #43A047, check). Fires once per settled swipe, then snaps back. Radius 14.
-- **UI-05** [done] (K/core/ui/components/SettingsRow.kt) Settings row: 24pt icon, tinted title, optional subtitle, optional trailing control, whole row tappable. Port the 4 SettingsRow cases of SettingsTest.
+- **UI-05** [done] (K/core/ui/components/SettingsRow.kt) Settings row: icon in a 32pt tile, tinted title, optional subtitle, optional trailing control, whole row tappable. Port the 4 SettingsRow cases of SettingsTest.
 - **UI-06** [done] (K/core/ui/haptics/Haptics.kt) Haptics map:
   - Light: nav, top-bar actions, checkbox, swipe-toggle, undo.
   - Medium: FABs, swipe-delete.
@@ -97,13 +97,13 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **HOME-17** [done] (K/feature/shoppinglist/ui/components/ShoppingListCard.kt) List card deltas:
   - A check instead of the cart on the Completed tab, and a muted name there.
   - Subtitle "No items yet" when empty and "Y items" on Completed (Active keeps "X/Y items").
-- **HOME-08** [done] (K/feature/shoppinglist/ui/components/TabPillRow.kt) Tab pills: outlined icon when inactive, filled when active; the selected pill is primary with a 200 ms colour animation; selection haptic (a deliberate iOS choice; Android plays Medium; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D4). Empty-tab text per tab (TabEmptyState.kt).
+- **HOME-08** [done] (K/feature/shoppinglist/ui/components/TabPillRow.kt) Tab pills: outlined icon when inactive, filled when active; the primary pill slides to the selected tab on a spring (`TabPillMotion`; a 200 ms ease without the slide under Reduce Motion; Android animates the colour for 200 ms); selection haptic (a deliberate iOS choice; Android plays Medium; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D4). Empty-tab text per tab (TabEmptyState.kt).
 - **HOME-09** [done] (K/feature/shoppinglist/ui/viewModels/ShoppingListViewModel.kt) Swipe left deletes a list (Medium haptic):
   - Guest lists are hard-deleted, account lists soft-deleted.
   - Snackbar "<name> deleted" / "Undo" restores the list and its items on an app-lifetime task.
   - The cache is cleared only after a successful restore. No Undo for a ghost list.
 - **HOME-10** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Long-press a list → Rename dialog.
-- **HOME-11** [done] (K/feature/shoppinglist/ui/CreateListDialog.kt) Create/Rename dialog:
+- **HOME-11** [done] (K/feature/shoppinglist/ui/CreateListDialog.kt) Create/Rename dialog. On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2):
   - Title "New List" / "Rename List"; field "List name", placeholder "e.g. Weekly Groceries".
   - Max 40 characters; an "n/40" counter appears at the limit.
   - The value is trimmed, and confirm is disabled while blank.
@@ -128,12 +128,12 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Completed is one flat list in DAO order. Items store a category id from `DefaultCategories` and show its name.
 - **DET-04** [done] (K/feature/shoppingitems/ui/components/ProgressCard.kt) Progress card: "X of Y picked up", a truncated "NN%" badge and an 8pt bar. The finished state shows a check on primaryContainer (`ProgressCardView`). Remaining work is DET-16.
 - **DET-16** [done] (K/feature/shoppingitems/ui/components/ProgressCard.kt) Progress card celebration (scale spring, check pop, colour pulse), played only on the transition to finished.
-- **DET-05** [done] (K/feature/shoppingitems/ui/components/ShoppingItemCard.kt) Swipe right toggles picked up (green, Light haptic). The checkbox pops (1→1.15→1). A picked-up name is struck through at 45% alpha. Chips show on active items only. Items move between sections with a no-bounce spring. iOS shows the pop in place, writes 350 ms later through a per-item queue, and moves the row once the store confirms (spec 2026-12-28, D3).
-- **DET-06** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) Tapping an item opens the Edit Item dialog. Editing keeps id, listId, createdAt and isPickedUp.
+- **DET-05** [done] (K/feature/shoppingitems/ui/components/ShoppingItemCard.kt) Swipe right toggles picked up (green, Light haptic). The checkbox pops (1→1.15→1). A picked-up name is struck through at 45% alpha. Chips show on active items only. iOS shows the pop in place, writes 350 ms later through a per-item queue, and changes the row's section once the store confirms (spec 2026-12-28, D3). The row then fades out of its old section and appears in the new one, while the rows below it move with a no-bounce spring; gliding the row itself across would need every row in one `ForEach`, which is not done.
+- **DET-06** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) Tapping an item opens the Edit Item dialog. Editing keeps id, listId, createdAt and isPickedUp. On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2).
 - **DET-07** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) Dialog limits in `ItemDraft` / `AddItemSheet`:
   - Name max 60. Quantity is required ("Quantity (required)", placeholder "e.g. 2 large, slightly firm").
   - Note max 80, multiline. Shop max 40 (placeholder "e.g. Whole Foods, Costco").
-  - Values are trimmed, and blank shop/note become nil. Add sits in the navigation bar, above the keyboard.
+  - Values are trimmed, and blank shop/note become nil. Cancel and Add are pinned below the fields, above the keyboard.
   - Remaining work is DET-17.
 - **DET-17** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) The "n/max" counter that appears when a field reaches its limit (name 60, note 80, shop 40).
 - **DET-08** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) Category picker:
@@ -248,7 +248,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - A network error anywhere in the cause chain → Network.
 - **AUTH-08** [done] (K/core/auth/data/SupabaseAuthRepository.kt) Every auth call except logout fails fast with Network when offline.
 - **AUTH-09** [done] (K/core/auth/data/SupabaseAuthRepository.kt) Display name: use `user_metadata.name`, else the fallback (the email local part for login/reset, the typed name for register), else the email's local part.
-- **AUTH-10** [done] (K/core/auth/ui/AuthPromptDialog.kt) Auth prompt dialog: the title and body name the gated feature. "Sign in" → Login; "Create account" → Register. Used for voice ("Sign in to use voice") and for share and join ("Sign in to share").
+- **AUTH-10** [done] (K/core/auth/ui/AuthPromptDialog.kt) Auth prompt dialog: the title and body name the gated feature. "Sign in" → Login; "Create account" → Register. Used for voice ("Sign in to use voice") and for share and join ("Sign in to share"). On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2).
 - **AUTH-11** [done] (T/core/auth/ui/AuthScreensTest.kt) Port AuthScreensTest (27) as view-model and UI tests where they apply.
   - Adapted (no UI test target yet): the rendering cases check the lists the views are built from (fields, what scrolls, the pinned footer) and the route cases tap through the `*ScreenTaps` the views call. Add an XCUITest for the pinned "Sign up" when a UI test target exists.
 - **SESS-01** [done] (K/core/auth/data/AuthStateManager.kt) Auth states: Loading / Authenticated(userId) / SessionExpired(userId) / Unauthenticated. Port AuthStateManagerTest (28). Restore on launch:
@@ -436,7 +436,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Calls RPC `join_list_by_code(p_code: trimmed)`, which returns a uuid.
   - An `invalid_code` error → NotFound("That code didn't match any list.").
   - On success, fullCatchUp(listId). A failed pull is returned as an error.
-- **SHARE-04** [done] (K/feature/shoppinglist/ui/JoinListDialog.kt) Join dialog:
+- **SHARE-04** [done] (K/feature/shoppinglist/ui/JoinListDialog.kt) Join dialog. On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2):
   - Signed out → the "Sign in to share" prompt.
   - Signed in → "Join a shared list", field "6-character code", placeholder "ABC234". Input is trimmed, uppercased and capped at 6, with a caps keyboard.
   - "Join" is enabled at exactly 6 characters and not while loading.
