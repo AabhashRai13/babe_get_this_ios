@@ -67,7 +67,9 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 
 ## CI and release: moving to Xcode Cloud
 - `docs/XCODE_CLOUD.md` has the workflows, the variables, the cutover steps and the way back.
-- Tests run there without the source tree: a test that needs a repository file must have it as a
+- Work merges into `development`, and TestFlight builds come from there. `main` is kept clean on purpose:
+  it receives `development` only after an App Store release.
+- Xcode Cloud runs tests without the source tree: a test that needs a repository file must have it as a
   resource of the test bundle.
 - Production settings belong to the TestFlight workflow only, never to one that builds pull requests.
 

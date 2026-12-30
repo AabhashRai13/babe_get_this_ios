@@ -10,11 +10,14 @@ is finished, `.github/workflows/` stays in place as the way back.
 ## How it fits together
 
 ```
-pull request -> main     "Pull Request"    unit tests                          -> status on GitHub
-merge into main          "Main"            production build + unit tests
+pull request             "Pull Request"    unit tests                          -> status on GitHub
+merge into development   "Development"     production build + unit tests
 every Sunday, or by hand "Comprehensive"   unit + UI tests with coverage
-by hand, from main       "TestFlight"      settings check -> archive -> symbols -> internal testers
+by hand, on development  "TestFlight"      settings check -> archive -> symbols -> internal testers
 ```
+
+Work merges into `development`, and testers get their builds from there. `main` holds only what was
+released: `development` is merged into it after the App Store release, and that merge builds nothing.
 
 | In the repository | What it is for |
 |---|---|
@@ -49,11 +52,12 @@ Do not change build settings in Xcode: the next generation removes them.
 
 Needs the Account Holder, Admin or App Manager role, and admin rights on the GitHub repository.
 
-1. Open `BabeGetThis.xcodeproj` on `main` in Xcode. Report navigator > Cloud > Get Started.
+1. Open `BabeGetThis.xcodeproj` on `development` in Xcode. Report navigator > Cloud > Get Started.
 2. Choose the product with the bundle id `com.babegetthis.ios`. It is the only one offered.
 3. **Edit the suggested workflow before the first build** into "Pull Request" below. Xcode suggests an
-   archive, which fails without production settings.
-4. Grant access to GitHub, for this repository only. Start the first build on `main`.
+   archive of the default branch, `main`: before the first release that is only the starter
+   project, and an archive fails without production settings.
+4. Grant access to GitHub, for this repository only. Start the first build on `development`.
 5. In App Store Connect > Babe, Get This > Xcode Cloud, add the other three workflows.
 
 ### Settings all workflows share
@@ -67,9 +71,9 @@ is changed in one place.
 
 ### The workflows
 
-| | Pull Request | Main | Comprehensive | TestFlight |
+| | Pull Request | Development | Comprehensive | TestFlight |
 |---|---|---|---|---|
-| Start condition | Pull Request Changes: any source branch, target `main` | Branch Changes: `main` | Schedule: `main`, weekly, Sunday night. Manual Start: any branch | Manual Start: branch `main` only |
+| Start condition | Pull Request Changes: any source branch, target `development` or `main` | Branch Changes: `development` | Schedule: `development`, weekly, Sunday night. Manual Start: any branch | Manual Start: branch `development` only |
 | Auto-cancel builds | on | on | on | off |
 | Files and folders | any | Don't start for: folders `docs`, `harness`, `supabase`, `.github`, `.claude`; extension `md` | n/a | n/a |
 | Clean | off | off | off | **on** |
@@ -81,7 +85,7 @@ is changed in one place.
 Why it is like this:
 
 - "Pull Request" builds the merge of both branches. It needs no build action: testing compiles the app.
-- "Main" compiles the production configuration, which no pull request does. It repeats the unit tests,
+- "Development" compiles the production configuration, which no pull request does. It repeats the unit tests,
   because two pull requests that pass alone can break each other. Auto-cancel makes one build of several
   quick merges.
 - "TestFlight and App Store" only makes the build *eligible* for the App Store, so the build that testers
@@ -90,7 +94,7 @@ Why it is like this:
 ### Requiring it on pull requests
 
 Xcode Cloud reports to GitHub by itself, but GitHub blocks a merge only when told to. After the first
-pull request build: GitHub > Settings > Rules > Rulesets > New branch ruleset, target `main`, "Require a
+pull request build: GitHub > Settings > Rules > Rulesets > New branch ruleset, targets `development` and `main`, "Require a
 pull request before merging" and "Require status checks to pass". Pick the check with the name that the
 pull request shows for the "Pull Request" workflow. Add it only after that check has reported once: a
 required check that never reports blocks every merge.
@@ -146,14 +150,15 @@ enabled on the App ID.
 ## Delivering to TestFlight
 
 1. Run the integration tests on the Mac (below) if the change touches sync, sharing or sign-in.
-2. App Store Connect > Xcode Cloud > TestFlight > Start Build, branch `main`.
+2. App Store Connect > Xcode Cloud > TestFlight > Start Build, branch `development`.
 3. The build appears for the internal group once Apple has processed it.
 
 - The build number is Xcode Cloud's own (`CI_BUILD_NUMBER`): a whole number that rises with every build
   of any workflow, so numbers in TestFlight have gaps.
 - The version is `MARKETING_VERSION` in `project.yml`. Raise it once a version is live on the App Store.
 - Apple keeps a build's files for 30 days. Download the archive of a build that goes to the App Store.
-- To release: choose the approved build for the version in App Store Connect and submit it by hand.
+- To release: choose the approved build for the version in App Store Connect and submit it by hand. Once
+  it is live, merge `development` into `main`.
 
 ## Integration tests
 
@@ -187,7 +192,7 @@ Estimate for a month like the last ones (20 pull requests, each built twice, mer
 | Workflow | Builds | Minutes each | Hours |
 |---|---|---|---|
 | Pull Request | 40 | 12 to 21 | 8 to 14 |
-| Main | 12 | 18 to 29 | 4 to 6 |
+| Development | 12 | 18 to 29 | 4 to 6 |
 | Comprehensive | 4 | 15 to 25 | 1 to 2 |
 | TestFlight | 4 | 8 to 15 | 0.5 to 1 |
 | **Total** | | | **13 to 23** |
@@ -195,7 +200,7 @@ Estimate for a month like the last ones (20 pull requests, each built twice, mer
 Replace the minutes with real ones after the first week (App Store Connect > Users and Access > Xcode
 Cloud). If a month heads for more than 20 hours, in this order: run `scripts/verify.sh` before pushing;
 push once instead of after every commit; put `[ci skip]` in the last commit message of a push that needs
-no build; remove the test action from "Main"; make "Comprehensive" manual only.
+no build; remove the test action from "Development"; make "Comprehensive" manual only.
 
 ## When something fails
 
@@ -207,7 +212,7 @@ no build; remove the test action from "Main"; make "Comprehensive" manual only.
 | `ARCHIVE FAIL` | A setting did not reach the app: compare `Config/Prod.xcconfig` and `info` in `project.yml`. |
 | `SYMBOLS FAIL` | No dSYM, or the Firebase package moved `upload-symbols`. The path is in `ci_scripts/upload-crash-symbols.sh`. |
 | A test fails only in Xcode Cloud | It probably reads a file from the repository. Make it a resource of the test bundle. |
-| No status on a pull request | It must target `main`. Check the GitHub access under Xcode Cloud > Settings > Repositories. |
+| No status on a pull request | It must target `development` or `main`. Check the GitHub access under Xcode Cloud > Settings > Repositories. |
 | Missing capability when signing | Enable Sign in with Apple on the App ID `com.babegetthis.ios`. |
 
 The scripts can be tried on the Mac with made-up settings: `scripts/tests/xcode-cloud-scripts.test.sh`.
@@ -216,18 +221,19 @@ The scripts can be tried on the Mac with made-up settings: `scripts/tests/xcode-
 
 Do these in order. Do not start a step before the one above it has worked.
 
-1. Make `main` the branch everything merges into: merge `development` into it (a fast-forward), then point
-   the open pull requests at `main`. `testflight.yml` runs on pushes to `development` only, so it rests from here.
+1. Merge the pull request that brings this page into `development`. `testflight.yml` still runs on every
+   merge there, so until step 6 a merge also uploads a build from GitHub.
 2. Set up the "Pull Request" workflow. A build passes.
 3. All unit tests pass in it.
 4. A pull request on GitHub shows its status.
 5. The "TestFlight" workflow delivers a build to the internal group, and a test crash is readable in Crashlytics.
-6. Require the Xcode Cloud check on `main`.
-7. Turn the old workflows off: `gh workflow disable tests.yml` and `gh workflow disable testflight.yml`.
+6. Turn the old workflows off: `gh workflow disable tests.yml` and `gh workflow disable testflight.yml`.
+7. Require the Xcode Cloud check on `development` and `main`.
 8. After two weeks without needing them, remove: both workflow files, `scripts/release/`, `scripts/ci/`,
    `project.release.yml`, the GitHub environment `testflight` with its seven secrets, and the App Store
    Connect API key it used. Then revoke the old Apple Distribution certificate.
 
-**Going back**, any time before step 8: enable both workflows again, remove the required check, and push
-`main` to `development`, which starts `testflight.yml`. It needs the Firebase values in its secret
-`PROD_SECRETS_XCCONFIG` too.
+**Going back**, any time before step 8: enable both workflows again and remove the required check. The next
+merge into `development` starts `testflight.yml`. It needs the Firebase values in its secret
+`PROD_SECRETS_XCCONFIG` too. Its build numbers are its own count (`3.1`, `4.1`), so raise
+`MARKETING_VERSION` in that merge if Xcode Cloud has already uploaded higher ones for the version.
