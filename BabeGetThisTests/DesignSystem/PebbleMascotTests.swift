@@ -3,13 +3,17 @@ import XCTest
 
 @MainActor
 final class PebbleMascotTests: XCTestCase {
+    /// A canvas has no accessibility element until it is labelled, so a label from outside is
+    /// what tells a hidden mascot from one that is merely silent.
+    private static let probe = "probe"
+
     func testTheMascotIsHiddenFromVoiceOver() {
-        XCTAssertTrue(HostedView(PebbleMascot()).elements.isEmpty)
-        XCTAssertTrue(HostedView(PebbleDuo()).elements.isEmpty)
+        XCTAssertTrue(HostedView(PebbleMascot().accessibilityLabel(Self.probe)).elements.isEmpty)
+        XCTAssertTrue(HostedView(PebbleDuo().accessibilityLabel(Self.probe)).elements.isEmpty)
     }
 
-    func testTheBrandMarkIsThePebblePairAndStaysDecorative() {
-        XCTAssertTrue(HostedView(BrandMark()).elements.isEmpty)
+    func testTheBrandMarkStaysDecorative() {
+        XCTAssertTrue(HostedView(BrandMark().accessibilityLabel(Self.probe)).elements.isEmpty)
     }
 
     func testReduceMotionHoldsTheRestingPoseWhateverTheTime() {

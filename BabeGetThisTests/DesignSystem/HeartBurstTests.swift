@@ -2,10 +2,13 @@ import XCTest
 @testable import BabeGetThis
 
 final class HeartBurstTests: XCTestCase {
-    func testNothingFliesBeforeTheStartOrAfterTheLastHeartLands() {
+    func testNothingFliesBeforeTheStartOrOnceTheBurstIsOver() {
         XCTAssertEqual(HeartBurstTimeline.particles(at: -0.1), [])
-        let end = HeartBurstTimeline.duration + HeartBurstTimeline.stagger * Double(HeartBurstTimeline.count)
-        XCTAssertEqual(HeartBurstTimeline.particles(at: end), [])
+        XCTAssertEqual(HeartBurstTimeline.particles(at: HeartBurstTimeline.totalDuration), [])
+    }
+
+    func testTheLastHeartIsStillInTheAirJustBeforeTheBurstIsOver() {
+        XCTAssertEqual(HeartBurstTimeline.particles(at: HeartBurstTimeline.totalDuration - 0.01).count, 1)
     }
 
     func testMidFlightEveryHeartIsRisingAndVisible() {

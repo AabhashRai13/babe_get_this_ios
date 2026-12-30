@@ -14,8 +14,8 @@ final class LaunchScreenTests: XCTestCase {
         for style in [UIUserInterfaceStyle.light, .dark] {
             let image = try XCTUnwrap(UIImage(named: imageName, in: .main, compatibleWith: UITraitCollection(userInterfaceStyle: style)))
             XCTAssertEqual(image.size, CGSize(width: 160, height: 160))
-            XCTAssertEqual(Self.alpha(of: image, atFraction: CGPoint(x: 0, y: 0)), 0, "the corner is cut away")
-            XCTAssertEqual(Self.alpha(of: image, atFraction: CGPoint(x: 0.5, y: 0.5)), 255, "the centre is drawn")
+            XCTAssertEqual(image.pixel(atFraction: CGPoint(x: 0, y: 0))?.alpha, 0, "the corner is cut away")
+            XCTAssertEqual(image.pixel(atFraction: CGPoint(x: 0.5, y: 0.5))?.alpha, 255, "the centre is drawn")
         }
     }
 
@@ -26,24 +26,5 @@ final class LaunchScreenTests: XCTestCase {
         XCTAssertEqual(r * 255, CGFloat((hex >> 16) & 0xFF), accuracy: 0.5, "\(message) red", file: file, line: line)
         XCTAssertEqual(g * 255, CGFloat((hex >> 8) & 0xFF), accuracy: 0.5, "\(message) green", file: file, line: line)
         XCTAssertEqual(b * 255, CGFloat(hex & 0xFF), accuracy: 0.5, "\(message) blue", file: file, line: line)
-    }
-
-    private static func alpha(of image: UIImage, atFraction point: CGPoint) -> UInt8? {
-        let width = Int(image.size.width * image.scale), height = Int(image.size.height * image.scale)
-        guard width > 0, height > 0,
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                      bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let data = context.data else { return nil }
-        // UIKit draws from the top left, and so does this, to make (0, 0) the image's top-left pixel.
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: 1, y: -1)
-        UIGraphicsPushContext(context)
-        image.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
-        UIGraphicsPopContext()
-
-        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
-        let column = Int(point.x * CGFloat(width - 1)), row = Int(point.y * CGFloat(height - 1))
-        return pixels[(row * width + column) * 4 + 3]
     }
 }

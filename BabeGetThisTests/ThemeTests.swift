@@ -55,6 +55,9 @@ final class ThemeTests: XCTestCase {
         for surface in ["Background", "SurfaceContainerLow"] {
             XCTAssertGreaterThanOrEqual(Self.contrast("TextSecondary", on: surface, .light), 4.5, surface)
         }
+    }
+
+    func testBlushBadgeTextReadsOnItsContainerInBothModes() {
         XCTAssertGreaterThanOrEqual(Self.contrast("OnBlushContainer", on: "BlushContainer", .light), 4.5)
         XCTAssertGreaterThanOrEqual(Self.contrast("OnBlushContainer", on: "BlushContainer", .dark), 4.5)
     }
