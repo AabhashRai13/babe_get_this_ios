@@ -51,9 +51,9 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **APP-01** [done] (app/build.gradle.kts) Three build configs (Dev/Staging/Prod) with their own bundle id, Supabase URL and transcribe API base URL (`AppConfig`), mirroring Android product flavours.
 - **APP-02** [done] (app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml) App icons per environment generated from the Android launcher icon.
 - **APP-03** [done] (D/screenshots, iOS-only hook) Launch arguments `-sampleData` / `-openList <id>` (non-prod) for screenshots.
-- **APP-04** [done] (app/src/main/res/values/splash.xml, values-night/splash.xml) Launch screen matches the first frame: light background #EDF1F4 with a #607D8B icon, dark background #121212 with a #B0BEC5 icon.
+- **APP-04** [done] (app/src/main/res/values/splash.xml, values-night/splash.xml) Launch screen matches the first frame: the app icon art, corners rounded, centred on the app background (light #F7F3EC, dark #121212). iOS's own, deliberately unlike Android's splash.
 - **APP-05** [done] (K/BabeGetThisApp.kt) App start: sync trigger registered, auth state restored before the first screen decision. (Android also fetches feature flags here; flags are out of v1, FLAG-01.)
-- **UI-01** [done] (K/ui/theme/Color.kt) Colour palette (light and dark, no dynamic colour) and 8 list-accent pairs picked by a stable hash of the list id.
+- **UI-01** [done] (K/ui/theme/Color.kt) Colour palette (light and dark, no dynamic colour) and 8 list-accent pairs picked by a stable hash of the list id. Primary, the list accents and the dark palette are Android's; the light surfaces are iOS's own warm cream and blush (a deliberate iOS choice; Android's light background is a cold blue-grey; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D6).
 - **UI-02** [done] (K/ui/theme/Theme.kt) Spacing/radii (`AppMetrics`) and button styles (primary 56pt radius 16, outlined, tonal FAB).
 - **UI-03** [done] (K/core/ui/components/BgtTopAppBar.kt) Top app bar: large collapsing variant on home (bold title) and small variant on detail and settings; Light haptic on nav and action taps.
 - **UI-04** [done] (K/core/ui/components/SwipeableCard.kt) Swipeable card: left = delete (red #E53935 at 90%, trash icon), optional right = action (green #43A047, check). Fires once per settled swipe, then snaps back. Radius 14.
@@ -64,7 +64,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Selection: tab switch (a deliberate iOS choice; Android plays Medium; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D4).
   - Success: list just completed.
 - **UI-07** [done] (K/navigation/BgtNavGraph.kt) Motion: push to detail slides from the right (300 ms) with the old screen shifting a quarter width left; tab content slides in the direction of travel (280 ms).
-- **UI-08** [done] (TODO.md) Polish pass: no hard-coded user-facing strings (the Android TODO lists 13), VoiceOver labels on every icon button, Dynamic Type everywhere.
+- **UI-08** [done] (TODO.md) Polish pass: no hard-coded user-facing strings (the Android TODO lists 13), VoiceOver labels on every icon button, Dynamic Type everywhere. Type is the rounded system design with the same text styles (a deliberate iOS choice; Android uses Roboto; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D7).
 
 ## Navigation
 
@@ -79,19 +79,19 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 
 ## Welcome
 
-- **WEL-01** [done] (K/feature/welcome/ui/WelcomeScreen.kt) Welcome layout: layered circle mark, "Babe, Get This", filled "Sign in" and outlined "Continue as guest".
+- **WEL-01** [done] (K/feature/welcome/ui/WelcomeScreen.kt) Welcome layout: the pebble pair (a deliberate iOS choice; Android shows a layered circle mark; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5), "Babe, Get This", filled "Sign in" and outlined "Continue as guest".
 - **WEL-02** [done] (K/feature/welcome/ui/WelcomeViewModel.kt) "Continue as guest" persists `welcome_done=true` and replaces Welcome with the lists. "Sign in" pushes Login without persisting, so back returns to Welcome. Port WelcomeViewModelTest (2).
 - **WEL-03** [done] (K/core/onboarding/data/repository/WelcomeRepository.kt) Welcome shows only when Unauthenticated and not answered. `reset()` runs on explicit sign-out and on account deletion. Port WelcomeRepositoryTest (6 minus the 2 upgrade-install cases, X-05).
 
 ## Lists overview (home)
 
 - **HOME-01** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) Greeting text: before 12 "Good morning", before 17 "Good afternoon", else "Good evening", plus ", FirstName" when a name exists; summary "N list(s) · M item(s) to get" / "nothing to pick up yet" (in-memory `Greeting`).
-- **HOME-02** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Active/Completed tabs, empty state "No lists yet" with "Create your first list", and FAB only when lists exist (in-memory `ListsViewModel`).
+- **HOME-02** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Active/Completed tabs, empty state "No lists yet" with "Create your first list", and FAB only when lists exist (in-memory `ListsViewModel`). A pebble stands over "No lists yet" and over an empty tab's line (a deliberate iOS choice; Android shows a layered circle with a cart, and a grey cart or check icon on an empty tab; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5).
   - iOS deviation: nothing shows until the first lists value arrives (`hasLoadedLists`), so "No lists yet" can't flash on launch; Android starts from an empty list and shows it until the query answers.
 - **HOME-03** [done] (K/feature/shoppinglist/data/local/dao/ShoppingListDao.kt) Lists come from the local DB for the current data owner (guest: `accountId IS NULL AND shareCode IS NULL`; account or expired session: `accountId = owner`). Tombstones are hidden, order is `createdAt DESC`, and the list updates live.
 - **HOME-04** [done] (K/feature/shoppinglist/model/ShoppingList.kt) A list is completed when itemCount > 0 and completed == itemCount. Empty lists are Active (`ShoppingListSummary.isCompleted`).
 - **HOME-05** [done] (K/core/util/DateGrouping.kt) Lists within a tab are grouped into Today / Yesterday / Last 7 Days / This Month / Older. The header is a 6pt primary dot plus a bold label. Port DateGroupingTest (13).
-- **HOME-06** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) Greeting card (title + summary on primaryContainer): `GreetingCard` in `Features/Lists/ListsView.swift`. Remaining work is HOME-18.
+- **HOME-06** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) Greeting card (title + summary on primaryContainer), with a pebble peeking over its bottom edge, left out at the accessibility text sizes (a deliberate iOS choice; Android's card is text only; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5): `GreetingCard` in `Features/Lists/ListsView.swift`. Remaining work is HOME-18.
 - **HOME-18** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) The greeting card shows on the Active tab only, as its first row (today it shows on both tabs), using the signed-in user's name.
 - **HOME-07** [done] (K/feature/shoppinglist/ui/components/ShoppingListCard.kt) List card: accent badge with a cart, semibold name, "X/Y items" subtitle and a chevron (`ListCard` in `Features/Lists/ListsView.swift`). Remaining work is HOME-17. (Android's lock icon is out of v1 with PIN lock.)
 - **HOME-17** [done] (K/feature/shoppinglist/ui/components/ShoppingListCard.kt) List card deltas:
@@ -126,7 +126,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Items in DAO order: shop (nil last), category id (nil last), name. Shops A→Z, with the no-shop group last. A "General" header appears only when other shops exist.
   - Categories A→Z case-insensitive, with "Uncategorized" last. Category headers are hidden when a shop's only bucket is uncategorized.
   - Completed is one flat list in DAO order. Items store a category id from `DefaultCategories` and show its name.
-- **DET-04** [done] (K/feature/shoppingitems/ui/components/ProgressCard.kt) Progress card: "X of Y picked up", a truncated "NN%" badge and an 8pt bar. The finished state shows a check on primaryContainer (`ProgressCardView`). Remaining work is DET-16.
+- **DET-04** [done] (K/feature/shoppingitems/ui/components/ProgressCard.kt) Progress card: "X of Y picked up", a truncated "NN%" badge and an 8pt bar. The finished state shows a check on primaryContainer (`ProgressCardView`), with a blush 100 % badge and hearts rising from the card (a deliberate iOS choice; Android's badge turns primary and no hearts rise; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D6, D5). Remaining work is DET-16.
 - **DET-16** [done] (K/feature/shoppingitems/ui/components/ProgressCard.kt) Progress card celebration (scale spring, check pop, colour pulse), played only on the transition to finished.
 - **DET-05** [done] (K/feature/shoppingitems/ui/components/ShoppingItemCard.kt) Swipe right toggles picked up (green, Light haptic). The checkbox pops (1→1.15→1). A picked-up name is struck through at 45% alpha. Chips show on active items only. iOS shows the pop in place, writes 350 ms later through a per-item queue, and changes the row's section once the store confirms (spec 2026-12-28, D3). The row then fades out of its old section and appears in the new one, while the rows below it move with a no-bounce spring; gliding the row itself across would need every row in one `ForEach`, which is not done.
 - **DET-06** [done] (K/feature/shoppingitems/ui/AddItemDialog.kt) Tapping an item opens the Edit Item dialog. Editing keeps id, listId, createdAt and isPickedUp. On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2).
@@ -142,7 +142,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - "Other" opens a "New category name" field; the category is created and the item saved with it.
   - The categories are every category, live (`CategoryRepository.allCategories()`, Android `getAllCategories`), so custom ones are offered and an edited item's custom category is preselected.
   - iOS deviation: "Other" with a name that already exists (trimmed, ignoring case) reuses that category, and a created category stays selected so a retried save doesn't create it again; Android always inserts a new row.
-- **DET-09** [done] (K/feature/shoppingitems/ui/components/FirstItemPrompt.kt) First-item prompt on an empty list, instead of the item list and with no progress card: circle mark, "List created!", "Add your first item to get started", "Add first item" (`FirstItemPromptView`).
+- **DET-09** [done] (K/feature/shoppingitems/ui/components/FirstItemPrompt.kt) First-item prompt on an empty list, instead of the item list and with no progress card: a pebble (a deliberate iOS choice; Android shows a circle mark; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5), "List created!", "Add your first item to get started", "Add first item" (`FirstItemPromptView`).
 - **DET-10** [done] (K/feature/shoppingitems/ui/ShoppingItemsScreen.kt) FABs: a small mic "Add by voice" (always shown; shows the sign-in prompt unless Authenticated) above the extended "+ Add". Medium haptic. The "+ Add" FAB, hidden on an empty list, is already built.
 - **DET-11** [done] (K/feature/shoppingitems/ui/ShoppingItemsScreen.kt) Top-bar actions: "Share live", "Share as text". (Android's lock toggle is out of v1 with PIN lock.)
 - **DET-12** [done] (K/feature/shoppingitems/ui/ShoppingItemsScreen.kt) Leaving an empty, unshared list asks "Delete this empty list?" / "This list has no items, so it will be deleted when you leave." with "Delete list" (destructive) / "Keep editing". Teardown always runs delete-if-empty after any in-flight undo finishes.
@@ -316,11 +316,11 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Cancel works from any state, and nothing is saved after it.
 - **VOICE-05** [done] (K/core/voice/ui/VoiceCaptureSheet.kt) Voice sheet (full height):
   - Starts recording immediately if mic permission is granted; otherwise asks.
-  - NeedsPermission: "Microphone access is needed to capture your list." + "Allow microphone".
+  - NeedsPermission: "Microphone access is needed to capture your list." + "Allow microphone", under a worried pebble (a deliberate iOS choice; Android shows the text and button alone; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5).
   - Recording: Pebble animation, m:ss timer, "Listening…", "Stop".
   - Transcribing: 5-bar waveform, with text every 2.5 s: "Listening to your list…" → "Sorting your items…" → "Almost there…".
   - Saving: "Saving your list…". Then a success state, and the sheet closes itself.
-  - Failed: "Try again" / "Type instead".
+  - Failed: the message under the same worried pebble, then "Try again" / "Type instead".
   - Dismissing cancels.
 - **VOICE-06** [done] (K/feature/shoppinglist/ui/viewModels/ShoppingListViewModel.kt) No review step: drafts are saved straight away.
   - From the chooser: a new list is created with its items in one transaction, then opened.

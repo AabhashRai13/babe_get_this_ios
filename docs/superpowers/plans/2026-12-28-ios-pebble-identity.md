@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Start after `docs/superpowers/plans/2026-12-28-ios-feel-polish.md` is merged into `main`. Work on a branch named `feature/pebble-identity`.
+- Start from `feature/ios-feel-polish` (the feel-polish plan, PR 33), whether or not it has merged: this plan uses what it added. Work on `feature/ios-pebble-identity` in the worktree `ios-work/pebble-identity`. The integration branch is `development`; `main` lags behind.
 - Never edit anything under `../android/`. Never `git push` without asking the owner. No `Co-Authored-By` or "Generated with Claude" lines in commits.
 - iOS 17 is the floor.
 - Colours only through `AppColors.*` and asset-catalog colours; no hex values in views. Every new colour is listed in `AppColors.assetNames` (light and dark differ) or `AppColors.fixedAssetNames` (same in both).
@@ -21,9 +21,10 @@
 - Every mascot and heart is decorative: `.accessibilityHidden(true)`, and still under Reduce Motion.
 - Mascot sizes stop growing at `DynamicTypeSize.accessibility1`, as `ListIconTile` does.
 - Code reads like a book. Comments only for what the code cannot say.
-- Tests run with `./scripts/verify.sh "iPhone 18 Pro" -only-testing:BabeGetThisTests/<Class>`; pass prints `VERIFY PASS: N tests, 0 failures`. One `verify.sh` at a time per simulator.
+- Tests run with `./scripts/verify.sh "BGT Feel Polish" -only-testing:BabeGetThisTests/<Class>`; pass prints `VERIFY PASS: N tests, 0 failures`. One `verify.sh` at a time per simulator. The baseline on `feature/ios-feel-polish` is 1392 tests.
 - When a task renames a test that `harness/features.json` names, change the name there in the same commit.
-- To look at a change: `xcrun simctl install booted build/DerivedData/Build/Products/Dev-iphonesimulator/BabeGetThis.app`, then `xcrun simctl launch booted com.babegetthis.ios.dev -sampleData` (omit `-sampleData` to see Welcome).
+- To look at a change: `xcrun simctl install "BGT Feel Polish" build/DerivedData/Build/Products/Dev-iphonesimulator/BabeGetThis.app`, then `xcrun simctl launch "BGT Feel Polish" com.babegetthis.ios.dev -sampleData` (omit `-sampleData` to see Welcome). Several simulators are booted on this machine, so name the device; `booted` is ambiguous. In the steps below, write `"BGT Feel Polish"` wherever a `simctl` command says `booted`.
+- The "Look at it" steps belong to whoever runs the plan and can see a simulator, not to an implementer subagent, which cannot. An implementer skips them and says so in its report. Each is looked at in light mode, dark mode and at the largest text size, beside the Android screenshots in `../android/Babe-get-this/docs/screenshots`.
 - The drawing reference is `BabeGetThis/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png`.
 
 ## Review Focus
@@ -111,7 +112,7 @@ In `ThemeTests.testFixedColorAssetsExistAndMatchAndroidInBothModes`, add to `exp
 
 **Files:**
 - Create: `BabeGetThis/Core/DesignSystem/Mascot/PebbleFaceDrawing.swift`, `BabeGetThis/Core/DesignSystem/Mascot/PebbleCharacterDrawing.swift`, `BabeGetThis/Core/DesignSystem/Mascot/PebbleMascot.swift`
-- Modify: `BabeGetThis/Features/VoiceCapture/VoiceCaptureAnimations.swift` (its private `face(in:)` moves out), `BabeGetThis/Features/Welcome/WelcomeView.swift` (`BrandMark`), `CLAUDE.md` (UI section)
+- Modify: `BabeGetThis/Features/VoiceCapture/VoiceCaptureAnimations.swift` (its private `face(in:)` moves out), `BabeGetThis/Features/Welcome/WelcomeView.swift` (`BrandMark`, which Welcome, `LoginView`, `EmptyListsView` and `FirstItemPromptView` all show; Task 3 replaces the last two), `CLAUDE.md` (UI section)
 - Test: `BabeGetThisTests/DesignSystem/PebbleMascotTests.swift`; `BabeGetThisTests/VoiceCapture/VoiceCaptureAnimationTests.swift` runs unchanged
 
 **Interfaces:**
@@ -165,7 +166,7 @@ In the 120 × 150 design space: a body 88 wide and 118 tall with fully rounded e
 
 - [ ] **Step 7: Run `PebbleMascotTests`, `VoiceCaptureAnimationTests` and `AccessibilityTextSizeTests`.** Expected: `VERIFY PASS` for each.
 
-- [ ] **Step 8: Look at it.** Launch without `-sampleData`. Welcome shows the two pebbles breathing and blinking; put the icon PNG beside a screenshot and compare shapes, colours and the list card. "Sign in" shows the same pair. Open voice recording: the recorder pebble is unchanged. With `xcrun simctl ui booted content_size accessibility-extra-extra-extra-large` on the smallest simulator, both Welcome buttons are still reachable by scrolling; reset with `content_size large`.
+- [ ] **Step 8: Look at it.** Launch without `-sampleData`. Welcome shows the two pebbles breathing and blinking; put the icon PNG beside a screenshot and compare shapes, colours and the list card. "Sign in" shows the same pair. Open voice recording: the recorder pebble is unchanged. With `xcrun simctl ui "BGT Feel Polish" content_size accessibility-extra-extra-extra-large` (an iPhone 18 Pro; no smaller simulator is set aside for this work), both Welcome buttons are still reachable by scrolling; reset with `content_size large`.
 
 - [ ] **Step 9: Commit** — `git commit -m "Draw the pebble pair and show it on Welcome and sign-in"`
 
@@ -263,7 +264,7 @@ func testTheLightPaletteIsWarm() {
     let expected: [String: Int] = [
         "Background": 0xF7F3EC, "Surface": 0xF7F3EC, "SurfaceContainerLow": 0xFFFDFA,
         "SurfaceContainer": 0xEFEAE2, "SurfaceContainerHigh": 0xE8E2D9, "SurfaceContainerHighest": 0xDFD8CD,
-        "Outline": 0xD8D0C4, "TextSecondary": 0x6B6B6B,
+        "Outline": 0xD8D0C4, "TextSecondary": 0x666666,
         "BlushContainer": 0xF6DADA, "OnBlushContainer": 0x8A4B4B,
     ]
     for (name, hex) in expected { XCTAssertEqual(Self.hex(name, .light), hex, name) }
@@ -303,7 +304,7 @@ func testSecondaryTextReadsOnTheBackgroundAndOnCards() {
 
 **Files:**
 - Create: `BabeGetThis/Core/DesignSystem/Typography.swift`
-- Modify: `BabeGetThis/App/BabeGetThisApp.swift`, `BabeGetThis/App/RootView.swift`, `CLAUDE.md` (UI section)
+- Modify: `BabeGetThis/App/RootView.swift`, `CLAUDE.md` (UI section)
 - Test: `BabeGetThisTests/DesignSystem/TypographyTests.swift`
 
 **Interfaces:**
@@ -339,7 +340,7 @@ final class TypographyTests: XCTestCase {
 
 The fonts come from `UIFont.preferredFont(forTextStyle:)`'s descriptor `.withDesign(.rounded)` plus the weight trait. `apply()` sets `largeTitleTextAttributes` and `titleTextAttributes` on the navigation bar appearance without replacing the bar's background.
 
-- [ ] **Step 4: Apply it.** `BabeGetThisApp.init` calls `NavigationBarTypography.apply()`; `RootView`'s root gets `.bgtTypography()`.
+- [ ] **Step 4: Apply it.** `RootView.init` calls `NavigationBarTypography.apply()` beside `BackChevron.install()`; `RootView`'s root gets `.bgtTypography()`. Not `BabeGetThisApp.init`: touching a bar's appearance there turns the accent colour system blue everywhere, as `BackChevron` found.
 
 - [ ] **Step 5: Run `TypographyTests` and `PolishPassTests`.** Expected: `VERIFY PASS`.
 
@@ -429,7 +430,7 @@ Heart `i` starts `i * stagger` late, sits at an `x` fixed by its index (spread e
 **Files:**
 - Create: `scripts/make-launch-icon.swift`
 - Replace: `BabeGetThis/Resources/Assets.xcassets/LaunchIcon.imageset/` (two PNGs and `Contents.json`; the two SVGs go)
-- Modify: `BabeGetThis/App/RootView.swift` (the `.launch` case), `harness/features.json` (the `LaunchScreenTests/testLaunchColoursMatchAndroidSplash` reference), `CLAUDE.md` (the `scripts/` line of Layout)
+- Modify: `BabeGetThis/App/RootView.swift` (the `.launch` case), `harness/features.json` (the `LaunchScreenTests/testLaunchColoursMatchAndroidSplash` reference), `CLAUDE.md` (the `scripts/` line of Layout), `project.yml` (the comment above `UILaunchScreen`), `docs/PARITY.md` (the APP-04 line)
 - Test: `BabeGetThisTests/App/LaunchScreenTests.swift`
 
 **Interfaces:**
@@ -464,7 +465,7 @@ A CoreGraphics script in the style of `scripts/make-app-icons.swift`: it reads `
 
 - [ ] **Step 4: Keep the first frame the same.** In `RootView` the `.launch` case shows `AppColors.background` with `Image(.launchIcon)` centred and hidden from accessibility, so nothing jumps when the launch screen hands over.
 
-- [ ] **Step 5: Rename the test in `harness/features.json`; add `make-launch-icon.swift` to the `scripts/` line in `CLAUDE.md`.**
+- [ ] **Step 5: Rename the test in `harness/features.json`; add `make-launch-icon.swift` to the `scripts/` line in `CLAUDE.md`.** The comment above `UILaunchScreen` in `project.yml`, the doc comment on `LaunchScreenTests` and the APP-04 line in `docs/PARITY.md` still describe Android's monochrome glyph on `#EDF1F4`; make each say what the launch screen now shows (the icon art on the app background, iOS's own, spec D8).
 
 - [ ] **Step 6: Run `LaunchScreenTests` and `AppStartTests`.** Expected: `VERIFY PASS`.
 
@@ -476,6 +477,6 @@ A CoreGraphics script in the style of `scripts/make-app-icons.swift`: it reads `
 
 ### Task 8: Whole-suite check
 
-- [ ] **Step 1: Run the unit suite.** `./scripts/verify.sh "iPhone 18 Pro"`. Expected: `VERIFY PASS`, 0 failures.
+- [ ] **Step 1: Run the unit suite.** `./scripts/verify.sh "BGT Feel Polish"`. Expected: `VERIFY PASS`, 0 failures, more than the 1392 tests of the baseline.
 - [ ] **Step 2: Run the drift checks.** `./scripts/check-android-strings.sh` and `./scripts/check-migrations.sh`. Expected: both pass.
 - [ ] **Step 3: Walk the app once in light and once in dark** with `-sampleData`, and once from Welcome without it: lists, both tabs, a list, tick to finished, Add Item, chooser, name sheet, Settings, sign-in, voice. Every screen that had a cart mark now has a pebble, and nothing clips at the default text size.

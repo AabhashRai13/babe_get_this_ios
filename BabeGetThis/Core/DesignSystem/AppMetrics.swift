@@ -30,6 +30,13 @@ enum AppMetrics {
     /// What a large sheet leaves above itself.
     static let sheetTopGap: CGFloat = 10
 
+    /// Between the pebble, the words and the button of an empty state.
+    static let emptyStateSpacing: CGFloat = 16
+    static let emptyStateTitleSpacing: CGFloat = 8
+    /// What an empty state's button stands off from the words, on top of `emptyStateSpacing`.
+    static let emptyStateButtonGap: CGFloat = 8
+    static let emptyStateButtonLabelPadding: CGFloat = 8
+
     static let fieldMinHeight: CGFloat = 52
     static let fieldPadding: CGFloat = 12
     static let fieldLabelSpacing: CGFloat = 4

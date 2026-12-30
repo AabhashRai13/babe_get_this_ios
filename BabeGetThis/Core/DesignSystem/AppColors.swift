@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Brand colours ported from the Android Compose theme (ui/theme/Color.kt, Theme.kt).
+/// Primary, the list accents and the dark palette are the Android Compose theme's (ui/theme/Color.kt,
+/// Theme.kt); the light surfaces and blush are iOS's own.
 /// Each asset has a light and a dark variant. `primary` is the app's global tint (AccentColor).
 enum AppColors {
     static let primary = Color.accentColor
@@ -16,6 +17,10 @@ enum AppColors {
     static let tertiary = Color("Tertiary")
     static let tertiaryContainer = Color("TertiaryContainer")
     static let onTertiaryContainer = Color("OnTertiaryContainer")
+
+    static let blush = Color("Blush")
+    static let blushContainer = Color("BlushContainer")
+    static let onBlushContainer = Color("OnBlushContainer")
 
     static let background = Color("Background")
     static let surface = Color("Surface")
@@ -47,28 +52,42 @@ enum AppColors {
     /// Icon on a swipe background (Android `Color.White`).
     static let onSwipe = Color("OnSwipe")
 
-    /// The pebble mascot on the voice recording screen (Android PebbleListeningIndicator.kt,
-    /// matching the app-icon mascot). Android uses the same values in light and dark.
+    /// The pebble on the voice recording screen (Android PebbleListeningIndicator.kt, matching the
+    /// app-icon mascot), whose face and cheek colours the other pebbles share. Android uses the same
+    /// values in light and dark.
     static let pebbleSlate = Color("PebbleSlate")
     static let pebbleCream = Color("PebbleCream")
     static let pebblePupil = Color("PebblePupil")
     static let pebbleBlush = Color("PebbleBlush")
     static let pebbleEye = Color("PebbleEye")
 
+    /// The two pebble characters from the app icon. They look the same in light and dark,
+    /// as the icon does: their colours are who they are, not part of the screen's theme.
+    static let pebbleBody = Color("PebbleBody")
+    static let pebbleBodyDeep = Color("PebbleBodyDeep")
+    static let pebbleMist = Color("PebbleMist")
+    static let pebbleMistDeep = Color("PebbleMistDeep")
+    static let pebbleOutline = Color("PebbleOutline")
+    static let pebbleFoot = Color("PebbleFoot")
+    /// The tick on the list the pair holds: the light theme's `tertiary`, on paper that stays cream.
+    static let pebbleTick = Color("PebbleTick")
+
     /// Every named colour asset, so a test can prove none is missing.
     static let assetNames = [
         "AccentColor", "OnPrimary", "PrimaryContainer", "OnPrimaryContainer",
         "Secondary", "SecondaryContainer", "OnSecondaryContainer",
         "Tertiary", "TertiaryContainer", "OnTertiaryContainer",
+        "BlushContainer", "OnBlushContainer",
         "Background", "Surface", "SurfaceContainerLowest", "SurfaceContainerLow",
         "SurfaceContainer", "SurfaceContainerHigh", "SurfaceContainerHighest",
         "TextPrimary", "TextSecondary", "Outline", "Shadow", "Error", "OnError",
     ] + (0..<ListAccent.count).flatMap { ["ListAccent\($0)Container", "ListAccent\($0)OnContainer"] }
 
-    /// Assets that are deliberately the same in light and dark, because Android's are.
+    /// Assets that are deliberately the same in light and dark.
     static let fixedAssetNames = [
-        "SwipeDelete", "SwipeComplete", "OnSwipe",
+        "SwipeDelete", "SwipeComplete", "OnSwipe", "Blush",
         "PebbleSlate", "PebbleCream", "PebblePupil", "PebbleBlush", "PebbleEye",
+        "PebbleBody", "PebbleBodyDeep", "PebbleMist", "PebbleMistDeep", "PebbleOutline", "PebbleFoot", "PebbleTick",
     ]
 }
 

@@ -9,13 +9,14 @@ struct RootView: View {
 
     init() {
         BackChevron.install()
+        NavigationBarTypography.apply()
     }
 
     var body: some View {
         Group {
             switch container.session.screen {
             case .launch:
-                AppColors.background.ignoresSafeArea()
+                launchFrame
             case .welcome:
                 NavigationStack { WelcomeView() }
             case .lists:
@@ -51,6 +52,16 @@ struct RootView: View {
         .onChange(of: container.session.screen) { _, screen in
             if screen == .welcome { navigation.signedOut() }
         }
+        .bgtTypography()
+    }
+
+    /// Ignores the safe area as the launch screen does, so the icon does not move at hand-over.
+    private var launchFrame: some View {
+        ZStack {
+            AppColors.background
+            Image(.launchIcon).accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
     }
 
     private var sheetHeightReader: some View {

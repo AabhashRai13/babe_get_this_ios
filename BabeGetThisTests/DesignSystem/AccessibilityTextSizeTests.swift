@@ -49,6 +49,16 @@ final class AccessibilityTextSizeTests: XCTestCase {
                        size(of: VoiceFABIcon(), at: .accessibility1).width, accuracy: 0.5)
     }
 
+    func testBrandMarkIs168PointsAtTheDefaultSize() {
+        XCTAssertEqual(size(of: BrandMark(), at: .large).width, 168, accuracy: 0.5)
+    }
+
+    // Growing all the way, the pebbles would push both Welcome buttons off a small phone.
+    func testBrandMarkStopsGrowingAfterTheFirstAccessibilitySize() {
+        XCTAssertEqual(size(of: BrandMark(), at: .accessibility5).width,
+                       size(of: BrandMark(), at: .accessibility1).width, accuracy: 0.5)
+    }
+
     // MARK: Names wrap instead of truncating at accessibility sizes
 
     private func listCardHeight(_ name: String, at type: DynamicTypeSize) -> CGFloat {

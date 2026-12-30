@@ -1,18 +1,14 @@
 {
   "images" : [
     {
-      "filename" : "launch-icon.svg",
-      "idiom" : "universal"
+      "filename" : "launch-icon@2x.png",
+      "idiom" : "universal",
+      "scale" : "2x"
     },
     {
-      "appearances" : [
-        {
-          "appearance" : "luminosity",
-          "value" : "dark"
-        }
-      ],
-      "filename" : "launch-icon-dark.svg",
-      "idiom" : "universal"
+      "filename" : "launch-icon@3x.png",
+      "idiom" : "universal",
+      "scale" : "3x"
     }
   ],
   "info" : {
