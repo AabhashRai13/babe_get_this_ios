@@ -22,6 +22,7 @@ final class ThemeTests: XCTestCase {
             "PebbleBody": (0x6D, 0x87, 0x94), "PebbleBodyDeep": (0x52, 0x6D, 0x7A),
             "PebbleMist": (0xA4, 0xB5, 0xBD), "PebbleMistDeep": (0x87, 0x9B, 0xA5),
             "PebbleOutline": (0xF5, 0xF2, 0xEB), "PebbleFoot": (0x41, 0x59, 0x67),
+            "PebbleTick": (0x5F, 0x8B, 0x85),
         ]
         XCTAssertEqual(Set(AppColors.fixedAssetNames), Set(expected.keys))
         for name in AppColors.fixedAssetNames {

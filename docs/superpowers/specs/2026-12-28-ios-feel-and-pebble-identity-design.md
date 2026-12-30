@@ -99,7 +99,8 @@ New colours: `Blush` `#E89B9B` (both modes, the existing `PebbleBlush` value);
 
 Mascot colours, sampled from `AppIcon.appiconset/icon-1024.png`, the same in both modes:
 big pebble `#6D8794` → `#526D7A` (top to bottom), small pebble `#A4B5BD` → `#879BA5`,
-outline `#F5F2EB`, foot `#415967`.
+outline `#F5F2EB`, foot `#415967`. The tick on the list the pair holds is `#5F8B85`, the light
+`Tertiary`, in both modes, as its paper is cream in both.
 
 Motion: Compose's `spring(dampingRatio d, stiffness s)` is written
 `.interpolatingSpring(stiffness: s, damping: 2 * d * sqrt(s))`, as `ProgressCardView` already does.

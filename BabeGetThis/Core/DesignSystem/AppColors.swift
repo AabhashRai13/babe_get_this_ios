@@ -69,6 +69,8 @@ enum AppColors {
     static let pebbleMistDeep = Color("PebbleMistDeep")
     static let pebbleOutline = Color("PebbleOutline")
     static let pebbleFoot = Color("PebbleFoot")
+    /// The tick on the list the pair holds: the light theme's `tertiary`, on paper that stays cream.
+    static let pebbleTick = Color("PebbleTick")
 
     /// Every named colour asset, so a test can prove none is missing.
     static let assetNames = [
@@ -85,7 +87,7 @@ enum AppColors {
     static let fixedAssetNames = [
         "SwipeDelete", "SwipeComplete", "OnSwipe", "Blush",
         "PebbleSlate", "PebbleCream", "PebblePupil", "PebbleBlush", "PebbleEye",
-        "PebbleBody", "PebbleBodyDeep", "PebbleMist", "PebbleMistDeep", "PebbleOutline", "PebbleFoot",
+        "PebbleBody", "PebbleBodyDeep", "PebbleMist", "PebbleMistDeep", "PebbleOutline", "PebbleFoot", "PebbleTick",
     ]
 }
 

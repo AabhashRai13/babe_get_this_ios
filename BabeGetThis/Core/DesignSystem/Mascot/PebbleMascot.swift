@@ -29,8 +29,6 @@ struct PebbleDuo: View {
                              mistFrame: PebbleFrame(elapsed: elapsed * Self.mistPace))
                 .draw(in: &context, size: size)
         }
-        // The drawn list is cream in dark mode too, so its tick keeps the light theme's green.
-        .environment(\.colorScheme, .light)
     }
 }
 
@@ -59,21 +57,25 @@ private struct PebbleMascotDrawing {
 
 /// Runs a pebble drawing's clock. Under Reduce Motion it stays at 0, the resting pose.
 struct PebbleStage: View {
-    private static let frameInterval = 1.0 / 30
+    static let calmFrameInterval = 1.0 / 30
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startedAt = Date()
 
     let designSize: CGSize
+    /// The least time between two redraws. With none, every display frame is drawn.
+    let frameInterval: Double?
     let draw: (_ context: inout GraphicsContext, _ size: CGSize, _ elapsed: Double) -> Void
 
-    init(designSize: CGSize, draw: @escaping (inout GraphicsContext, CGSize, Double) -> Void) {
+    init(designSize: CGSize, frameInterval: Double? = PebbleStage.calmFrameInterval,
+         draw: @escaping (inout GraphicsContext, CGSize, Double) -> Void) {
         self.designSize = designSize
+        self.frameInterval = frameInterval
         self.draw = draw
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: Self.frameInterval, paused: reduceMotion)) { timeline in
+        TimelineView(.animation(minimumInterval: frameInterval, paused: reduceMotion)) { timeline in
             Canvas { context, size in
                 draw(&context, size, Self.elapsed(at: timeline.date, since: startedAt, reduceMotion: reduceMotion))
             }

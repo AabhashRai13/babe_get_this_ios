@@ -73,7 +73,7 @@ struct PebbleDuoDrawing {
         tick.move(to: CGPoint(x: card.minX + 24, y: card.minY + 41))
         tick.addLine(to: CGPoint(x: card.minX + 32.5, y: card.minY + 49))
         tick.addLine(to: CGPoint(x: card.minX + 50, y: card.minY + 30))
-        context.stroke(tick, with: .color(AppColors.tertiary),
+        context.stroke(tick, with: .color(AppColors.pebbleTick),
                        style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
     }
 
