@@ -505,20 +505,12 @@ private struct GreetingCard: View {
     }
 
     var body: some View {
-        layout {
+        HStack(alignment: .bottom, spacing: AppMetrics.headerSpacing) {
             words
-            peekingPebble
+            if !typeSize.isAccessibilitySize { peekingPebble }
         }
         .background(AppColors.primaryContainer.opacity(0.4))
         .clipShape(shape)
-    }
-
-    /// At the accessibility sizes the words need the card's full width, so the pebble peeks
-    /// from under them instead of beside them.
-    private var layout: AnyLayout {
-        typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 0))
-            : AnyLayout(HStackLayout(alignment: .bottom, spacing: AppMetrics.headerSpacing))
     }
 
     private var words: some View {

@@ -3,6 +3,8 @@ import SwiftUI
 /// Sheet that runs the whole voice-capture flow. The host supplies `persist` (names and creates
 /// the list) and reacts to `onDismiss` / `onSwitchToType`. Entry points are wired elsewhere.
 struct VoiceCaptureSheet: View {
+    private static let mascotHeight: CGFloat = 120
+
     @State private var model: VoiceCaptureSheetModel
     @Environment(\.scenePhase) private var scenePhase
     private let persist: VoiceCaptureViewModel.Persist
@@ -86,8 +88,8 @@ struct VoiceCaptureSheet: View {
 
     @ViewBuilder
     private func messageBlock(_ message: String) -> some View {
-        CappedPebbleMascot(look: PebbleLook(expression: .worried), height: 120)
-            .padding(.top, 16)
+        CappedPebbleMascot(look: PebbleLook(expression: .worried), height: Self.mascotHeight)
+            .padding(.top, AppMetrics.sheetSpacing)
         Text(message)
             .font(.subheadline)
             .foregroundStyle(AppColors.textSecondary)

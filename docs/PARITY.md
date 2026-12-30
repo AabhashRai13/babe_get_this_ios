@@ -86,12 +86,12 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 ## Lists overview (home)
 
 - **HOME-01** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) Greeting text: before 12 "Good morning", before 17 "Good afternoon", else "Good evening", plus ", FirstName" when a name exists; summary "N list(s) · M item(s) to get" / "nothing to pick up yet" (in-memory `Greeting`).
-- **HOME-02** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Active/Completed tabs, empty state "No lists yet" with "Create your first list", and FAB only when lists exist (in-memory `ListsViewModel`).
+- **HOME-02** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Active/Completed tabs, empty state "No lists yet" with "Create your first list", and FAB only when lists exist (in-memory `ListsViewModel`). A pebble stands over "No lists yet" and over an empty tab's line (a deliberate iOS choice; Android shows a layered circle with a cart, and a grey cart or check icon on an empty tab; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5).
   - iOS deviation: nothing shows until the first lists value arrives (`hasLoadedLists`), so "No lists yet" can't flash on launch; Android starts from an empty list and shows it until the query answers.
 - **HOME-03** [done] (K/feature/shoppinglist/data/local/dao/ShoppingListDao.kt) Lists come from the local DB for the current data owner (guest: `accountId IS NULL AND shareCode IS NULL`; account or expired session: `accountId = owner`). Tombstones are hidden, order is `createdAt DESC`, and the list updates live.
 - **HOME-04** [done] (K/feature/shoppinglist/model/ShoppingList.kt) A list is completed when itemCount > 0 and completed == itemCount. Empty lists are Active (`ShoppingListSummary.isCompleted`).
 - **HOME-05** [done] (K/core/util/DateGrouping.kt) Lists within a tab are grouped into Today / Yesterday / Last 7 Days / This Month / Older. The header is a 6pt primary dot plus a bold label. Port DateGroupingTest (13).
-- **HOME-06** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) Greeting card (title + summary on primaryContainer): `GreetingCard` in `Features/Lists/ListsView.swift`. Remaining work is HOME-18.
+- **HOME-06** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) Greeting card (title + summary on primaryContainer), with a pebble peeking over its bottom edge, left out at the accessibility text sizes (a deliberate iOS choice; Android's card is text only; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5): `GreetingCard` in `Features/Lists/ListsView.swift`. Remaining work is HOME-18.
 - **HOME-18** [done] (K/feature/shoppinglist/ui/components/GreetingSection.kt) The greeting card shows on the Active tab only, as its first row (today it shows on both tabs), using the signed-in user's name.
 - **HOME-07** [done] (K/feature/shoppinglist/ui/components/ShoppingListCard.kt) List card: accent badge with a cart, semibold name, "X/Y items" subtitle and a chevron (`ListCard` in `Features/Lists/ListsView.swift`). Remaining work is HOME-17. (Android's lock icon is out of v1 with PIN lock.)
 - **HOME-17** [done] (K/feature/shoppinglist/ui/components/ShoppingListCard.kt) List card deltas:
@@ -316,11 +316,11 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Cancel works from any state, and nothing is saved after it.
 - **VOICE-05** [done] (K/core/voice/ui/VoiceCaptureSheet.kt) Voice sheet (full height):
   - Starts recording immediately if mic permission is granted; otherwise asks.
-  - NeedsPermission: "Microphone access is needed to capture your list." + "Allow microphone".
+  - NeedsPermission: "Microphone access is needed to capture your list." + "Allow microphone", under a worried pebble (a deliberate iOS choice; Android shows the text and button alone; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5).
   - Recording: Pebble animation, m:ss timer, "Listening…", "Stop".
   - Transcribing: 5-bar waveform, with text every 2.5 s: "Listening to your list…" → "Sorting your items…" → "Almost there…".
   - Saving: "Saving your list…". Then a success state, and the sheet closes itself.
-  - Failed: "Try again" / "Type instead".
+  - Failed: the message under the same worried pebble, then "Try again" / "Type instead".
   - Dismissing cancels.
 - **VOICE-06** [done] (K/feature/shoppinglist/ui/viewModels/ShoppingListViewModel.kt) No review step: drafts are saved straight away.
   - From the chooser: a new list is created with its items in one transaction, then opened.

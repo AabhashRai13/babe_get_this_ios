@@ -27,12 +27,12 @@ struct MascotEmptyState: View {
     }
 
     var body: some View {
-        VStack(spacing: AppMetrics.sheetSpacing) {
+        VStack(spacing: AppMetrics.emptyStateSpacing) {
             CappedPebbleMascot(look: look, hearts: hearts, height: Self.mascotHeight)
             words
             if let action {
                 button(for: action)
-                    .padding(.top, 8)
+                    .padding(.top, AppMetrics.emptyStateButtonGap)
             }
         }
         .multilineTextAlignment(.center)
@@ -40,7 +40,7 @@ struct MascotEmptyState: View {
     }
 
     private var words: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: AppMetrics.emptyStateTitleSpacing) {
             if let title {
                 Text(title)
                     .font(.title2.bold())
@@ -55,7 +55,7 @@ struct MascotEmptyState: View {
     private func button(for action: EmptyStateAction) -> some View {
         Button(action: action.perform) {
             label(for: action)
-                .padding(8)
+                .padding(AppMetrics.emptyStateButtonLabelPadding)
         }
         .buttonStyle(PrimaryButtonStyle())
         .accessibilityIdentifier(action.identifier)
