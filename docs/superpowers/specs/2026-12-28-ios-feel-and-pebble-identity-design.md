@@ -89,9 +89,12 @@ Light palette (dark values unchanged):
 | `SurfaceContainerHigh` | `#DDE3E8` | `#E8E2D9` |
 | `SurfaceContainerHighest` | `#D4DBE0` | `#DFD8CD` |
 | `Outline` | `#C7CFD5` | `#D8D0C4` |
-| `TextSecondary` | `#757575` | `#6B6B6B` |
+| `TextSecondary` | `#757575` | `#666666` |
 
-`#6B6B6B` on `#F7F3EC` is 4.82:1 and on `#FFFDFA` is 5.25:1. The old pair was 4.06:1.
+`#666666` on `#F7F3EC` is 5.19:1 and on `#FFFDFA` is 5.66:1. The old pair was 4.06:1.
+It is darker than the `#6B6B6B` first chosen because secondary text also sits on two tinted
+surfaces, where `#6B6B6B` fell under 4.5:1: the tab track `#EFEAE2` (4.45:1, now 4.80:1) and the
+greeting card, `PrimaryContainer` at 40 % over the background, `#E7E8E6` (4.34:1, now 4.67:1).
 
 New colours: `Blush` `#E89B9B` (both modes, the existing `PebbleBlush` value);
 `BlushContainer` light `#F6DADA`, dark `#4A2E2E`; `OnBlushContainer` light `#8A4B4B`

@@ -43,7 +43,7 @@ final class ThemeTests: XCTestCase {
         let expected: [String: Int] = [
             "Background": 0xF7F3EC, "Surface": 0xF7F3EC, "SurfaceContainerLow": 0xFFFDFA,
             "SurfaceContainer": 0xEFEAE2, "SurfaceContainerHigh": 0xE8E2D9, "SurfaceContainerHighest": 0xDFD8CD,
-            "Outline": 0xD8D0C4, "TextSecondary": 0x6B6B6B,
+            "Outline": 0xD8D0C4, "TextSecondary": 0x666666,
             "BlushContainer": 0xF6DADA, "OnBlushContainer": 0x8A4B4B,
         ]
         for (name, hex) in expected { XCTAssertEqual(Self.hex(name, .light), hex, name) }
