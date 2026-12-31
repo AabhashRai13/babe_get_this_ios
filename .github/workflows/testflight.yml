@@ -1,21 +1,10 @@
 name: TestFlight
 
-# Every merge into development that can change the app becomes a TestFlight build. The unit tests
-# ran on the pull request. A build that testers approve is the one submitted to the App Store, by
-# hand in App Store Connect.
+# Started by hand: Actions > TestFlight > Run workflow > branch development. GitHub shows that button
+# only while this file is also on the default branch, main; the run uses the version on the branch
+# that was chosen. The unit tests ran on the pull requests. A build that testers approve is the one
+# submitted to the App Store, by hand in App Store Connect.
 on:
-  push:
-    branches: [development]
-    paths-ignore:
-      - 'docs/**'
-      - 'harness/**'
-      - '**.md'
-      - 'BabeGetThisTests/**'
-      - 'BabeGetThisIntegrationTests/**'
-      - 'TestPlans/**'
-      - 'supabase/**'
-      - 'scripts/tests/**'
-      - '.github/workflows/tests.yml'
   workflow_dispatch:
 
 permissions:

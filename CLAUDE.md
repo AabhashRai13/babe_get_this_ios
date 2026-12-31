@@ -44,7 +44,7 @@ project.yml            XcodeGen spec (targets, configs, schemes)
 BabeGetThis.xcodeproj  Generated from project.yml and committed (scripts/generate-project.sh)
 ci_scripts/            What Xcode Cloud runs around each build (docs/XCODE_CLOUD.md)
 project.release.yml    project.yml + distribution signing for the app target's Prod config (pipeline only)
-.github/workflows/     tests.yml (unit tests on PRs), testflight.yml (merge into development -> TestFlight)
+.github/workflows/     tests.yml (unit tests on PRs), testflight.yml (by hand, development -> TestFlight)
 Config/*.xcconfig      Dev / Staging / Prod settings; Secrets.xcconfig is git-ignored
 BabeGetThis/           App sources (App/, Core/, Features/, Resources/)
 BabeGetThisTests/      XCTest unit tests (test plan Unit, the default)
@@ -75,10 +75,10 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 
 ## Release with GitHub Actions (until the cutover is finished)
 - A pull request runs the unit tests (`tests.yml`). Integration tests stay local (Docker).
-- Every merge into `development` archives `BabeGetThis-Prod`, checks the archive and uploads it to
-  TestFlight (`testflight.yml`), unless it only touches docs, tests or the harness (`paths-ignore`
-  there has the list). A green run means Apple received the build: if Apple then rejects it while
-  processing, only Apple's email to the owner says so.
+- Merging into `development` uploads nothing. A TestFlight build is started by hand, for as many merges
+  as you like: GitHub > Actions > TestFlight > Run workflow, branch `development` (`testflight.yml`). It
+  archives `BabeGetThis-Prod`, checks the archive and uploads it. A green run means Apple received the
+  build: if Apple then rejects it while processing, only Apple's email to the owner says so.
 - To run either workflow by hand, its file must be on the default branch (`main`): GitHub offers
   "Run workflow" for no other. For TestFlight choose the branch `development` in that menu; the
   environment refuses a run from any other branch.
