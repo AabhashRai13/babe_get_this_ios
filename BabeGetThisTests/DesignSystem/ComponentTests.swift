@@ -199,9 +199,9 @@ private struct Pixels {
 
     /// The colour of the first fully opaque pixel, past any anti-aliased edge.
     var solidColour: (red: Double, green: Double, blue: Double)? {
-        stride(from: 0, to: bytes.count, by: 4)
-            .first { bytes[$0 + 3] == 255 }
-            .map { (Double(bytes[$0]), Double(bytes[$0 + 1]), Double(bytes[$0 + 2])) }
+        let pixelStarts = stride(from: 0, to: bytes.count, by: 4)
+        guard let start = pixelStarts.first(where: { bytes[$0 + 3] == 255 }) else { return nil }
+        return (red: Double(bytes[start]), green: Double(bytes[start + 1]), blue: Double(bytes[start + 2]))
     }
 }
 
