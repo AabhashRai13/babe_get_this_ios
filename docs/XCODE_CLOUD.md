@@ -221,8 +221,8 @@ The scripts can be tried on the Mac with made-up settings: `scripts/tests/xcode-
 
 Do these in order. Do not start a step before the one above it has worked.
 
-1. Merge the pull request that brings this page into `development`. `testflight.yml` still runs on every
-   merge there, so until step 6 a merge also uploads a build from GitHub.
+1. Merge the pull request that brings this page into `development`. Until step 6, builds for testers can
+   also come from GitHub: Actions > TestFlight > Run workflow, branch `development`.
 2. Set up the "Pull Request" workflow. A build passes.
 3. All unit tests pass in it.
 4. A pull request on GitHub shows its status.
@@ -233,7 +233,7 @@ Do these in order. Do not start a step before the one above it has worked.
    `project.release.yml`, the GitHub environment `testflight` with its seven secrets, and the App Store
    Connect API key it used. Then revoke the old Apple Distribution certificate.
 
-**Going back**, any time before step 8: enable both workflows again and remove the required check. The next
-merge into `development` starts `testflight.yml`. It needs the Firebase values in its secret
+**Going back**, any time before step 8: enable both workflows again and remove the required check. Start
+`testflight.yml` by hand, on `development`. It needs the Firebase values in its secret
 `PROD_SECRETS_XCCONFIG` too. Its build numbers are its own count (`3.1`, `4.1`), so raise
-`MARKETING_VERSION` in that merge if Xcode Cloud has already uploaded higher ones for the version.
+`MARKETING_VERSION` first if Xcode Cloud has already uploaded higher ones for the version.
