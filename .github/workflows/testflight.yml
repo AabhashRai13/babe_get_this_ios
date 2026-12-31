@@ -1,0 +1,80 @@
+name: TestFlight
+
+# Every merge into development that can change the app becomes a TestFlight build. The unit tests
+# ran on the pull request. A build that testers approve is the one submitted to the App Store, by
+# hand in App Store Connect.
+on:
+  push:
+    branches: [development]
+    paths-ignore:
+      - 'docs/**'
+      - 'harness/**'
+      - '**.md'
+      - 'BabeGetThisTests/**'
+      - 'BabeGetThisIntegrationTests/**'
+      - 'TestPlans/**'
+      - 'supabase/**'
+      - 'scripts/tests/**'
+      - '.github/workflows/tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    # macos-26 and Xcode 26.6, not the Xcode 27 the app is developed with: the xcode-27 runners
+    # mostly never pick a job up (actions/runner-images#15609). Go back once they do.
+    runs-on: macos-26
+    # The long steps have shorter limits of their own, so that a hang fails a step and the last
+    # step still keeps the logs.
+    timeout-minutes: 60
+    environment: testflight
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install XcodeGen
+        run: scripts/ci/install-xcodegen.sh
+
+      - name: Write the production settings
+        env:
+          PROD_SECRETS_XCCONFIG: ${{ secrets.PROD_SECRETS_XCCONFIG }}
+        run: printf '%s\n' "$PROD_SECRETS_XCCONFIG" > Config/Secrets.xcconfig
+
+      - name: Install the distribution certificate and profile
+        env:
+          DISTRIBUTION_CERTIFICATE_P12_BASE64: ${{ secrets.DISTRIBUTION_CERTIFICATE_P12_BASE64 }}
+          DISTRIBUTION_CERTIFICATE_PASSWORD: ${{ secrets.DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          APP_STORE_PROFILE_BASE64: ${{ secrets.APP_STORE_PROFILE_BASE64 }}
+        run: scripts/release/install-signing.sh
+
+      # The build number is this workflow's run number and attempt: 41.1, then 41.2 for a re-run,
+      # because App Store Connect rejects a build number it has already seen for the same version.
+      # Renaming this file restarts the run number at 1.
+      - name: Archive and export the IPA
+        timeout-minutes: 40
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: scripts/release/build-ipa.sh
+
+      - name: Upload to TestFlight
+        timeout-minutes: 15
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: scripts/release/upload-to-testflight.sh
+
+      - name: Keep the build logs of a failed or cancelled run
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-logs
+          path: build/release/*.log
+          retention-days: 7

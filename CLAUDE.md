@@ -11,7 +11,9 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
   (ref `fpzjyusgqdzqituokrwq`) IS PRODUCTION. Real staging is "babe-get-this-real-staging"
   (ref `vdiheceziirgvbudxdxg`). Dev and tests use the local Supabase in Docker with
   migrations 001–006 (copied into `supabase/migrations` from `../android/Babe-get-this/supabase/migrations`).
-- No code signing, archiving or App Store uploads.
+- Signing, archiving and App Store uploads happen in the TestFlight pipeline
+  (`.github/workflows/testflight.yml`, `scripts/release/`), never from the build loop. Only the owner
+  runs `scripts/release/setup-signing-secrets.sh` (once a year) or rehearses `build-ipa.sh` on the Mac.
 
 ## Reference
 - Android reference branch: `feat/got-this` (PR 39) until it merges into `main`.
@@ -36,6 +38,8 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
 ## Layout
 ```
 project.yml            XcodeGen spec (targets, configs, schemes)
+project.release.yml    project.yml + distribution signing for the app target's Prod config (pipeline only)
+.github/workflows/     tests.yml (unit tests on PRs), testflight.yml (merge into development -> TestFlight)
 Config/*.xcconfig      Dev / Staging / Prod settings; Secrets.xcconfig is git-ignored
 BabeGetThis/           App sources (App/, Core/, Features/, Resources/)
 BabeGetThisTests/      XCTest unit tests (test plan Unit, the default)
@@ -44,6 +48,8 @@ TestPlans/             Unit + Integration .xctestplan files; they name targets b
 supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android
 scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon),
                        make-launch-icon.swift (regenerates LaunchIcon from the AppIcon art)
+scripts/ci/            install-xcodegen (the fixed XcodeGen release both workflows install)
+scripts/release/       what testflight.yml runs (install-signing, build-ipa, upload-to-testflight) + setup-signing-secrets
 ```
 
 ## Overnight harness (`harness/night/`)
@@ -53,6 +59,34 @@ scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Stagi
   Briefs: `harness/night/briefs/<task-id>.md`. Spec: `docs/superpowers/specs/2026-11-11-*`.
 - `scripts/verify.sh <sim>` is the only build entry point (max two concurrent xcodebuilds, offline package cache).
 - `scripts/git-hooks/commit-msg` (via `core.hooksPath`) rejects attribution trailers.
+
+## Release (TestFlight)
+- A pull request runs the unit tests (`tests.yml`). Integration tests stay local (Docker).
+- Every merge into `development` archives `BabeGetThis-Prod`, checks the archive and uploads it to
+  TestFlight (`testflight.yml`), unless it only touches docs, tests or the harness (`paths-ignore`
+  there has the list). A green run means Apple received the build: if Apple then rejects it while
+  processing, only Apple's email to the owner says so.
+- To run either workflow by hand, its file must be on the default branch (`main`): GitHub offers
+  "Run workflow" for no other. For TestFlight choose the branch `development` in that menu; the
+  environment refuses a run from any other branch.
+- Production is the same build: once testers approve it, pick it for the App Store version in
+  App Store Connect and submit it for review by hand. Then merge `development` into `main`, which
+  records what shipped and uploads nothing (through a pull request, that merge runs `tests.yml`).
+- The version is `MARKETING_VERSION` in `project.yml`: raise it in a PR once a version is live on the
+  App Store, because Apple then refuses further builds of it. The build number is the workflow's run
+  number and attempt (`41.1`, and `41.2` when that run is re-run), so never rename `testflight.yml`.
+- Secrets live in the GitHub environment `testflight`, which only runs for the branch `development`.
+  That rule is all that keeps them from a fork or a pull request, so: never use the environment in
+  a workflow triggered by `pull_request_target`, never add a second branch to it, and do not make
+  `development` the default branch (`schedule`, `issue_comment` and `workflow_run` run on the
+  default branch). Whoever can push to `development` can read the secrets.
+  The repo is public: never print a secret in a workflow, never upload the IPA as an artifact.
+- The pipeline's App Store Connect key (`ASC_API_KEY_P8`, `ASC_KEY_ID`) must be an upload key: role
+  Developer, enough to upload a build. The key that creates and revokes certificates stays on the
+  owner's Mac and is never stored in GitHub.
+- The Apple Distribution certificate and the profile "Babe Get This App Store" last one year.
+  `scripts/release/setup-signing-secrets.sh` creates them and sets every secret (it takes both
+  keys); the pipeline says so when they have expired.
 
 ## UI
 - Colours live in the asset catalog (light + dark). Primary, the list accents and the dark palette are Android's
