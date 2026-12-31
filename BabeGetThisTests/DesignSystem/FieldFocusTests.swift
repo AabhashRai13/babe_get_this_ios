@@ -54,13 +54,15 @@ final class FieldFocusTests: XCTestCase {
     func testTheCategoryChevronAndOptionsStillTakeTheirOwnTaps() async throws {
         try await host(AddItemSheet { _, _ in true }, fieldCount: 5)
         try await tapElement(String(localized: .categoryShowOptions))
-        await app.waitFor("Appliances")
+        // On a small screen the keyboard and the pinned actions cover every category after the first.
+        let firstCategory = "Accessories & Jewelry"
+        await app.waitFor(firstCategory)
         XCTAssertFalse(fields[2].isFirstResponder)
 
-        let option = try XCTUnwrap(app.element("Appliances")).accessibilityFrame
+        let option = try XCTUnwrap(app.element(firstCategory)).accessibilityFrame
         try await app.window.tap(at: CGPoint(x: option.maxX - 8, y: option.midY))
 
-        await app.waitUntil("the option was not picked") { (self.fields[2] as? UITextField)?.text == "Appliances" }
+        await app.waitUntil("the option was not picked") { (self.fields[2] as? UITextField)?.text == firstCategory }
     }
 
     func testTheCategoryOptionsTakeTapsBetweenTheirNames() async throws {
