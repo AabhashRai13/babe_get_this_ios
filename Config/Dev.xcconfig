@@ -3,7 +3,6 @@
 // Local Supabase in Docker + local transcribe stub. The simulator reaches
 // the Mac's localhost directly.
 BGT_ENVIRONMENT = dev
-APP_BUNDLE_ID = com.babegetthis.ios.dev
 APP_DISPLAY_NAME = BGT Dev
 APP_ICON_NAME = AppIcon-Dev
 BGT_SUPABASE_URL = http:/$()/127.0.0.1:54321

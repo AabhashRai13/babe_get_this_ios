@@ -1,0 +1,31 @@
+{
+  "configurations" : [
+    {
+      "id" : "3D5E7F90-1A2B-4C3D-9E4F-5A6B7C8D9E0F",
+      "name" : "Configuration 1",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : true
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:BabeGetThis.xcodeproj",
+        "identifier" : "A910D4394FCDD17C2D6DDB12",
+        "name" : "BabeGetThisTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:BabeGetThis.xcodeproj",
+        "identifier" : "58CDF70D0DEC2C9402470985",
+        "name" : "BabeGetThisUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

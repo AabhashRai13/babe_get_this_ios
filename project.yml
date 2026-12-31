@@ -6,6 +6,9 @@ options:
     iOS: "17.0"
   createIntermediateGroups: true
   generateEmptyDirectories: true
+  # The generated project is committed for Xcode Cloud. Synchronized folders list no files in it,
+  # so adding a source file changes nothing there and branches do not conflict over it.
+  defaultSourceDirectoryType: syncedFolder
 
 configs:
   Dev: debug
@@ -22,7 +25,7 @@ settings:
     SWIFT_VERSION: "6.0"
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: D2P98R57L2
     CODE_SIGN_STYLE: Automatic
 
 packages:
@@ -47,7 +50,9 @@ targets:
     type: application
     platform: iOS
     sources:
-      - BabeGetThis
+      - path: BabeGetThis
+        excludes:
+          - Resources/Info.plist
     dependencies:
       - package: GRDB
       - package: Supabase
@@ -66,7 +71,8 @@ targets:
           - Default
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        # FirebaseAnalytics needs it when it comes as a Swift package.
+        OTHER_LDFLAGS: $(inherited) -ObjC
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: $(APP_ICON_NAME)
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
@@ -77,6 +83,15 @@ targets:
         STRING_CATALOG_GENERATE_SYMBOLS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+      # Written out here, not taken from an xcconfig variable: Xcode only shows the Xcode Cloud
+      # workflows of a bundle id it can read from the target.
+      configs:
+        Dev:
+          PRODUCT_BUNDLE_IDENTIFIER: com.babegetthis.ios.dev
+        Staging:
+          PRODUCT_BUNDLE_IDENTIFIER: com.babegetthis.ios.staging
+        Prod:
+          PRODUCT_BUNDLE_IDENTIFIER: com.babegetthis.ios
     info:
       path: BabeGetThis/Resources/Info.plist
       properties:
@@ -125,11 +140,26 @@ targets:
     platform: iOS
     sources:
       - BabeGetThisTests
+      # PolishPassTests scans the app's Swift files. Xcode Cloud runs tests on a machine without the
+      # source tree, so they travel inside the test bundle.
+      # The group needs a name of its own: XcodeGen orders two groups of the same name at random.
+      - path: BabeGetThis/App
+        type: folder
+        buildPhase: resources
+        group: ScannedAppSources
+      - path: BabeGetThis/Core
+        type: folder
+        buildPhase: resources
+        group: ScannedAppSources
+      - path: BabeGetThis/Features
+        type: folder
+        buildPhase: resources
+        group: ScannedAppSources
     dependencies:
       - target: BabeGetThis
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.babegetthis.ios.dev.tests
         GENERATE_INFOPLIST_FILE: YES
 
   # Integration tests against the local Supabase in Docker (supabase/, F38). Only the Integration
@@ -144,25 +174,42 @@ targets:
       - target: BabeGetThis
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).integrationtests
+        PRODUCT_BUNDLE_IDENTIFIER: com.babegetthis.ios.dev.integrationtests
         GENERATE_INFOPLIST_FILE: YES
 
+  # A few journeys through the real app on its sample lists (-sampleData: no network, no account).
+  # Only the Full test plan runs them.
+  BabeGetThisUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - BabeGetThisUITests
+    dependencies:
+      - target: BabeGetThis
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.babegetthis.ios.dev.uitests
+        GENERATE_INFOPLIST_FILE: YES
+
+# Only BabeGetThis-Prod archives: Xcode Cloud makes a product of every bundle id that can be archived.
 schemes:
   BabeGetThis-Dev:
     build:
       targets:
-        BabeGetThis: all
+        BabeGetThis: [run, test, profile, analyze]
         BabeGetThisTests: [test]
         BabeGetThisIntegrationTests: [test]
+        BabeGetThisUITests: [test]
     run:
       config: Dev
     test:
       config: Dev
-      # Unit (the default) = BabeGetThisTests, with coverage. Integration = BabeGetThisIntegrationTests,
-      # run only with -testPlan Integration and a local Supabase (`supabase start`).
+      # Unit (the default) = BabeGetThisTests, with coverage. Full = Unit + BabeGetThisUITests.
+      # Integration = BabeGetThisIntegrationTests, only with a local Supabase (`supabase start`).
       testPlans:
         - path: TestPlans/Unit.xctestplan
           defaultPlan: true
+        - path: TestPlans/Full.xctestplan
         - path: TestPlans/Integration.xctestplan
     profile:
       config: Dev
@@ -174,7 +221,7 @@ schemes:
   BabeGetThis-Staging:
     build:
       targets:
-        BabeGetThis: all
+        BabeGetThis: [run, test, profile, analyze]
     run:
       config: Staging
     test:

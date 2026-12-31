@@ -29,9 +29,7 @@ while [ -z "$SLOT" ]; do
 done
 
 cd "$ROOT"
-xcodegen generate --quiet >/dev/null || { echo "VERIFY FAIL: xcodegen"; exit 2; }
-RES="BabeGetThis.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
-mkdir -p "$RES" && cp Package.resolved "$RES/Package.resolved"
+scripts/generate-project.sh >/dev/null || { echo "VERIFY FAIL: scripts/generate-project.sh"; exit 2; }
 
 LOG="$OUT/$STAMP.log"
 xcodebuild test -project BabeGetThis.xcodeproj -scheme BabeGetThis-Dev \
@@ -43,14 +41,15 @@ RC=$?
 
 grep -E "error: |: error:" "$LOG" | sort -u | head -40
 grep -E "Test Case .* failed|XCTAssert.* failed|: error: -\[" "$LOG" | sort -u | head -40
-SUMMARY="$(grep -E "Executed [0-9]+ tests?, with [0-9]+ failures?" "$LOG" | tail -1 | sed 's/^[[:space:]]*//')"
-EXECUTED="$(echo "$SUMMARY" | sed -nE 's/.*Executed ([0-9]+) tests?.*/\1/p')"
-FAILURES="$(echo "$SUMMARY" | sed -nE 's/.*with ([0-9]+) failures?.*/\1/p')"
+BUNDLE_TOTALS="$(grep -A1 -E "Test Suite '.*\.xctest' (passed|failed)" "$LOG")"
+total_of() { sed -nE "s/.*[^0-9]([0-9]+) $1.*/\1/p" <<<"$BUNDLE_TOTALS" | paste -sd+ - | bc; }
+EXECUTED="$(total_of 'tests?, with')"
+FAILURES="$(total_of 'failures?')"
 printf '{"rc":%d,"executed":%s,"failures":%s,"log":"%s","xcresult":"%s"}\n' \
   "$RC" "${EXECUTED:-0}" "${FAILURES:-0}" "$LOG" "$OUT/$STAMP.xcresult" > "$OUT/latest.json"
 if [ "$RC" -eq 0 ] && [ "${FAILURES:-1}" = "0" ] && [ "${EXECUTED:-0}" -gt 0 ]; then
   echo "VERIFY PASS: ${EXECUTED} tests, 0 failures"
   exit 0
 fi
-echo "VERIFY FAIL: rc=$RC ${SUMMARY:-no test summary} (full log: $LOG)"
+echo "VERIFY FAIL: rc=$RC, ${EXECUTED:-0} tests, ${FAILURES:-0} failures (full log: $LOG)"
 exit 1

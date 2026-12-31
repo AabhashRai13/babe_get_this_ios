@@ -428,6 +428,7 @@ final class AuthStateManagerTests: XCTestCase {
     // Supabase reports a lost session on a background thread; SwiftUI observes authState and
     // expects view-driving state to change on the main actor.
     func testObservationChangesFromABackgroundThreadArePublishedOnMain() {
+        let manager = manager!
         manager.login(token: "t", userId: "u1", userName: "Aabhash", userEmail: "a@b.c")
         let changed = expectation(description: "authState change published")
         let onMain = Recorder<Bool>()
@@ -438,7 +439,6 @@ final class AuthStateManagerTests: XCTestCase {
             changed.fulfill()
         }
 
-        let manager = manager!
         Thread { manager.expireSession() }.start()
         wait(for: [changed], timeout: 2)
 
