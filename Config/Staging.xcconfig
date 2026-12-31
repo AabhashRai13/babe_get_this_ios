@@ -2,7 +2,6 @@
 
 // Real staging: Supabase "babe-get-this-real-staging" (vdiheceziirgvbudxdxg).
 BGT_ENVIRONMENT = staging
-APP_BUNDLE_ID = com.babegetthis.ios.staging
 APP_DISPLAY_NAME = BGT Staging
 APP_ICON_NAME = AppIcon-Staging
 BGT_SUPABASE_URL = $(STAGING_SUPABASE_URL)

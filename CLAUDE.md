@@ -11,8 +11,8 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
   (ref `fpzjyusgqdzqituokrwq`) IS PRODUCTION. Real staging is "babe-get-this-real-staging"
   (ref `vdiheceziirgvbudxdxg`). Dev and tests use the local Supabase in Docker with
   migrations 001–006 (copied into `supabase/migrations` from `../android/Babe-get-this/supabase/migrations`).
-- Signing, archiving and App Store uploads happen in the TestFlight pipeline
-  (`.github/workflows/testflight.yml`, `scripts/release/`), never from the build loop. Only the owner
+- Signing, archiving and App Store uploads happen in the pipeline (Xcode Cloud, or until the cutover
+  `.github/workflows/testflight.yml` with `scripts/release/`), never from the build loop. Only the owner
   runs `scripts/release/setup-signing-secrets.sh` (once a year) or rehearses `build-ipa.sh` on the Mac.
 
 ## Reference
@@ -25,7 +25,10 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
 - SwiftUI, iOS 17+, `@Observable`, Swift 6 language mode.
 - GRDB.swift (local DB), supabase-swift (Auth, PostgREST, Realtime), URLSession + AVAudioRecorder (voice),
   AuthenticationServices (Sign in with Apple), GoogleSignIn-iOS, Firebase (Analytics, Crashlytics).
-- XcodeGen: `project.yml` is the source of truth; `*.xcodeproj` is generated and git-ignored.
+- XcodeGen: `project.yml` is the source of truth. `BabeGetThis.xcodeproj`, `Info.plist` and the
+  entitlements are generated from it **and committed**, because Xcode Cloud needs them in the repository.
+  After changing `project.yml` or `Package.resolved`, run `scripts/generate-project.sh` and commit the
+  result. New source files need nothing: the folders are synchronized.
 - No DI framework: `AppContainer` is the composition root. MVVM + Repository, like Android.
 
 ## Key behaviour rules (from the Android app)
@@ -38,13 +41,16 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
 ## Layout
 ```
 project.yml            XcodeGen spec (targets, configs, schemes)
+BabeGetThis.xcodeproj  Generated from project.yml and committed (scripts/generate-project.sh)
+ci_scripts/            What Xcode Cloud runs around each build (docs/XCODE_CLOUD.md)
 project.release.yml    project.yml + distribution signing for the app target's Prod config (pipeline only)
 .github/workflows/     tests.yml (unit tests on PRs), testflight.yml (merge into development -> TestFlight)
 Config/*.xcconfig      Dev / Staging / Prod settings; Secrets.xcconfig is git-ignored
 BabeGetThis/           App sources (App/, Core/, Features/, Resources/)
 BabeGetThisTests/      XCTest unit tests (test plan Unit, the default)
 BabeGetThisIntegrationTests/  Tests against the local Docker Supabase (test plan Integration only)
-TestPlans/             Unit + Integration .xctestplan files; they name targets by XcodeGen's stable ids
+BabeGetThisUITests/    A few journeys on the sample lists (test plan Full only)
+TestPlans/             Unit, Full + Integration .xctestplan files; they name targets by XcodeGen's stable ids
 supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android
 scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon)
 scripts/ci/            install-xcodegen (the fixed XcodeGen release both workflows install)
@@ -59,7 +65,15 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 - `scripts/verify.sh <sim>` is the only build entry point (max two concurrent xcodebuilds, offline package cache).
 - `scripts/git-hooks/commit-msg` (via `core.hooksPath`) rejects attribution trailers.
 
-## Release (TestFlight)
+## CI and release: moving to Xcode Cloud
+- `docs/XCODE_CLOUD.md` has the workflows, the variables, the cutover steps and the way back.
+- Work merges into `development`, and TestFlight builds come from there. `main` is kept clean on purpose:
+  it receives `development` only after an App Store release.
+- Xcode Cloud runs tests without the source tree: a test that needs a repository file must have it as a
+  resource of the test bundle.
+- Production settings belong to the TestFlight workflow only, never to one that builds pull requests.
+
+## Release with GitHub Actions (until the cutover is finished)
 - A pull request runs the unit tests (`tests.yml`). Integration tests stay local (Docker).
 - Every merge into `development` archives `BabeGetThis-Prod`, checks the archive and uploads it to
   TestFlight (`testflight.yml`), unless it only touches docs, tests or the harness (`paths-ignore`
@@ -101,7 +115,7 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 
 ## Commands
 ```bash
-xcodegen generate
+scripts/generate-project.sh
 xcodebuild -project BabeGetThis.xcodeproj -scheme BabeGetThis-Dev \
   -destination 'platform=iOS Simulator,name=iPhone 18 Pro' test
 # Integration tests (fail, never skip, without the stack), from the repo root. This repo's stack
@@ -110,6 +124,7 @@ xcodebuild -project BabeGetThis.xcodeproj -scheme BabeGetThis-Dev \
 ./scripts/check-migrations.sh   # supabase/migrations still match the Android clone (skips without it)
 ./scripts/check-android-strings.sh   # StringCatalogTests' copy of Android's strings.xml is current (skips without it)
 scripts/tests/check-android-strings.test.sh   # tests for that check, on throwaway repos
+scripts/tests/xcode-cloud-scripts.test.sh     # tests for ci_scripts/, on made-up settings
 supabase start && supabase db reset --local
 ./scripts/verify.sh "iPhone 18 Pro" -testPlan Integration -only-testing:BabeGetThisIntegrationTests
 supabase stop

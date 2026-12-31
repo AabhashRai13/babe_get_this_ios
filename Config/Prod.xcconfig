@@ -2,7 +2,6 @@
 
 // PRODUCTION. Never used by the autonomous build loop.
 BGT_ENVIRONMENT = prod
-APP_BUNDLE_ID = com.babegetthis.ios
 APP_DISPLAY_NAME = Babe, Get This
 APP_ICON_NAME = AppIcon
 BGT_SUPABASE_URL = $(PROD_SUPABASE_URL)
