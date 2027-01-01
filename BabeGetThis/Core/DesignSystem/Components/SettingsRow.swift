@@ -19,15 +19,14 @@ enum SettingsRowLayout {
     static func stacksVertically(at size: DynamicTypeSize) -> Bool { size.isAccessibilitySize }
 }
 
-/// Shared settings-screen row: optional 24pt icon, tinted title, optional subtitle,
+/// Shared settings-screen row: optional tiled icon, tinted title, optional subtitle,
 /// optional trailing control (e.g. a Toggle). The whole row outside the control is tappable.
 struct SettingsRow<Trailing: View>: View {
     private let model: SettingsRowModel
     private let icon: String?
     private let tint: Color
     private let trailing: Trailing
-    /// 24 pt at the default text size, growing with Dynamic Type like the title next to it.
-    @ScaledMetric(relativeTo: .body) private var iconSize: CGFloat = 24
+    @ScaledMetric(relativeTo: .body) private var iconTileSize = AppMetrics.iconTileSize
     @Environment(\.dynamicTypeSize) private var typeSize
     private var stacked: Bool { SettingsRowLayout.stacksVertically(at: typeSize) }
 
@@ -50,7 +49,7 @@ struct SettingsRow<Trailing: View>: View {
             // Navigation row: one button, read as "title, subtitle".
             Button(action: model.tap) {
                 label
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, AppMetrics.settingsRowPadding)
                     .padding(.vertical, 16)
                     .contentShape(Rectangle())
             }
@@ -63,14 +62,14 @@ struct SettingsRow<Trailing: View>: View {
             layout {
                 Button(action: model.tap) {
                     label
-                        .padding(.leading, 20)
-                        .padding(.trailing, stacked ? 20 : 0)
+                        .padding(.leading, AppMetrics.settingsRowPadding)
+                        .padding(.trailing, stacked ? AppMetrics.settingsRowPadding : 0)
                         .padding(.vertical, 16)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 trailing
-                    .padding(stacked ? .leading : .trailing, 20)
+                    .padding(stacked ? .leading : .trailing, AppMetrics.settingsRowPadding)
                     .padding(.bottom, stacked ? 16 : 0)
             }
             .accessibilityElement(children: .contain)
@@ -83,11 +82,7 @@ struct SettingsRow<Trailing: View>: View {
                              : AnyLayout(HStackLayout(spacing: 16))
         return layout {
             if let icon {
-                Image(systemName: icon)
-                    .font(.system(size: iconSize))
-                    .foregroundStyle(tint)
-                    .frame(width: iconSize, height: iconSize)
-                    .accessibilityHidden(true)
+                iconTile(icon)
             }
             VStack(alignment: .leading) {
                 ForEach(Array(model.visibleTexts.enumerated()), id: \.offset) { index, text in
@@ -101,6 +96,16 @@ struct SettingsRow<Trailing: View>: View {
             if !stacked { Spacer(minLength: 0) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func iconTile(_ icon: String) -> some View {
+        Image(systemName: icon)
+            .font(.body)
+            .foregroundStyle(AppColors.onPrimaryContainer)
+            .frame(width: iconTileSize, height: iconTileSize)
+            .background(AppColors.primaryContainer,
+                        in: RoundedRectangle(cornerRadius: AppMetrics.smallRadius, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 

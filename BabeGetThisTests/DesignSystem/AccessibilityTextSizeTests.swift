@@ -9,11 +9,6 @@ import XCTest
 final class AccessibilityTextSizeTests: XCTestCase {
     private let longName = "Groceries for the long weekend away"
 
-    private func size<V: View>(of view: V, at type: DynamicTypeSize, width: CGFloat = 370) -> CGSize {
-        let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, type))
-        return host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
-    }
-
     private func title3PointSize(at category: UIContentSizeCategory) -> CGFloat {
         UIFont.preferredFont(forTextStyle: .title3,
                              compatibleWith: UITraitCollection(preferredContentSizeCategory: category)).pointSize
@@ -54,6 +49,16 @@ final class AccessibilityTextSizeTests: XCTestCase {
                        size(of: VoiceFABIcon(), at: .accessibility1).width, accuracy: 0.5)
     }
 
+    func testBrandMarkIs168PointsAtTheDefaultSize() {
+        XCTAssertEqual(size(of: BrandMark(), at: .large).width, 168, accuracy: 0.5)
+    }
+
+    // Growing all the way, the pebbles would push both Welcome buttons off a small phone.
+    func testBrandMarkStopsGrowingAfterTheFirstAccessibilitySize() {
+        XCTAssertEqual(size(of: BrandMark(), at: .accessibility5).width,
+                       size(of: BrandMark(), at: .accessibility1).width, accuracy: 0.5)
+    }
+
     // MARK: Names wrap instead of truncating at accessibility sizes
 
     private func listCardHeight(_ name: String, at type: DynamicTypeSize) -> CGFloat {
@@ -75,7 +80,8 @@ final class AccessibilityTextSizeTests: XCTestCase {
     }
 
     private func itemCardHeight(_ name: String, at type: DynamicTypeSize) -> CGFloat {
-        size(of: ItemCardView(item: ShoppingItem(name: name, quantity: "1"), onToggle: {}), at: type).height
+        size(of: ItemCardView(item: ShoppingItem(name: name, quantity: "1"), isPickedUp: false, onTick: {}),
+             at: type).height
     }
 
     func testItemNamesStayOnOneLineAtStandardSizes() {

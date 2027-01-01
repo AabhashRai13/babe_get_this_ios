@@ -7,23 +7,21 @@ struct ListsView: View {
     /// Handed to Settings: the container's `TelemetryConsent`, so a toggle applies at once (TEL-02).
     let telemetryConsent: any TelemetryConsentStore
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Builds the voice sheet's view model; nil where voice isn't wired (previews).
     var makeVoiceViewModel: (() -> VoiceCaptureViewModel)?
     /// Pushes a list's detail screen onto the navigation path (a tap on a card, or a new list).
     var onOpenList: (ShoppingListSummary) -> Void = { _ in }
 
-    /// Android AnimatedContent: tab content slides in the direction of travel, 280 ms.
+    /// The 280 ms of Android's AnimatedContent.
     private static let tabMotion = Animation.easeInOut(duration: 0.28)
 
     /// A list pushed while a sheet is up or still sliding away leaves the list's screen with an
-    /// empty large-title bar, so the push waits until the sheet is gone. The sheet's own
-    /// `onDismiss` says when; the timeout is for a sheet that never reports it.
-    private static let sheetSlideTimeout = Duration.seconds(2)
-    @State private var isAwaitingSheetDismissal = false
+    /// empty large-title bar, so the push waits until the sheet is gone.
     @State private var listToOpenAfterSheet: ShoppingListSummary?
 
     private func open(_ list: ShoppingListSummary) {
-        if viewModel.isSheetPresented || isAwaitingSheetDismissal {
+        if viewModel.isSheetPresented {
             listToOpenAfterSheet = list
         } else {
             onOpenList(list)
@@ -31,8 +29,8 @@ struct ListsView: View {
     }
 
     private func sheetDidClose() {
-        isAwaitingSheetDismissal = false
-        guard let list = listToOpenAfterSheet else { return }
+        viewModel.sheetDidDismiss()
+        guard !viewModel.isSheetPresented, let list = listToOpenAfterSheet else { return }
         listToOpenAfterSheet = nil
         onOpenList(list)
     }
@@ -51,14 +49,13 @@ struct ListsView: View {
                 // Only the background until the first value: no empty state flashing on launch.
                 Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if viewModel.hasNoLists {
-                ScrollView {
+                CenteredScrollView {
                     EmptyListsView { viewModel.startCreating() }
-                        .padding(.top, 48)
-                        .padding(.horizontal, AppMetrics.screenPadding)
+                        .padding(AppMetrics.screenPadding)
                 }
             } else {
                 TabPillRow(selected: viewModel.selectedTab) { tab in
-                    SystemHapticPlayer().play(.medium)
+                    SystemHapticPlayer().play(.selection)
                     withAnimation(Self.tabMotion) { viewModel.selectedTab = tab }
                 }
                 ZStack {
@@ -69,9 +66,7 @@ struct ListsView: View {
                                   onDelete: { id in Task { await viewModel.deleteList(id: id) } },
                                   onRename: { id in viewModel.startRenaming(id: id) })
                         .id(viewModel.selectedTab)
-                        // Active sits left of Completed, so each pane enters and leaves on its own side.
-                        .transition(.move(edge: viewModel.selectedTab == .active ? .leading : .trailing)
-                            .combined(with: .opacity))
+                        .transition(paneTransition(for: viewModel.selectedTab))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
@@ -89,9 +84,6 @@ struct ListsView: View {
         }
         .navigationDestination(isPresented: $viewModel.isSettingsPresented) {
             SettingsView(consent: telemetryConsent)
-        }
-        .sheet(isPresented: $viewModel.isProfilePresented, onDismiss: sheetDidClose) {
-            ProfileSheet(name: viewModel.profileName, email: viewModel.profileEmail)
         }
         .overlay(alignment: .bottomTrailing) {
             // Android: the FAB shows on the Active tab only, and not over the empty state.
@@ -125,80 +117,17 @@ struct ListsView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: viewModel.undoMessage)
-        .overlay {
-            if viewModel.isNamingList {
-                CreateListDialog(isBusy: viewModel.isCreatingList,
-                                 onDismiss: { viewModel.isNamingList = false }) { outcome in
-                    // Closes only once the list exists; on failure the typed name stays.
-                    if case .create(let name) = outcome {
-                        Task { await viewModel.confirmCreate(named: name) }
-                    }
-                }
-            } else if let list = viewModel.renamingList {
-                CreateListDialog(currentName: list.name, onDismiss: { viewModel.cancelRenaming() }) { outcome in
-                    if case .rename(let name) = outcome {
-                        Task { await viewModel.renameList(id: list.id, to: name) }
-                    }
-                }
-                .id(list.id)
-            }
-        }
-        .overlay {
-            if let prompt = viewModel.authPrompt {
-                AuthPromptDialog(content: prompt,
-                                 onLogin: { viewModel.promptSignIn() },
-                                 onRegister: { viewModel.promptCreateAccount() },
-                                 onDismiss: { viewModel.dismissAuthPrompt() })
-            }
-        }
-        .overlay {
-            // Joining a shared list (SHARE-04): the code dialog when signed in, else the prompt.
-            if viewModel.isJoinDialogPresented {
-                JoinListDialog(model: viewModel.joinField, error: viewModel.joinError, isJoining: viewModel.isJoining,
-                               onDismiss: { viewModel.dismissJoinDialog() },
-                               onJoin: { code in Task { await viewModel.joinList(code: code) } })
-            } else if viewModel.isJoinAuthPromptPresented {
-                AuthPromptDialog(content: .share,
-                                 onLogin: { viewModel.promptSignIn() },
-                                 onRegister: { viewModel.promptCreateAccount() },
-                                 onDismiss: { viewModel.dismissJoinAuthPrompt() })
-            }
-        }
-        .sheet(item: $viewModel.authRoute, onDismiss: sheetDidClose) { route in
-            AuthSheet(initialRoute: route) { _ in viewModel.authRoute = nil }
-        }
         .onChange(of: viewModel.openListRequest) { _, request in
             guard let request else { return }
             open(request)
             viewModel.didOpenRequestedList()
         }
-        .onChange(of: viewModel.isSheetPresented) { _, isUp in
-            if isUp { isAwaitingSheetDismissal = true }
+        .sheet(item: presentedSheet, onDismiss: sheetDidClose) { sheet in
+            content(of: sheet)
+                // The screen's own alert can't show over a sheet.
+                .errorAlert(message: $viewModel.errorMessage, isEnabled: viewModel.sheets.presented == sheet)
         }
-        .task(id: viewModel.isSheetPresented) {
-            guard !viewModel.isSheetPresented, isAwaitingSheetDismissal,
-                  (try? await Task.sleep(for: Self.sheetSlideTimeout)) != nil else { return }
-            sheetDidClose()
-        }
-        .sheet(isPresented: Binding(
-            get: { viewModel.isChooserPresented },
-            set: { if !$0 { viewModel.dismissChooser() } }
-        ), onDismiss: sheetDidClose) {
-            CreateListChooserSheet(onPickType: { viewModel.pickType() },
-                                   onPickVoice: { viewModel.pickVoice() })
-        }
-        .sheet(isPresented: $viewModel.isVoicePresented, onDismiss: sheetDidClose) {
-            if let makeVoiceViewModel {
-                VoiceCaptureSheet(
-                    viewModel: makeVoiceViewModel(),
-                    persist: { await viewModel.createListWithVoice($0) },
-                    onDismiss: { viewModel.isVoicePresented = false },
-                    onSwitchToType: {
-                        viewModel.isVoicePresented = false
-                        viewModel.isNamingList = true
-                    })
-            }
-        }
+        .sheetDismissalWatchdog(isDismissing: viewModel.sheets.isDismissing, onTimeout: sheetDidClose)
         // Android's dialog has body text only, no title. The count is the one captured for the
         // notice, so it can't drop to 0 while the alert closes; the notice waits until no
         // sheet (such as the auth sheet it follows) is up.
@@ -213,17 +142,82 @@ struct ListsView: View {
         } message: { count in
             Text(AdoptionNoticeCopy.message(count: count))
         }
-        .alert(Text(.errorAlertTitle), isPresented: Binding(
-            get: { viewModel.errorMessage != nil },
-            set: { if !$0 { viewModel.errorMessage = nil } }
-        )) {
-            Button(String(localized: .ok), role: .cancel) {}
-        } message: {
-            Text(viewModel.errorMessage ?? "")
-        }
+        .errorAlert(message: $viewModel.errorMessage, isEnabled: !viewModel.isSheetPresented)
         .navigationDestination(for: ShoppingListSummary.self) { list in
             ListDetailPlaceholderView(list: list)
         }
+    }
+
+    /// Active sits left of Completed, so each pane enters and leaves on its own side.
+    private func paneTransition(for tab: ListsViewModel.Tab) -> AnyTransition {
+        guard TabPillMotion(reduceMotion: reduceMotion).slidesPanes else { return .opacity }
+        return .move(edge: tab == .active ? .leading : .trailing).combined(with: .opacity)
+    }
+
+    private var presentedSheet: Binding<ListsSheet?> {
+        Binding(get: { viewModel.sheets.presented },
+                set: { if $0 == nil { viewModel.sheetSwipedAway() } })
+    }
+
+    @ViewBuilder
+    private func content(of sheet: ListsSheet) -> some View {
+        switch sheet {
+        case .chooser:
+            CreateListChooserSheet(onPickType: { viewModel.pickType() },
+                                   onPickVoice: { viewModel.pickVoice() })
+        case .name: nameSheet
+        case .rename(let list): renameSheet(list)
+        case .voice: voiceSheet
+        case .authPrompt(let prompt): authPromptSheet(prompt)
+        case .join: joinSheet
+        case .joinAuthPrompt: authPromptSheet(.share)
+        case .auth(let route):
+            AuthSheet(initialRoute: route) { _ in viewModel.authRoute = nil }
+        case .profile:
+            ProfileSheet(name: viewModel.profileName, email: viewModel.profileEmail)
+        }
+    }
+
+    private var nameSheet: some View {
+        CreateListDialog(isBusy: viewModel.isCreatingList,
+                         onDismiss: { viewModel.isNamingList = false }) { outcome in
+            // Closes only once the list exists; on failure the typed name stays.
+            if case .create(let name) = outcome {
+                Task { await viewModel.confirmCreate(named: name) }
+            }
+        }
+    }
+
+    private func renameSheet(_ list: ShoppingListSummary) -> some View {
+        CreateListDialog(currentName: list.name, onDismiss: { viewModel.cancelRenaming() }) { outcome in
+            if case .rename(let name) = outcome {
+                Task { await viewModel.renameList(id: list.id, to: name) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var voiceSheet: some View {
+        if let makeVoiceViewModel {
+            VoiceCaptureSheet(
+                viewModel: makeVoiceViewModel(),
+                persist: { await viewModel.createListWithVoice($0) },
+                onDismiss: { viewModel.isVoicePresented = false },
+                onSwitchToType: { viewModel.typeInsteadOfVoice() })
+        }
+    }
+
+    /// Joining a shared list (SHARE-04).
+    private var joinSheet: some View {
+        JoinListDialog(model: viewModel.joinField, error: viewModel.joinError, isJoining: viewModel.isJoining,
+                       onDismiss: { viewModel.dismissJoinDialog() },
+                       onJoin: { code in Task { await viewModel.joinList(code: code) } })
+    }
+
+    private func authPromptSheet(_ prompt: AuthPromptContent) -> some View {
+        AuthPromptDialog(content: prompt,
+                         onLogin: { viewModel.promptSignIn() },
+                         onRegister: { viewModel.promptCreateAccount() })
     }
 
     @ViewBuilder
@@ -241,6 +235,19 @@ struct ListsView: View {
                 .accessibilityIdentifier("lists.settings")
         case .account(let control):
             AccountControlButton(control: control, action: tap)
+        }
+    }
+}
+
+private extension View {
+    func errorAlert(message: Binding<String?>, isEnabled: Bool) -> some View {
+        alert(Text(.errorAlertTitle), isPresented: Binding(
+            get: { isEnabled && message.wrappedValue != nil },
+            set: { if !$0 { message.wrappedValue = nil } }
+        )) {
+            Button(String(localized: .ok), role: .cancel) {}
+        } message: {
+            Text(message.wrappedValue ?? "")
         }
     }
 }
@@ -317,6 +324,9 @@ private struct SessionExpiredBanner: View {
 
 /// One tab's content. Built from its own `Pane`, so the outgoing pane keeps its data mid-slide.
 private struct ListsPaneView: View {
+    /// Keeps the last rows from resting under the create button.
+    private static let fabClearance: CGFloat = 96
+
     let pane: ListsViewModel.Pane
     let greetingTitle: String
     let greetingSummary: String
@@ -326,12 +336,7 @@ private struct ListsPaneView: View {
 
     var body: some View {
         if pane.isEmpty {
-            Text(pane.emptyMessage)
-                .font(.subheadline)
-                .foregroundStyle(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, AppMetrics.screenPadding)
+            emptyState
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -348,13 +353,11 @@ private struct ListsPaneView: View {
                                 // press's touch-up.
                                 ListCard(list: list, isCompletedTab: pane.tab == .completed)
                                     .contentShape(Rectangle())
-                                    .onTapGesture { onOpen(list) }
-                                    .onLongPressGesture(minimumDuration: 0.5) {
+                                    .pressFeedback(onTap: { onOpen(list) }, onLongPress: {
                                         SystemHapticPlayer().play(.medium)
                                         onRename(list.id)
-                                    }
+                                    })
                                     .accessibilityAddTraits(.isButton)
-                                    .accessibilityAction { onOpen(list) }
                                     .accessibilityAction(named: Text(.actionRename)) { onRename(list.id) }
                             }
                             .padding(.bottom, 8)
@@ -363,19 +366,32 @@ private struct ListsPaneView: View {
                     }
                 }
                 .padding(.horizontal, AppMetrics.screenPadding)
-                .padding(.bottom, 96)
+                .padding(.bottom, Self.fabClearance)
             }
+        }
+    }
+
+    private var emptyState: some View {
+        CenteredScrollView {
+            MascotEmptyState(look: pane.emptyLook, hearts: pane.emptyShowsHearts, message: pane.emptyMessage)
+                .padding(.horizontal, AppMetrics.screenPadding)
+                .padding(.bottom, Self.fabClearance)
         }
     }
 }
 
-/// Pill-style tab row (Android TabPillRow): the selected pill is filled with the primary
-/// colour and its icon filled; colour changes animate over 200 ms.
+/// Pill-style tab row (Android TabPillRow): the selected tab sits on a pill in the primary
+/// colour and its icon is filled. `TabPillMotion` decides how both change.
 struct TabPillRow: View {
     let selected: ListsViewModel.Tab
     let onSelect: (ListsViewModel.Tab) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var pillNamespace
+    @State private var bounceCounts: [ListsViewModel.Tab: Int] = [:]
+
+    private var motion: TabPillMotion { TabPillMotion(reduceMotion: reduceMotion) }
 
     /// At the accessibility sizes two half-width pills break "Completed" mid-word, so the pills
     /// stack, each the full width.
@@ -387,32 +403,70 @@ struct TabPillRow: View {
         let track = stacked ? AnyShape(RoundedRectangle(cornerRadius: 28, style: .continuous)) : AnyShape(Capsule())
         layout {
             ForEach(ListsViewModel.Tab.allCases) { tab in
-                let isSelected = tab == selected
-                Button { onSelect(tab) } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: tab.systemImage(selected: isSelected))
-                            .font(.subheadline)
-                            .accessibilityHidden(true)
-                        Text(tab.title)
-                            .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                    }
-                    .foregroundStyle(isSelected ? AppColors.onPrimary : AppColors.textSecondary)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(isSelected ? AppColors.primary : Color.clear, in: Capsule())
-                    .shadow(color: AppColors.shadow.opacity(isSelected ? 0.12 : 0), radius: 2, y: 1)
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("lists.tab.\(tab.rawValue)")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                tabButton(tab)
             }
         }
+        .background { slidingPill }
         .padding(4)
         .background(AppColors.surfaceContainer, in: track)
         .padding(.horizontal, AppMetrics.screenPadding)
         .padding(.vertical, 8)
-        .animation(.easeInOut(duration: 0.2), value: selected)
+        .animation(motion.animation, value: selected)
+        .onChange(of: selected) { old, new in
+            guard let tab = motion.tabToBounce(from: old, to: new) else { return }
+            bounceCounts[tab, default: 0] += 1
+        }
+    }
+
+    private func tabButton(_ tab: ListsViewModel.Tab) -> some View {
+        let isSelected = tab == selected
+        return Button { onSelect(tab) } label: {
+            tabLabel(tab, isSelected: isSelected)
+                .foregroundStyle(isSelected ? AppColors.onPrimary : AppColors.textSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 12)
+                .background { tabBackground(tab, isSelected: isSelected) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("lists.tab.\(tab.rawValue)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func tabLabel(_ tab: ListsViewModel.Tab, isSelected: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: tab.systemImage(selected: isSelected))
+                .font(.subheadline)
+                .symbolEffect(.bounce, value: bounceCounts[tab, default: 0])
+                .accessibilityHidden(true)
+            Text(tab.title)
+                .font(.subheadline.weight(isSelected ? .semibold : .medium))
+        }
+    }
+
+    /// The one pill, which takes the frame of the selected tab.
+    @ViewBuilder
+    private var slidingPill: some View {
+        if motion.slidesPill {
+            pill(isVisible: true)
+                .matchedGeometryEffect(id: selected, in: pillNamespace, isSource: false)
+        }
+    }
+
+    /// The frame the sliding pill travels to or, when it doesn't slide, this tab's own pill.
+    @ViewBuilder
+    private func tabBackground(_ tab: ListsViewModel.Tab, isSelected: Bool) -> some View {
+        if motion.slidesPill {
+            Color.clear.matchedGeometryEffect(id: tab, in: pillNamespace)
+        } else {
+            pill(isVisible: isSelected)
+        }
+    }
+
+    private func pill(isVisible: Bool) -> some View {
+        Capsule()
+            .fill(isVisible ? AppColors.primary : Color.clear)
+            .shadow(color: AppColors.shadow.opacity(isVisible ? 0.12 : 0), radius: 2, y: 1)
     }
 }
 
@@ -438,10 +492,28 @@ private struct TimePeriodHeader: View {
 }
 
 private struct GreetingCard: View {
+    private static let mascotHeight: CGFloat = 56
+    /// How much of the pebble, feet first, is hidden under the card's bottom edge.
+    private static let mascotSink: CGFloat = 10
+
     let title: String
     let summary: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous)
+    }
 
     var body: some View {
+        HStack(alignment: .bottom, spacing: AppMetrics.headerSpacing) {
+            words
+            if !typeSize.isAccessibilitySize { peekingPebble }
+        }
+        .background(AppColors.primaryContainer.opacity(0.4))
+        .clipShape(shape)
+    }
+
+    private var words: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.title2.bold())
@@ -452,8 +524,12 @@ private struct GreetingCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
-        .background(AppColors.primaryContainer.opacity(0.4),
-                    in: RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous))
+    }
+
+    private var peekingPebble: some View {
+        CappedPebbleMascot(look: PebbleLook(), height: Self.mascotHeight)
+            .padding(.trailing, AppMetrics.screenPadding)
+            .padding(.bottom, -Self.mascotSink)
     }
 }
 
@@ -501,13 +577,7 @@ struct ListCard: View {
             }
         }
         .padding(16)
-        .background(AppColors.surfaceContainerLow,
-                    in: RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: AppMetrics.cardRadius, style: .continuous)
-                .strokeBorder(AppColors.outline.opacity(0.6), lineWidth: 0.5)
-        }
-        .shadow(color: AppColors.shadow.opacity(0.04), radius: 4, y: 2)
+        .cardSurface()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("lists.card.\(list.id)")
     }
@@ -544,23 +614,12 @@ private struct EmptyListsView: View {
     let onCreate: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            BrandMark()
-            Text(.shoppingListEmptyTitle)
-                .font(.title2.bold())
-                .foregroundStyle(AppColors.textPrimary)
-                .padding(.top, 8)
-            Text(.shoppingListEmptySubtitle)
-                .font(.subheadline)
-                .foregroundStyle(AppColors.textSecondary)
-                .multilineTextAlignment(.center)
-            Button(.shoppingListEmptyCta, action: onCreate)
-                .buttonStyle(PrimaryButtonStyle())
-                .padding(.top, 16)
-                .accessibilityIdentifier("lists.createFirst")
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 8)
+        MascotEmptyState(look: PebbleLook(),
+                         title: String(localized: .shoppingListEmptyTitle),
+                         message: String(localized: .shoppingListEmptySubtitle),
+                         action: EmptyStateAction(title: String(localized: .shoppingListEmptyCta),
+                                                  identifier: "lists.createFirst",
+                                                  perform: onCreate))
     }
 }
 

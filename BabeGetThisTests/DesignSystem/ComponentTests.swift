@@ -11,12 +11,13 @@ final class RecordingHapticPlayer: HapticPlaying {
 
 @MainActor
 final class HapticsTests: XCTestCase {
-    func testHapticMapMatchesAndroid() {
+    func testHapticMapUsesNativeEffects() {
+        XCTAssertEqual(Haptic.selection.effect, .selectionChanged)
         XCTAssertEqual(Haptic.light.effect, .lightImpact)
         XCTAssertEqual(Haptic.medium.effect, .mediumImpact)
-        XCTAssertEqual(Haptic.heavy.effect, .mediumImpact)
-        XCTAssertEqual(Haptic.success.effect, .mediumImpact)
-        XCTAssertEqual(Haptic.allCases.count, 4)
+        XCTAssertEqual(Haptic.heavy.effect, .heavyImpact)
+        XCTAssertEqual(Haptic.success.effect, .successNotification)
+        XCTAssertEqual(Haptic.allCases.count, 5)
     }
 }
 
@@ -145,6 +146,65 @@ final class TopAppBarTests: XCTestCase {
     }
 }
 
+@MainActor
+final class BackChevronTests: XCTestCase {
+    func testTheSystemBackButtonIsGivenTheChevronAsDrawnOnlyWhereItIgnoresTheTint() {
+        BackChevron.install()
+
+        let appearance = UINavigationBar.appearance()
+        guard #available(iOS 26, *) else { return XCTAssertNil(appearance.backIndicatorImage) }
+        XCTAssertEqual(appearance.backIndicatorImage, BackChevron.image)
+        XCTAssertEqual(appearance.backIndicatorTransitionMaskImage, BackChevron.image)
+        XCTAssertEqual(BackChevron.image.renderingMode, .alwaysOriginal)
+    }
+
+    func testTheChevronIsTheAccentColourInLightAndDark() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            var drawn: UIImage?
+            traits.performAsCurrent {
+                drawn = UIGraphicsImageRenderer(size: BackChevron.image.size).image { _ in
+                    BackChevron.image.draw(at: .zero)
+                }
+            }
+            let ink = try XCTUnwrap(Pixels(XCTUnwrap(drawn?.cgImage)).solidColour)
+
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+            AppColors.primaryUIColor.resolvedColor(with: traits)
+                .getRed(&red, green: &green, blue: &blue, alpha: nil)
+            XCTAssertEqual(ink.red, red * 255, accuracy: 3, "style \(style.rawValue)")
+            XCTAssertEqual(ink.green, green * 255, accuracy: 3, "style \(style.rawValue)")
+            XCTAssertEqual(ink.blue, blue * 255, accuracy: 3, "style \(style.rawValue)")
+        }
+    }
+}
+
+/// An image's pixels as sRGB bytes.
+private struct Pixels {
+    let width: Int
+    let height: Int
+    private let bytes: [UInt8]
+
+    init(_ image: CGImage) throws {
+        width = image.width
+        height = image.height
+        var bytes = [UInt8](repeating: 0, count: width * height * 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        self.bytes = bytes
+    }
+
+    /// The colour of the first fully opaque pixel, past any anti-aliased edge.
+    var solidColour: (red: Double, green: Double, blue: Double)? {
+        let pixelStarts = stride(from: 0, to: bytes.count, by: 4)
+        guard let start = pixelStarts.first(where: { bytes[$0 + 3] == 255 }) else { return nil }
+        return (red: Double(bytes[start]), green: Double(bytes[start + 1]), blue: Double(bytes[start + 2]))
+    }
+}
+
 /// Port of Android SettingsRowTest: renders the row and asserts on what is shown and tapped.
 @MainActor
 final class SettingsRowTests: XCTestCase {
@@ -173,6 +233,11 @@ final class SettingsRowTests: XCTestCase {
         XCTAssertTrue(row.accessibilityActivate())
 
         XCTAssertTrue(clicked)
+    }
+
+    func testTheIconIsDecorative() {
+        let hosted = HostedView(SettingsRow(title: "Crash reports", icon: "ladybug", onTap: {}))
+        XCTAssertEqual(hosted.labels, ["Crash reports"])
     }
 
     // With a trailing Toggle the row and the toggle are separate elements, so the toggle's
@@ -250,6 +315,26 @@ final class HostedView {
 
     func element(labelled text: String) -> NSObject? {
         elements.first { ($0.accessibilityLabel ?? "").contains(text) }
+    }
+
+    func element(withIdentifier identifier: String) -> NSObject? {
+        elements.first { $0.value(forKey: "accessibilityIdentifier") as? String == identifier }
+    }
+
+    /// Waits for an element with exactly this label, then activates the last one.
+    func activateLast(_ label: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        waitUntil { labels.contains(label) }
+        let element = try XCTUnwrap(elements.last { $0.accessibilityLabel == label },
+                                    "no \(label) in \(labels)", file: file, line: line)
+        XCTAssertTrue(element.accessibilityActivate(), file: file, line: line)
+    }
+
+    /// Lets SwiftUI update until the condition holds; the caller asserts on what it then sees.
+    func waitUntil(_ condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(8)
+        while !condition(), Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
     }
 }
 

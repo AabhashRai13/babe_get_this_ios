@@ -18,10 +18,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 ForEach(viewModel.sections, id: \.title) { section in
                     header(section.title)
-                    switch section {
-                    case .privacy: privacyRows
-                    case .about: aboutRows
-                    }
+                    card(of: section)
                 }
                 Text(viewModel.versionFooter)
                     .font(.footnote)
@@ -43,10 +40,21 @@ struct SettingsView: View {
             .font(.subheadline.bold())
             .foregroundStyle(AppColors.primary)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 20)
+            .padding(.leading, AppMetrics.screenPadding + AppMetrics.settingsRowPadding)
             .padding(.top, 16)
             .padding(.bottom, 4)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    private func card(of section: SettingsSection) -> some View {
+        VStack(spacing: 0) {
+            switch section {
+            case .privacy: privacyRows
+            case .about: aboutRows
+            }
+        }
+        .cardSurface()
+        .padding(AppMetrics.screenPadding)
     }
 
     private var analyticsBinding: Binding<Bool> {
@@ -61,7 +69,7 @@ struct SettingsView: View {
         toggleRow(title: SettingsStrings.analyticsTitle, subtitle: SettingsStrings.analyticsSubtitle,
                   icon: "chart.bar", isOn: analyticsBinding)
         toggleRow(title: SettingsStrings.crashTitle, subtitle: SettingsStrings.crashSubtitle,
-                  icon: "ant", isOn: crashReportingBinding)
+                  icon: "ladybug", isOn: crashReportingBinding)
     }
 
     /// A row with a switch. Tapping the label flips it too. VoiceOver reads the row as one switch

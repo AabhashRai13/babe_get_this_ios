@@ -98,8 +98,8 @@ targets:
         CFBundleDisplayName: $(APP_DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # APP-04: Android's splash (values/splash.xml, values-night/splash.xml). Background is the
-        # first frame's colour; LaunchIcon is ic_launcher_monochrome in the primary colour per mode.
+        # APP-04, iOS's own (spec D8): the app icon art on the app background, the same image as the
+        # app's first frame.
         UILaunchScreen:
           UIColorName: Background
           UIImageName: LaunchIcon

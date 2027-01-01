@@ -29,6 +29,8 @@ final class ListDetailViewModel {
     private let source: any ListDetailItemsSource
     private let haptics: any HapticPlaying
     private let analytics: any ListDetailAnalytics
+    private let clock: any Clock<Duration>
+    @ObservationIgnored private(set) lazy var ticks = makeTicks()
 
     /// The latest rows from the database, and the screen state derived from them once per emission.
     private(set) var storedItems: [StoredShoppingItem] = []
@@ -47,11 +49,12 @@ final class ListDetailViewModel {
     @ObservationIgnored private var wasAllDone: Bool?
 
     init(listId: String, source: any ListDetailItemsSource, analytics: any ListDetailAnalytics,
-         haptics: any HapticPlaying = SystemHapticPlayer()) {
+         haptics: any HapticPlaying = SystemHapticPlayer(), clock: any Clock<Duration> = ContinuousClock()) {
         self.listId = listId
         self.source = source
         self.analytics = analytics
         self.haptics = haptics
+        self.clock = clock
     }
 
     // MARK: Derived state
@@ -67,6 +70,15 @@ final class ListDetailViewModel {
     var progress: Double { totalCount == 0 ? 0 : Double(pickedUpCount) / Double(totalCount) }
     var percent: Int { Int(progress * 100) }
     var isAllDone: Bool { totalCount > 0 && pickedUpCount == totalCount }
+
+    var hasPendingTicks: Bool { !ticks.moments.isEmpty }
+
+    /// How the row looks. While its tick is pending, `item.isPickedUp` only says which section it is in.
+    /// A row fading out of its section still holds the item from before the tick, so the stored row decides.
+    func isShownPickedUp(_ item: ShoppingItem) -> Bool {
+        let storedItem = storedItems.first { $0.id == item.id }
+        return ticks.shown(item.id, stored: storedItem?.isPickedUp ?? item.isPickedUp)
+    }
 
     /// Snackbar copy for the pending delete (Android `snackbar_deleted`, "%1$s deleted").
     var undoMessage: String? {
@@ -95,32 +107,70 @@ final class ListDetailViewModel {
     }
 
     private func apply(_ rows: [StoredShoppingItem]) {
+        // Before the rows are in place, so ticks confirmed together also move together.
+        ticks.storeChanged(Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.isPickedUp) }))
         storedItems = rows
-        content = ListDetailContent(items: rows.map { ShoppingItem($0) })
+        rebuildContent()
         hasLoaded = true
+    }
+
+    private func rebuildContent() {
+        content = ListDetailContent(items: storedItems.map(placedItem))
+        celebrateIfJustFinished()
+    }
+
+    private func placedItem(_ stored: StoredShoppingItem) -> ShoppingItem {
+        var item = ShoppingItem(stored)
+        item.isPickedUp = ticks.placement(stored.id, stored: stored.isPickedUp)
+        return item
+    }
+
+    private func celebrateIfJustFinished() {
         // Only the transition counts, including deleting the last unticked item.
         if wasAllDone == false && isAllDone {
             completionCount += 1
             haptics.play(.success)
             // The transition only, so re-opening a finished list doesn't report another trip.
-            analytics.listCompleted(itemCount: rows.count)
+            analytics.listCompleted(itemCount: totalCount)
         }
         wasAllDone = isAllDone
     }
 
-    // MARK: Actions
+    // MARK: Ticks
 
-    /// Ticks or unticks the item. iOS v1 never writes `picked_up_at` (the repository doesn't).
-    func toggle(_ id: String) async {
+    /// Flips the row's look at once; the write follows when the tick settles.
+    func tick(_ id: String) {
         guard let item = storedItems.first(where: { $0.id == id }) else { return }
-        let isPickedUp = !item.isPickedUp
-        guard await run({ try await source.togglePickedUp(itemId: id, isPickedUp: isPickedUp) }) else { return }
-        analytics.itemToggled(inList: listId, isPickedUp: isPickedUp)
+        ticks.tap(id, stored: item.isPickedUp)
     }
+
+    /// Everything a write needs is captured strongly and the view model weakly, so a pending
+    /// tick is still saved after the screen is gone.
+    private func makeTicks() -> TickWrites {
+        TickWrites(
+            clock: clock,
+            write: { [weak self, source, analytics, listId] itemId, isPickedUp in
+                let saved = await Self.attempt(
+                    { try await source.togglePickedUp(itemId: itemId, isPickedUp: isPickedUp) },
+                    onFailure: { self?.errorMessage = $0 })
+                if saved { analytics.itemToggled(inList: listId, isPickedUp: isPickedUp) }
+                return saved
+            },
+            onMomentEnded: { [weak self] _ in self?.rebuildContent() })
+    }
+
+    private func dropTick(of id: String) {
+        guard ticks.moments[id] != nil else { return }
+        ticks.cancel(id)
+        rebuildContent()
+    }
+
+    // MARK: Actions
 
     func delete(_ id: String) async {
         // Cached before deleting so Undo can restore it.
         let item = storedItems.first { $0.id == id }
+        dropTick(of: id)
         guard await run({ try await source.deleteItem(itemId: id) }) else { return }
         // Only offer Undo when there is something to restore.
         guard let item else { return }
@@ -193,11 +243,16 @@ final class ListDetailViewModel {
 
     /// Runs a repository write; a failure becomes `errorMessage`. Returns whether it succeeded.
     private func run<T>(_ write: () async throws -> Result<T, AppError>) async -> Bool {
+        await Self.attempt(write, onFailure: { errorMessage = $0 })
+    }
+
+    private static func attempt<T>(_ write: () async throws -> Result<T, AppError>,
+                                   onFailure: (String) -> Void) async -> Bool {
         do {
             switch try await write() {
             case .success: return true
             case .failure(let error):
-                errorMessage = error.message
+                onFailure(error.message)
                 return false
             }
         } catch {

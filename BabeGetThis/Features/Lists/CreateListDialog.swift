@@ -71,7 +71,7 @@ struct CreateListDialogState: Equatable {
     private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
-/// Modal name dialog. A custom card rather than `.alert`, because an alert's text field
+/// The create / rename sheet. A sheet rather than an `.alert`, because an alert's text field
 /// can't enforce the 40-character limit or show the counter.
 struct CreateListDialog: View {
     @State private var state: CreateListDialogState
@@ -92,49 +92,41 @@ struct CreateListDialog: View {
     }
 
     var body: some View {
-        ZStack {
-            AppColors.scrim
-                .ignoresSafeArea()
-                .onTapGesture(perform: onDismiss)
-            VStack(alignment: .leading, spacing: 16) {
-                Text(state.title)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(AppColors.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField(state.fieldLabel, text: Binding(get: { state.name }, set: { state.edit($0) }),
-                              prompt: Text(state.placeholder))
-                        .textFieldStyle(.roundedBorder)
-                        .focused($isFocused)
-                        .submitLabel(.done)
-                        .onSubmit(confirm)
-                        .accessibilityLabel(state.fieldLabel)
-                        .accessibilityIdentifier("lists.nameField")
-                        .onChange(of: state.name) { state.enforceLimit() }
-                    if let counter = state.counterText {
-                        Text(counter)
-                            .font(.caption)
-                            .foregroundStyle(AppColors.textSecondary)
-                            .accessibilityIdentifier("lists.nameCounter")
-                    }
-                }
-                HStack {
-                    Spacer()
-                    Button(.cancel, action: onDismiss)
-                        .accessibilityIdentifier("lists.dialog.cancel")
-                    Button(state.confirmTitle, action: confirm)
-                        .fontWeight(.semibold)
-                        .disabled(!state.isConfirmEnabled || isBusy)
-                        .accessibilityIdentifier("lists.dialog.confirm")
-                }
+        FittedSheet(title: state.title) {
+            nameField
+        } actions: {
+            SheetActionRow {
+                Button(.cancel, action: onDismiss)
+                    .buttonStyle(OutlinedButtonStyle())
+                    .accessibilityIdentifier("lists.dialog.cancel")
+            } confirm: {
+                Button(state.confirmTitle, action: confirm)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!state.isConfirmEnabled || isBusy)
+                    .accessibilityIdentifier("lists.dialog.confirm")
             }
-            .padding(24)
-            .frame(maxWidth: 320)
-            .background(AppColors.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .padding(AppMetrics.screenPadding)
-            .accessibilityAddTraits(.isModal)
         }
         .onAppear { isFocused = true }
+    }
+
+    private var nameField: some View {
+        VStack(alignment: .leading, spacing: AppMetrics.fieldLabelSpacing) {
+            TextField(state.fieldLabel, text: Binding(get: { state.name }, set: { state.edit($0) }),
+                      prompt: Text(state.placeholder))
+                .focused($isFocused)
+                .submitLabel(.done)
+                .onSubmit(confirm)
+                .accessibilityLabel(state.fieldLabel)
+                .accessibilityIdentifier("lists.nameField")
+                .onChange(of: state.name) { state.enforceLimit() }
+                .modifier(FieldChrome())
+            if let counter = state.counterText {
+                Text(counter)
+                    .font(.caption)
+                    .foregroundStyle(AppColors.textSecondary)
+                    .accessibilityIdentifier("lists.nameCounter")
+            }
+        }
     }
 
     private func confirm() {

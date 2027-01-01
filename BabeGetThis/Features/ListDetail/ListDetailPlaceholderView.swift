@@ -36,18 +36,22 @@ private struct ActivityShareSheet: UIViewControllerRepresentable {
 /// List detail screen: progress, active items grouped by shop then category, completed items,
 /// all live from the database. An empty list shows the first-item prompt instead
 /// (Android `ShoppingItemsScreen`).
-private struct ListDetailScreen: View {
+struct ListDetailScreen: View {
     let list: ShoppingListSummary
     @State private var model: ListDetailViewModel
     @Environment(AppContainer.self) private var container
-    @State private var showingAdd = false
-    @State private var editingItem: ShoppingItem?
     @State private var undoTask: Task<Void, Never>?
     @State private var errorTask: Task<Void, Never>?
     @State private var chrome: ListDetailChromeModel
     @State private var leaveGuard: ListLeaveGuard
+    @State private var isHeaderVisible = true
+    @State private var titleMaxY: CGFloat?
+    @State private var barMaxY: CGFloat = 0
     @Environment(\.leaveAuthFromList) private var leaveAuthFromList
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let makeVoiceViewModel: () -> VoiceCaptureViewModel
+
+    private static let snackbarMotion = Animation.easeOut(duration: 0.25)
 
     /// `models` come from `AppContainer.makeListDetailModels(forList:)`, which wires their analytics.
     init(list: ShoppingListSummary, models: ListDetailModels,
@@ -66,15 +70,14 @@ private struct ListDetailScreen: View {
 
     var body: some View {
         Group {
-            if !model.hasLoaded {
-                Color.clear
-            } else if model.isEmpty {
-                FirstItemPromptView { showingAdd = true }
+            if model.isEmpty {
+                screenWithoutItems
             } else {
                 itemList
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { barEdgeReader }
         .background(AppColors.background)
         .overlay(alignment: .bottomTrailing) {
             VStack(alignment: .trailing, spacing: AppMetrics.fabSpacing) {
@@ -91,7 +94,7 @@ private struct ListDetailScreen: View {
                 // The empty state has its own "Add first item" button (Android hides the FAB too).
                 if model.hasLoaded && !model.isEmpty {
                     Button {
-                        showingAdd = true
+                        chrome.addItemTapped()
                     } label: {
                         Label(.add, systemImage: "plus")
                     }
@@ -101,14 +104,6 @@ private struct ListDetailScreen: View {
             }
             .padding(AppMetrics.screenPadding)
         }
-        .overlay {
-            if let prompt = chrome.authPrompt {
-                AuthPromptDialog(content: prompt,
-                                 onLogin: { chrome.promptSignIn() },
-                                 onRegister: { chrome.promptCreateAccount() },
-                                 onDismiss: { chrome.dismissAuthPrompt() })
-            }
-        }
         .toolbar {
             // The bar drops its own inline title when this screen is pushed just after a sheet
             // closed on the lists, so the name is drawn here.
@@ -117,6 +112,9 @@ private struct ListDetailScreen: View {
                     .font(.headline)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityHidden(isHeaderVisible)
+                    .opacity(isHeaderVisible ? 0 : 1)
+                    .animation(ListDetailMotion.barTitleFade, value: isHeaderVisible)
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 ForEach(ListDetailChromeModel.topBarActions) { action in
@@ -126,25 +124,17 @@ private struct ListDetailScreen: View {
                 }
             }
         }
-        .sheet(item: $chrome.authRoute) { route in
-            // NAV-03: Close and success both pop this screen to the lists, like Android.
-            AuthSheet(initialRoute: route, below: .list) { exit in
-                chrome.authRoute = nil
-                leaveAuthFromList(exit)
-            }
+        .sheet(item: presentedSheet, onDismiss: { chrome.sheetDidDismiss() }) { sheet in
+            content(of: sheet)
+                // The screen's own snackbar can't show over a sheet.
+                .overlayPreferenceValue(PinnedActionsHeightKey.self, alignment: .bottom) { actionsHeight in
+                    if chrome.sheets.presented == sheet {
+                        errorSnackbar.padding(.bottom, actionsHeight + AppMetrics.screenPadding)
+                    }
+                }
+                .animation(Self.snackbarMotion, value: model.errorMessage)
         }
-        .sheet(isPresented: $chrome.isVoicePresented) {
-            VoiceCaptureSheet(
-                viewModel: makeVoiceViewModel(),
-                persist: { [model, repository = container.listRepository] in
-                    await model.addItemsWithVoice($0, using: repository)
-                },
-                onDismiss: { chrome.isVoicePresented = false },
-                onSwitchToType: {
-                    chrome.isVoicePresented = false
-                    showingAdd = true
-                })
-        }
+        .sheetDismissalWatchdog(isDismissing: chrome.sheets.isDismissing) { chrome.sheetDidDismiss() }
         .sheet(isPresented: $chrome.isShareLivePresented) {
             if let shareLive = chrome.shareLive {
                 ShareLiveSheet(viewModel: shareLive, onDone: { chrome.isShareLivePresented = false })
@@ -160,10 +150,7 @@ private struct ListDetailScreen: View {
         }
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
-                if let message = model.errorMessage {
-                    Snackbar(message: message)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+                if !chrome.sheets.isBusy { errorSnackbar }
                 if let message = model.undoMessage {
                     UndoSnackbar(message: message) {
                         undoTask?.cancel()
@@ -177,19 +164,11 @@ private struct ListDetailScreen: View {
             }
             .padding(.bottom, AppMetrics.buttonHeight + AppMetrics.screenPadding * 2)
         }
-        .animation(.easeOut(duration: 0.25), value: model.items)
-        .animation(.easeOut(duration: 0.25), value: model.undoMessage)
-        .animation(.easeOut(duration: 0.25), value: model.errorMessage)
+        .animation(ListDetailMotion.rowMove(reduceMotion: reduceMotion), value: model.items)
+        .animation(Self.snackbarMotion, value: model.undoMessage)
+        .animation(Self.snackbarMotion, value: model.errorMessage)
         .navigationTitle(list.name)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showingAdd) {
-            AddItemSheet(categorySource: container.categoryPickerSource) { await model.add($0, picker: $1) }
-        }
-        .sheet(item: $editingItem) { item in
-            AddItemSheet(editing: item, categorySource: container.categoryPickerSource) {
-                await model.edit(item.id, with: $0, picker: $1)
-            }
-        }
         .task { await model.observeItems() }
         // Live sync while open (RT-03); SwiftUI cancels it, closing any channel, when the screen goes.
         .task(id: list.id) {
@@ -210,8 +189,114 @@ private struct ListDetailScreen: View {
         }
     }
 
+    private var presentedSheet: Binding<ListDetailSheet?> {
+        Binding(get: { chrome.sheets.presented },
+                set: { if $0 == nil { chrome.sheetSwipedAway() } })
+    }
+
+    @ViewBuilder
+    private func content(of sheet: ListDetailSheet) -> some View {
+        switch sheet {
+        case .authPrompt(let prompt): authPromptSheet(prompt)
+        case .auth(let route): authSheet(route)
+        case .voice: voiceSheet
+        case .addItem:
+            AddItemSheet(categorySource: container.categoryPickerSource) { await model.add($0, picker: $1) }
+        case .editItem(let item):
+            AddItemSheet(editing: item, categorySource: container.categoryPickerSource) {
+                await model.edit(item.id, with: $0, picker: $1)
+            }
+        }
+    }
+
+    private func authPromptSheet(_ prompt: AuthPromptContent) -> some View {
+        AuthPromptDialog(content: prompt,
+                         onLogin: { chrome.promptSignIn() },
+                         onRegister: { chrome.promptCreateAccount() })
+    }
+
+    /// NAV-03: Close and success both pop this screen to the lists, like Android.
+    private func authSheet(_ route: ListDetailChromeModel.AuthRoute) -> some View {
+        AuthSheet(initialRoute: route, below: .list) { exit in
+            chrome.authRoute = nil
+            leaveAuthFromList(exit)
+        }
+    }
+
+    private var voiceSheet: some View {
+        VoiceCaptureSheet(
+            viewModel: makeVoiceViewModel(),
+            persist: { [model, repository = container.listRepository] in
+                await model.addItemsWithVoice($0, using: repository)
+            },
+            onDismiss: { chrome.isVoicePresented = false },
+            onSwitchToType: { chrome.typeInsteadOfVoice() })
+    }
+
+    @ViewBuilder
+    private var errorSnackbar: some View {
+        if let message = model.errorMessage {
+            Snackbar(message: message)
+                .transition(ListDetailMotion.snackbarTransition(reduceMotion: reduceMotion))
+        }
+    }
+
+    private var header: some View {
+        ListDetailHeaderView(name: list.name, accent: ListAccent(listId: list.id)) { frame in
+            titleMaxY = frame.maxY
+            updateHeaderVisibility()
+        }
+        // One element first: `accessibilityHidden(false)` would bring the hidden tile back.
+        .accessibilityElement(children: .combine)
+        .accessibilityHidden(!isHeaderVisible)
+    }
+
+    /// The screen's content starts at the navigation bar's bottom edge.
+    private var barEdgeReader: some View {
+        GeometryReader { proxy in
+            Color.clear.onChange(of: proxy.frame(in: .global).minY, initial: true) { _, minY in
+                barMaxY = minY
+                updateHeaderVisibility()
+            }
+        }
+    }
+
+    private func updateHeaderVisibility() {
+        guard let titleMaxY else { return }
+        isHeaderVisible = HeaderVisibility.isVisible(titleMaxY: titleMaxY, barMaxY: barMaxY)
+    }
+
+    /// The list also drops its header row when its last item goes, and the empty screen then
+    /// shows a header of its own.
+    private func headerRowDisappeared() {
+        guard !model.isEmpty else { return }
+        titleMaxY = nil
+        isHeaderVisible = false
+    }
+
+    /// Only the title until the items have been read, so an unread list is not taken for an empty one.
+    /// Fills the screen, and scrolls when the largest text sizes make it taller than that.
+    private var screenWithoutItems: some View {
+        GeometryReader { screen in
+            ScrollView {
+                VStack(spacing: 0) {
+                    header.padding(.horizontal, AppMetrics.screenPadding)
+                    if model.hasLoaded {
+                        FirstItemPromptView { chrome.addItemTapped() }
+                    }
+                }
+                .frame(minHeight: screen.size.height, alignment: .top)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
     private var itemList: some View {
         List {
+            header
+                .plainRow(bottom: AppMetrics.headerSpacing)
+                .onDisappear { headerRowDisappeared() }
+
             ProgressCardView(total: model.totalCount, pickedUp: model.pickedUpCount)
                 .plainRow(top: 8, bottom: 16)
 
@@ -220,7 +305,7 @@ private struct ListDetailScreen: View {
                     .plainRow(bottom: 8)
                 ForEach(model.activeGroups) { shopGroup in
                     if model.showsShopHeader(shopGroup) {
-                        GroupHeaderView(title: shopGroup.title, systemImage: "mappin.and.ellipse")
+                        GroupHeaderView(title: shopGroup.title, systemImage: "storefront")
                             .plainRow(top: 8, bottom: 4)
                     }
                     ForEach(shopGroup.categories) { category in
@@ -249,17 +334,18 @@ private struct ListDetailScreen: View {
     private func itemRow(_ item: ShoppingItem) -> some View {
         let actions = ItemCardActions.forItem(
             item, in: model,
-            onEdit: { editingItem = item },
+            onEdit: { chrome.edit(item) },
             onDelete: {
                 Task {
                     await model.delete(item.id)
                     if model.undoMessage != nil { scheduleUndoDismissal() }
                 }
             })
-        return actions.card(for: item) {
-            ItemCardView(item: item, onToggle: {
+        let isPickedUp = model.isShownPickedUp(item)
+        return actions.card(isPickedUp: isPickedUp) {
+            ItemCardView(item: item, isPickedUp: isPickedUp, onTick: {
                 SystemHapticPlayer().play(.light)
-                actions.onToggle()
+                model.tick(item.id)
             }, onEdit: actions.onEdit)
         }
         .plainRow(bottom: 8)

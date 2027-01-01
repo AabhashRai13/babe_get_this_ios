@@ -129,7 +129,7 @@ struct LoginView: View {
                         .submitLabel(.next)
                         .onSubmit { focus = .password }
                 }
-                .modifier(LoginFieldChrome(isError: viewModel.emailError != nil))
+                .modifier(FieldChrome(isError: viewModel.emailError != nil))
                 if let error = viewModel.emailError {
                     Text(error).font(.caption).foregroundStyle(AppColors.error)
                 }
@@ -155,7 +155,7 @@ struct LoginView: View {
                     .foregroundStyle(AppColors.primary)
                     .accessibilityLabel(AuthCopy.visibilityToggleLabel(isVisible: passwordVisible))
             }
-            .modifier(LoginFieldChrome(isError: false))
+            .modifier(FieldChrome())
         }
     }
 
@@ -231,21 +231,5 @@ struct LoginView: View {
 
     private var passwordBinding: Binding<String> {
         Binding(get: { viewModel.password }, set: { viewModel.onPasswordChange($0) })
-    }
-}
-
-private struct LoginFieldChrome: ViewModifier {
-    let isError: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .padding(.horizontal, 12)
-            .frame(minHeight: 52)
-            .background(AppColors.surface,
-                        in: RoundedRectangle(cornerRadius: AppMetrics.tileRadius, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: AppMetrics.tileRadius, style: .continuous)
-                    .strokeBorder(isError ? AppColors.error : AppColors.outline.opacity(0.5), lineWidth: 1)
-            }
     }
 }

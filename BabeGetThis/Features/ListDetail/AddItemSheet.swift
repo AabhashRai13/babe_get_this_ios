@@ -10,6 +10,7 @@ struct AddItemSheet: View {
     @State private var draft: ItemDraft
     @State private var picker: CategoryPickerModel
     @State private var isSaving = false
+    @FocusState private var isNameFocused: Bool
 
     /// Pass `editing` to open pre-filled in edit mode ("Edit Item" / "Save"), like Android's `editingItem`.
     /// `categorySource` creates the custom category when "Other" is picked.
@@ -22,88 +23,95 @@ struct AddItemSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    LabeledField(label: String(localized: .shoppingItemsNameHint), counter: draft.nameCounter) {
-                        TextField(String(localized: .shoppingItemsNameHint), text: $draft.name)
-                            .accessibilityIdentifier("add-item-name")
-                    }
-                    LabeledField(label: String(localized: .shoppingItemsQuantityHint)) {
-                        TextField(String(localized: .shoppingItemsQuantityHint), text: $draft.quantity,
-                                  prompt: Text(.shoppingItemsQuantityPlaceholder))
-                            .accessibilityIdentifier("add-item-quantity")
-                    }
-                }
-                Section {
-                    CategoryPickerView(picker: picker)
-                    LabeledField(label: String(localized: .shoppingItemsShop), counter: draft.shopCounter) {
-                        TextField(String(localized: .shoppingItemsShop), text: $draft.shop,
-                                  prompt: Text(.shoppingItemsShopPlaceholder))
-                    }
-                    LabeledField(label: String(localized: .shoppingItemsNote), counter: draft.noteCounter) {
-                        TextField(String(localized: .shoppingItemsNote), text: $draft.note,
-                                  prompt: Text(.shoppingItemsNotePlaceholder), axis: .vertical)
-                    }
-                }
+        FittedSheet(title: title) {
+            VStack(spacing: AppMetrics.sheetSpacing) {
+                nameField
+                quantityField
+                categoryField
+                shopField
+                noteField
             }
-            .scrollContentBackground(.hidden)
-            .background(AppColors.background)
-            .onChange(of: draft.name) { _, new in
-                if new.count > ItemDraft.nameLimit { draft.name = String(new.prefix(ItemDraft.nameLimit)) }
-            }
-            .onChange(of: draft.note) { _, new in
-                if new.count > ItemDraft.noteLimit { draft.note = String(new.prefix(ItemDraft.noteLimit)) }
-            }
-            .onChange(of: draft.shop) { _, new in
-                if new.count > ItemDraft.shopLimit { draft.shop = String(new.prefix(ItemDraft.shopLimit)) }
-            }
-            .navigationTitle(isEditMode ? Text(.shoppingItemsEditTitle) : Text(.shoppingItemsAddTitle))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(.cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditMode ? String(localized: .save) : String(localized: .add)) {
-                        isSaving = true
-                        Task {
-                            // Android keeps the dialog open when the save fails.
-                            if await onAdd(draft, picker) { dismiss() }
-                            isSaving = false
-                        }
-                    }
-                    .disabled(!draft.isValid || isSaving)
-                }
+        } actions: {
+            SheetActionRow {
+                Button(.cancel) { dismiss() }
+                    .buttonStyle(OutlinedButtonStyle())
+            } confirm: {
+                confirmButton
             }
         }
-        .presentationDetents([.large])
+        .onAppear { isNameFocused = !isEditMode }
         // Every category, live (Android `getAllCategories`), so custom ones are offered too.
         .task { await picker.observeCategories() }
     }
-}
 
-/// A form row with a visible label above its field, like Android's outlined text field
-/// label, so the label stays on screen next to the placeholder.
-private struct LabeledField<Field: View>: View {
-    let label: String
-    /// "n/limit", shown under the field once it is at its limit (Android `supportingText`).
-    var counter: String?
-    @ViewBuilder let field: Field
+    private var title: String {
+        isEditMode ? String(localized: .shoppingItemsEditTitle) : String(localized: .shoppingItemsAddTitle)
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(AppColors.textSecondary)
-                .accessibilityHidden(true)
-            field
-            if let counter {
-                Text(counter)
-                    .font(.caption)
-                    .foregroundStyle(AppColors.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+    private var nameField: some View {
+        IconField(systemImage: "cart", label: String(localized: .shoppingItemsNameHint), counter: draft.nameCounter) {
+            TextField(String(localized: .shoppingItemsNameHint), text: $draft.name)
+                .focused($isNameFocused)
+                .accessibilityIdentifier("add-item-name")
+        }
+        .onChange(of: draft.name) { _, new in
+            if new.count > ItemDraft.nameLimit { draft.name = String(new.prefix(ItemDraft.nameLimit)) }
+        }
+    }
+
+    private var quantityField: some View {
+        IconField(systemImage: "number", label: String(localized: .shoppingItemsQuantityHint)) {
+            TextField(String(localized: .shoppingItemsQuantityHint), text: $draft.quantity,
+                      prompt: Text(.shoppingItemsQuantityPlaceholder))
+                .accessibilityIdentifier("add-item-quantity")
+        }
+    }
+
+    private var categoryField: some View {
+        IconField(systemImage: "tag", label: String(localized: .shoppingItemsCategory), labelsField: false) {
+            CategoryPickerView(picker: picker)
+        }
+    }
+
+    private var shopField: some View {
+        IconField(systemImage: "storefront", label: String(localized: .shoppingItemsShop), counter: draft.shopCounter) {
+            TextField(String(localized: .shoppingItemsShop), text: $draft.shop,
+                      prompt: Text(.shoppingItemsShopPlaceholder))
+        }
+        .onChange(of: draft.shop) { _, new in
+            if new.count > ItemDraft.shopLimit { draft.shop = String(new.prefix(ItemDraft.shopLimit)) }
+        }
+    }
+
+    private var noteField: some View {
+        IconField(systemImage: "pencil", label: String(localized: .shoppingItemsNote), counter: draft.noteCounter) {
+            TextField(String(localized: .shoppingItemsNote), text: $draft.note,
+                      prompt: Text(.shoppingItemsNotePlaceholder), axis: .vertical)
+        }
+        .onChange(of: draft.note) { _, new in
+            if new.count > ItemDraft.noteLimit { draft.note = String(new.prefix(ItemDraft.noteLimit)) }
+        }
+    }
+
+    private var confirmButton: some View {
+        Button(action: save) {
+            if isEditMode {
+                Text(.save)
+            } else {
+                Label(.add, systemImage: "plus")
             }
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .disabled(!draft.isValid || isSaving)
+        .accessibilityIdentifier("add-item-confirm")
+    }
+
+    private func save() {
+        isSaving = true
+        Task {
+            // Android keeps the dialog open when the save fails.
+            if await onAdd(draft, picker) { dismiss() }
+            isSaving = false
         }
     }
 }

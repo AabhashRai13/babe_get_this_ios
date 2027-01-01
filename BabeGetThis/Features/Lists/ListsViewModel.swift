@@ -1,6 +1,33 @@
 import Foundation
 import Observation
 
+/// Every sheet the lists screen can show. One is up at a time.
+enum ListsSheet: Identifiable, Equatable {
+    case chooser
+    case name
+    case rename(ShoppingListSummary)
+    case voice
+    case authPrompt(AuthPromptContent)
+    case join
+    case joinAuthPrompt
+    case auth(ListsViewModel.AuthRoute)
+    case profile
+
+    var id: String {
+        switch self {
+        case .chooser: "chooser"
+        case .name: "name"
+        case .rename(let list): "rename.\(list.id)"
+        case .voice: "voice"
+        case .authPrompt(let content): "authPrompt.\(content.title)"
+        case .join: "join"
+        case .joinAuthPrompt: "joinAuthPrompt"
+        case .auth(let route): "auth.\(route.id)"
+        case .profile: "profile"
+        }
+    }
+}
+
 /// Lists overview state (Android `ShoppingListViewModel` + `ShoppingListUiState`).
 /// The lists come live from the `ShoppingListRepository`: one owner's lists, newest
 /// created first. `init(lists:)` is a fixed snapshot for previews.
@@ -66,8 +93,6 @@ final class ListsViewModel {
     private(set) var undoOffer: UndoOffer?
     /// "<name> deleted", while the Undo snackbar is up.
     var undoMessage: String? { undoOffer?.message }
-    /// The list whose rename dialog is open (Android `editingList`).
-    private(set) var renamingList: ShoppingListSummary?
 
     /// The repository's own models, kept so a delete can be undone with every field.
     @ObservationIgnored private var domainLists: [ShoppingList] = []
@@ -92,13 +117,10 @@ final class ListsViewModel {
     /// closing alert never reads "Your 0 lists". nil until there has been a notice.
     private(set) var adoptionNoticeShownCount: Int?
 
-    /// A sheet is up on the lists screen. An alert presented from the same view while one is
-    /// up can be swallowed, so the adoption notice waits for it to go.
-    var isSheetPresented: Bool { authRoute != nil || isChooserPresented || isVoicePresented || isProfilePresented }
-
-    /// The notice shows once there is a count and no sheet is up: a claim lands right after
-    /// signing in, often while the auth sheet is still on screen.
-    var isAdoptionNoticePresented: Bool { adoptionNotice > 0 && !isSheetPresented }
+    /// The notice shows once there is a count and no sheet is wanted: a claim lands right after
+    /// signing in, often while the auth sheet is still on screen, and an alert presented from the
+    /// same view as an open sheet can be swallowed.
+    var isAdoptionNoticePresented: Bool { adoptionNotice > 0 && sheets.requested == nil }
 
     init(lists: [ShoppingListSummary] = []) {
         self.lists = lists
@@ -143,16 +165,10 @@ final class ListsViewModel {
     /// (`LaunchedEffect(hasAccount)`). Nothing opened before the sign-out may reappear on the
     /// next sign-in, so every sheet, prompt, push and pending request is dropped here.
     private func closeEverythingAfterSignOut() {
-        profileRequested = false
+        sheets.dismiss()
+        // The screen that would report the dismissal is gone too.
+        sheets.didDismiss()
         isSettingsPresented = false
-        authRoute = nil
-        authPrompt = nil
-        isChooserPresented = false
-        isNamingList = false
-        isVoicePresented = false
-        isJoinDialogPresented = false
-        isJoinAuthPromptPresented = false
-        renamingList = nil
         openListRequest = nil
         joinedListToOpen = nil
         // The Undo snackbar's timer died with the lists screen. Left on offer, the next account
@@ -278,38 +294,71 @@ final class ListsViewModel {
 
     func didOpenRequestedList() { openListRequest = nil }
 
+    // MARK: - Sheets
+
+    private(set) var sheets = SheetHandoff<ListsSheet>()
+
+    /// A sheet is up, sliding away, or about to follow one that is.
+    var isSheetPresented: Bool { sheets.isBusy }
+
+    func sheetSwipedAway() { sheets.swipedAway() }
+
+    func sheetDidDismiss() { sheets.didDismiss() }
+
+    private func setRequested(_ isRequested: Bool, _ sheet: ListsSheet) {
+        if isRequested {
+            sheets.present(sheet)
+        } else {
+            dismiss(sheet)
+        }
+    }
+
+    /// Leaves any other sheet alone: a sheet that already handed off may still report its closing.
+    private func dismiss(_ sheet: ListsSheet?) {
+        guard let sheet, sheets.isRequested(sheet) else { return }
+        sheets.dismiss()
+    }
+
     // MARK: - Create chooser and voice gate
 
-    /// The Type / Voice chooser sheet is up.
-    private(set) var isChooserPresented = false
-    /// The name-the-list dialog is up (the Type path).
-    var isNamingList = false
-    /// The voice capture sheet is up (signed-in accounts only).
-    var isVoicePresented = false
+    /// The Type / Voice chooser.
+    private(set) var isChooserPresented: Bool {
+        get { sheets.isRequested(.chooser) }
+        set { setRequested(newValue, .chooser) }
+    }
+
+    /// Naming a new list (the Type path).
+    var isNamingList: Bool {
+        get { sheets.isRequested(.name) }
+        set { setRequested(newValue, .name) }
+    }
+
+    /// Voice capture (signed-in accounts only).
+    var isVoicePresented: Bool {
+        get { sheets.isRequested(.voice) }
+        set { setRequested(newValue, .voice) }
+    }
+
     /// The sign-in prompt for a gated feature, nil when none is showing.
-    private(set) var authPrompt: AuthPromptContent?
+    var authPrompt: AuthPromptContent? {
+        if case .authPrompt(let content) = sheets.requested { content } else { nil }
+    }
 
     /// Create button: opens the chooser.
     func startCreating() { isChooserPresented = true }
 
-    func dismissChooser() { isChooserPresented = false }
+    func pickType() { isNamingList = true }
 
-    func pickType() {
-        isChooserPresented = false
-        isNamingList = true
-    }
+    func typeInsteadOfVoice() { isNamingList = true }
 
     /// Voice needs a live account session (Android: guests get the auth prompt instead).
     func pickVoice() {
-        isChooserPresented = false
         if authState?.liveSessionUserId != nil {
             isVoicePresented = true
         } else {
-            authPrompt = .voice
+            sheets.present(.authPrompt(.voice))
         }
     }
-
-    func dismissAuthPrompt() { authPrompt = nil }
 
     /// Where the auth prompt sends a guest (AUTH-10).
     enum AuthRoute: String, Identifiable {
@@ -318,19 +367,22 @@ final class ListsViewModel {
     }
 
     /// The sign-in or create-account screen presented over the lists, nil when none is.
-    var authRoute: AuthRoute?
-
-    /// The prompt's "Sign in": closes the prompt and opens Login.
-    func promptSignIn() {
-        authPrompt = nil
-        authRoute = .login
+    var authRoute: AuthRoute? {
+        get { if case .auth(let route) = sheets.requested { route } else { nil } }
+        set {
+            if let newValue {
+                sheets.present(.auth(newValue))
+            } else {
+                dismiss(authRoute.map(ListsSheet.auth))
+            }
+        }
     }
 
-    /// The prompt's "Create account": closes the prompt and opens Register.
-    func promptCreateAccount() {
-        authPrompt = nil
-        authRoute = .register
-    }
+    /// The prompt's "Sign in": Login follows the prompt.
+    func promptSignIn() { authRoute = .login }
+
+    /// The prompt's "Create account": Register follows the prompt.
+    func promptCreateAccount() { authRoute = .register }
 
     // MARK: - Top bar and session banner (HOME-13, HOME-14, NAV-05)
 
@@ -365,18 +417,16 @@ final class ListsViewModel {
     var profileName: String? { authState?.userName }
     var profileEmail: String? { authState?.userEmail }
 
-    /// Asked for by the avatar. Only shown while an account exists; a sign-out also clears the
-    /// request itself, so the sheet can't reopen on the next sign-in.
-    private var profileRequested = false
+    /// Asked for by the avatar, and only while an account exists.
     var isProfilePresented: Bool {
-        get { profileRequested && hasAccount }
-        set { profileRequested = newValue }
+        get { sheets.isRequested(.profile) && hasAccount }
+        set { setRequested(newValue, .profile) }
     }
 
     /// The account control: the profile sheet for an account, Login otherwise.
     func tapAccountControl() {
         if hasAccount {
-            profileRequested = true
+            isProfilePresented = true
         } else {
             authRoute = .login
         }
@@ -472,11 +522,17 @@ final class ListsViewModel {
         pendingDelete = nil
     }
 
-    func startRenaming(id: String) {
-        renamingList = lists.first { $0.id == id }
+    /// The list being renamed (Android `editingList`).
+    var renamingList: ShoppingListSummary? {
+        if case .rename(let list) = sheets.requested { list } else { nil }
     }
 
-    func cancelRenaming() { renamingList = nil }
+    func startRenaming(id: String) {
+        guard let list = lists.first(where: { $0.id == id }) else { return }
+        sheets.present(.rename(list))
+    }
+
+    func cancelRenaming() { dismiss(renamingList.map(ListsSheet.rename)) }
 
     // MARK: - Voice
 
@@ -506,8 +562,14 @@ final class ListsViewModel {
 
     // MARK: - Join a shared list by code
 
-    private(set) var isJoinDialogPresented = false
-    private(set) var isJoinAuthPromptPresented = false
+    private(set) var isJoinDialogPresented: Bool {
+        get { sheets.isRequested(.join) }
+        set { setRequested(newValue, .join) }
+    }
+    private(set) var isJoinAuthPromptPresented: Bool {
+        get { sheets.isRequested(.joinAuthPrompt) }
+        set { setRequested(newValue, .joinAuthPrompt) }
+    }
     private(set) var isJoining = false
     /// Why the last join failed, shown inline in the dialog.
     private(set) var joinError: String?
@@ -529,8 +591,6 @@ final class ListsViewModel {
     func dismissJoinDialog() { isJoinDialogPresented = false }
 
     static var joinUnavailableMessage: String { String(localized: .joinListUnavailable) }
-
-    func dismissJoinAuthPrompt() { isJoinAuthPromptPresented = false }
 
     /// On success the replica lands in the database and the list appears through the live
     /// query, so nothing else happens here. On failure the dialog stays open with the error.
@@ -583,7 +643,7 @@ final class ListsViewModel {
             return // Cancelled.
         }
         switch result {
-        case .success: renamingList = nil
+        case .success: cancelRenaming()
         case .failure(let error): errorMessage = error.message
         }
     }
@@ -648,4 +708,9 @@ struct ListCardContent: Equatable {
         systemImage = isCompletedTab ? "checkmark" : "cart"
         isNameMuted = isCompletedTab
     }
+}
+
+extension ListsViewModel.Pane {
+    var emptyLook: PebbleLook { PebbleLook(expression: tab == .active ? .joyful : .sleepy) }
+    var emptyShowsHearts: Bool { tab == .active }
 }

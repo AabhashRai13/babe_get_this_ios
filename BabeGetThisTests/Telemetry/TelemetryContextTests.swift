@@ -8,7 +8,7 @@ final class TelemetryContextTests: XCTestCase {
     private let crashReporter = RecordingCrashReporter()
     private let consent = RecordingConsent()
     private let dataShape = CountingDataShape()
-    private let clock = ManualClock()
+    private let clock = ManualEpochClock()
     private let network = FakeOnline()
 
     private lazy var context = TelemetryContext(

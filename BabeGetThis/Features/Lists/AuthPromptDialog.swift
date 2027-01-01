@@ -17,52 +17,35 @@ struct AuthPromptContent: Equatable {
     static var dismissTitle: String { String(localized: .authRegister) }
 }
 
-/// Alert-style dialog: "Sign in" (primary) and "Create account". Either button also dismisses.
+/// The prompt's sheet: "Sign in" (primary) and "Create account". Neither button closes it: the
+/// screen's sheet route does, on the way to the auth sheet.
 struct AuthPromptDialog: View {
     let content: AuthPromptContent
     let onLogin: () -> Void
     let onRegister: () -> Void
-    let onDismiss: () -> Void
 
     var body: some View {
-        ZStack {
-            AppColors.scrim
-                .ignoresSafeArea()
-                .onTapGesture(perform: onDismiss)
-            VStack(alignment: .leading, spacing: 16) {
-                Text(content.title)
-                    .font(.title3.bold())
-                    .foregroundStyle(AppColors.textPrimary)
-                Text(content.body)
-                    .font(.subheadline)
-                    .foregroundStyle(AppColors.textSecondary)
-                HStack(spacing: 8) {
-                    Spacer()
-                    Button(AuthPromptContent.dismissTitle) {
-                        onDismiss()
-                        onRegister()
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AppColors.primary)
+        FittedSheet(title: content.title) {
+            Text(content.body)
+                .font(.subheadline)
+                .foregroundStyle(AppColors.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } actions: {
+            SheetActionRow {
+                Button(AuthPromptContent.dismissTitle, action: onRegister)
+                    .buttonStyle(OutlinedButtonStyle())
                     .accessibilityIdentifier("authPrompt.register")
-                    Button(AuthPromptContent.confirmTitle) {
-                        onDismiss()
-                        onLogin()
-                    }
+            } confirm: {
+                Button(AuthPromptContent.confirmTitle, action: onLogin)
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("authPrompt.login")
-                }
             }
-            .padding(24)
-            .frame(maxWidth: 360)
-            .background(AppColors.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .padding(.horizontal, 24)
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
     }
 }
 
 #Preview {
-    AuthPromptDialog(content: .voice, onLogin: {}, onRegister: {}, onDismiss: {})
+    Color.clear.sheet(isPresented: .constant(true)) {
+        AuthPromptDialog(content: .voice, onLogin: {}, onRegister: {})
+    }
 }

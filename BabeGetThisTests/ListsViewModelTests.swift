@@ -283,7 +283,7 @@ final class ListsViewModelTests: XCTestCase {
         let vm = observedViewModel()
         vm.startCreating()
         XCTAssertTrue(vm.isChooserPresented)
-        vm.dismissChooser()
+        vm.sheetSwipedAway()
         XCTAssertFalse(vm.isChooserPresented)
     }
 
@@ -325,7 +325,7 @@ final class ListsViewModelTests: XCTestCase {
     func testDismissAuthPromptClearsIt() {
         let vm = observedViewModel()
         vm.pickVoice()
-        vm.dismissAuthPrompt()
+        vm.sheetSwipedAway()
         XCTAssertNil(vm.authPrompt)
     }
 
@@ -519,7 +519,7 @@ final class ListsViewModelTests: XCTestCase {
         // The other sheets on this screen hold it too.
         vm.startCreating()
         XCTAssertFalse(vm.isAdoptionNoticePresented)
-        vm.dismissChooser()
+        vm.sheetSwipedAway()
         vm.isVoicePresented = true
         XCTAssertFalse(vm.isAdoptionNoticePresented)
         vm.isVoicePresented = false
@@ -552,6 +552,17 @@ final class ListsViewModelTests: XCTestCase {
         let empty = list("Groceries", total: 0, picked: 0)
         XCTAssertEqual(ListCardContent(list: empty, isCompletedTab: false).subtitle, "No items yet")
         XCTAssertEqual(ListCardContent(list: empty, isCompletedTab: true).subtitle, "No items yet")
+    }
+
+    // MARK: - Empty tabs
+
+    func testAnEmptyActiveTabCelebratesAndAnEmptyCompletedTabSleeps() {
+        let active = ListsViewModel.Pane(tab: .active, showsGreeting: false, sections: [])
+        let completed = ListsViewModel.Pane(tab: .completed, showsGreeting: false, sections: [])
+        XCTAssertEqual(active.emptyLook, PebbleLook(expression: .joyful))
+        XCTAssertTrue(active.emptyShowsHearts)
+        XCTAssertEqual(completed.emptyLook, PebbleLook(expression: .sleepy))
+        XCTAssertFalse(completed.emptyShowsHearts)
     }
 }
 

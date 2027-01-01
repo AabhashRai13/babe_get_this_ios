@@ -5,12 +5,18 @@ struct RootView: View {
     @Environment(AppContainer.self) private var container
     @State private var navigation = ListsNavigation()
     @State private var appliedInitialPath = false
+    @State private var fittedSheetMaxHeight = CGFloat.infinity
+
+    init() {
+        BackChevron.install()
+        NavigationBarTypography.apply()
+    }
 
     var body: some View {
         Group {
             switch container.session.screen {
             case .launch:
-                AppColors.background.ignoresSafeArea()
+                launchFrame
             case .welcome:
                 NavigationStack { WelcomeView() }
             case .lists:
@@ -19,6 +25,7 @@ struct RootView: View {
                               makeVoiceViewModel: { container.makeVoiceCaptureViewModel() },
                               onOpenList: { navigation.open($0) })
                 }
+                    .tint(AppColors.primary)
                     .environment(\.leaveAuthFromList) { exit in navigation.leaveAuth(exit) }
                     .onAppear {
                         guard !appliedInitialPath else { return }
@@ -30,6 +37,8 @@ struct RootView: View {
         .environment(\.profileViewModel, container.profile)
         // Every screen below, sheets included, reports itself through it (TEL-03).
         .environment(\.screenTracker, container.screenTracker)
+        .environment(\.fittedSheetMaxHeight, fittedSheetMaxHeight)
+        .background { sheetHeightReader }
         // The profile's messages outlive its sheet: "Your account has been deleted" shows on
         // Welcome. While the sheet is up, it shows them itself.
         .overlay(alignment: .bottom) {
@@ -43,6 +52,30 @@ struct RootView: View {
         .onChange(of: container.session.screen) { _, screen in
             if screen == .welcome { navigation.signedOut() }
         }
+        .bgtTypography()
+    }
+
+    /// Ignores the safe area as the launch screen does, so the icon does not move at hand-over.
+    private var launchFrame: some View {
+        ZStack {
+            AppColors.background
+            Image(.launchIcon).accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
+    }
+
+    private var sheetHeightReader: some View {
+        GeometryReader { proxy in
+            Color.clear.onChange(of: Self.fittedSheetMaxHeight(in: proxy), initial: true) { _, height in
+                fittedSheetMaxHeight = height
+            }
+        }
+    }
+
+    /// The window's height less its top inset. The keyboard moves height from `size` into the
+    /// bottom inset, so adding the two back together keeps it from shrinking open sheets.
+    private static func fittedSheetMaxHeight(in proxy: GeometryProxy) -> CGFloat {
+        proxy.size.height + proxy.safeAreaInsets.bottom - AppMetrics.sheetTopGap
     }
 }
 

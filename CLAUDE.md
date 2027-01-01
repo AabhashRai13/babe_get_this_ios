@@ -52,7 +52,8 @@ BabeGetThisIntegrationTests/  Tests against the local Docker Supabase (test plan
 BabeGetThisUITests/    A few journeys on the sample lists (test plan Full only)
 TestPlans/             Unit, Full + Integration .xctestplan files; they name targets by XcodeGen's stable ids
 supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android
-scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon)
+scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon),
+                       make-launch-icon.swift (regenerates LaunchIcon from the AppIcon art)
 scripts/ci/            install-xcodegen (the fixed XcodeGen release both workflows install)
 scripts/release/       what testflight.yml runs (install-signing, build-ipa, upload-to-testflight) + setup-signing-secrets
 ```
@@ -102,11 +103,14 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
   keys); the pipeline says so when they have expired.
 
 ## UI
-- Colours live in the asset catalog (light + dark), ported from Android `ui/theme/Color.kt`.
+- Colours live in the asset catalog (light + dark). Primary, the list accents and the dark palette are Android's
+  (`ui/theme/Color.kt`); the light surfaces are iOS's own warm cream and blush (spec 2026-12-28).
   Use `AppColors.*` and `ListAccent(listId:)`; never hard-code hex values in views.
 - Spacing and radii: `AppMetrics`. Buttons: `PrimaryButtonStyle`, `OutlinedButtonStyle`, `TonalFABStyle`.
-- System font (SF) with Dynamic Type text styles; Android uses default Roboto, so there is nothing to port.
+- System font in the rounded design (`bgtTypography()`, `NavigationBarTypography`) with Dynamic Type text styles.
   No numeric font sizes: a size that must be a number is an `@ScaledMetric` (`PolishPassTests` checks).
+- The mascot is drawn in code: `PebbleMascot(look)` and `PebbleDuo()` in `Core/DesignSystem/Mascot/`. Decorative,
+  hidden from VoiceOver, still under Reduce Motion.
 - Copy lives in `BabeGetThis/Resources/Localizable.xcstrings` under Android's `strings.xml` keys (iOS-only
   keys get a comment). Use the generated symbols, `Text(.shoppingListEmptyTitle)` /
   `String(localized: .snackbarDeleted(name))`; never a user-facing literal. `TextField(LocalizedStringResource, ...)`

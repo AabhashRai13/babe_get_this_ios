@@ -4,26 +4,18 @@ import SwiftUI
 struct CreateListChooserSheet: View {
     let onPickType: () -> Void
     let onPickVoice: () -> Void
-    /// 190 pt at the default text size; taller as the tile labels grow, so they never clip.
-    @ScaledMetric(relativeTo: .subheadline) private var sheetHeight: CGFloat = 190
 
     var body: some View {
-        HStack(spacing: 12) {
-            ChooserTile(systemImage: "pencil", label: String(localized: .createListType),
-                        badge: AppColors.secondaryContainer, onBadge: AppColors.onSecondaryContainer,
-                        identifier: "chooser.type", action: onPickType)
-            ChooserTile(systemImage: "mic.fill", label: String(localized: .createListVoice),
-                        badge: AppColors.primaryContainer, onBadge: AppColors.onPrimaryContainer,
-                        identifier: "chooser.voice", action: onPickVoice)
+        FittedSheet {
+            HStack(spacing: 12) {
+                ChooserTile(systemImage: "pencil", label: String(localized: .createListType),
+                            badge: AppColors.secondaryContainer, onBadge: AppColors.onSecondaryContainer,
+                            identifier: "chooser.type", action: onPickType)
+                ChooserTile(systemImage: "mic.fill", label: String(localized: .createListVoice),
+                            badge: AppColors.primaryContainer, onBadge: AppColors.onPrimaryContainer,
+                            identifier: "chooser.voice", action: onPickVoice)
+            }
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 24)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity)
-        .background(AppColors.surface)
-        .presentationDetents([.height(sheetHeight)])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(28)
     }
 }
 
@@ -52,7 +44,7 @@ private struct ChooserTile: View {
             .background(AppColors.surfaceContainerHigh, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
