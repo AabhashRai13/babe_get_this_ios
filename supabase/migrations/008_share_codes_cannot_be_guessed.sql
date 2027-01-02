@@ -1,9 +1,10 @@
--- An account may enter at most 10 wrong share codes an hour, so that codes
--- cannot be found by trying them all.
+-- Share codes cannot be found by trying them all: the server picks every code,
+-- and an account may enter at most 10 wrong ones an hour.
 -- Run AFTER 007. Written in the iOS repo first (supabase/ios-first-migrations.txt).
--- Compatible with every app version: a join that works and a wrong code get
--- the same answers as before. Over the limit the call fails with
--- 'too_many_attempts', which older versions show as a failed request.
+-- Compatible with every app version since 003: they show the code the server
+-- returns, and a join that works and a wrong code get the same answers as
+-- before. Over the limit the call fails with 'too_many_attempts', which older
+-- versions show as a failed request.
 
 create schema sharing_private;
 revoke all on schema sharing_private from public, anon, authenticated;
@@ -71,5 +72,55 @@ $$;
 
 revoke execute on function public.join_list_by_code(text) from public, anon;
 grant  execute on function public.join_list_by_code(text) to authenticated;
+
+-- A client-chosen code was a second way to guess: giving your own list a code
+-- failed with "duplicate key" exactly when some other list had it. So a code
+-- from a client only says "share this list", and the code itself is made here.
+-- 32 characters without 0, O, 1 and I, as in the apps.
+create function sharing_private.new_share_code()
+returns text
+language plpgsql
+volatile
+set search_path = ''
+as $$
+declare
+  c_alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  v_random   bytea;
+  v_code     text;
+begin
+  loop
+    v_random := uuid_send(gen_random_uuid());   -- its first six bytes are all random
+    select string_agg(substr(c_alphabet, 1 + (get_byte(v_random, i) & 31), 1), '' order by i)
+    into v_code
+    from generate_series(0, 5) as i;
+    exit when not exists (select 1 from public.lists l where l.share_code = v_code);
+  end loop;
+  return v_code;
+end;
+$$;
+
+create function sharing_private.pick_share_code()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or new.share_code is null then
+    return new;   -- the owner in the SQL editor, or a list that is not shared
+  end if;
+  if tg_op = 'INSERT' or old.share_code is null then
+    new.share_code := sharing_private.new_share_code();
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function sharing_private.new_share_code() from public, anon, authenticated;
+revoke all on function sharing_private.pick_share_code() from public, anon, authenticated;
+
+create trigger lists_pick_share_code
+  before insert or update on public.lists
+  for each row execute function sharing_private.pick_share_code();
 
 notify pgrst, 'reload schema';

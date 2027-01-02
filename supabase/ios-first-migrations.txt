@@ -2,5 +2,5 @@
 # scripts/check-migrations.sh lets these be missing from the Android clone. Copy each file there
 # unchanged, then take its line out of this list.
 007_delete_user_requires_session.sql
-008_limit_failed_joins.sql
+008_share_codes_cannot_be_guessed.sql
 009_read_rules_start_from_memberships.sql

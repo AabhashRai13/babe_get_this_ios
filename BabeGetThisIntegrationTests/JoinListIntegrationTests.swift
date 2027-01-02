@@ -12,9 +12,11 @@ final class JoinListIntegrationTests: LocalSupabaseTestCase {
         try await owner.remote.upsertItems([milk])
 
         // Sharing a list that already syncs: a targeted UPDATE that sets the code once.
-        let code = newShareCode()
-        let stored = try await owner.remote.setShareCode(listId: list.id, code: code)
-        XCTAssertEqual(stored, code)
+        let asked = newShareCode()
+        let stored = try await owner.remote.setShareCode(listId: list.id, code: asked)
+        let code = try XCTUnwrap(stored)
+        XCTAssertNotEqual(code, asked, "the server picks the code (migration 008)")
+        XCTAssertTrue(code.count == ShareRepository.codeLength && code.allSatisfy(ShareRepository.alphabet.contains), code)
         let kept = try await owner.remote.setShareCode(listId: list.id, code: newShareCode())
         XCTAssertEqual(kept, code, "the first code is write-once (migration 003)")
 
