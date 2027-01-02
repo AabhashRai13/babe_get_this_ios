@@ -37,7 +37,7 @@ final class GotThisRepositoryTests: XCTestCase {
         let snapshot = try await XCTUnwrapAsync(await snapshots.next())
         XCTAssertEqual(snapshot.ownerId, "u1")
         XCTAssertEqual(snapshot.unticked, [ListedItem(id: "i1", name: "Milk")])
-        XCTAssertEqual(snapshot.uncheckedNames.sorted(), ["Eggs", "Milk"])
+        XCTAssertEqual(snapshot.untickedNamesOnAllLists.sorted(), ["Eggs", "Milk"])
         XCTAssertEqual(snapshot.purchases, [HistoryPurchase(name: "Milk", itemKey: "milk", categoryId: nil, boughtAt: 1_000)])
         XCTAssertEqual(snapshot.mutedKeys(at: now), ["egg"], "an expired mute no longer counts")
     }

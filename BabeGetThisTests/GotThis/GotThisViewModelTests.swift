@@ -75,7 +75,7 @@ final class GotThisViewModelTests: XCTestCase {
         try await list("Milk")
         try await buy("Milk", daysAgo: 2)
         open()
-        await eventually("no hint") { model.hints["i1"]?.daysAgo == 2 }
+        await eventually("no hint") { model.hintsByItemId["i1"]?.daysAgo == 2 }
         await eventually("not counted") { analytics.events == [.gotThisHintShown(source: .category, daysAgo: 2, holdout: false)] }
     }
 
@@ -84,7 +84,7 @@ final class GotThisViewModelTests: XCTestCase {
         try await buy("Milk", daysAgo: 2)
         open()
         try await settle()
-        XCTAssertEqual(model.hints, [:])
+        XCTAssertEqual(model.hintsByItemId, [:])
     }
 
     func testInTheHoldoutHintsAreCountedButNotShown() async throws {
@@ -94,16 +94,16 @@ final class GotThisViewModelTests: XCTestCase {
         try await buy("Milk", daysAgo: 2)
         open()
         await eventually("not counted") { analytics.events == [.gotThisHintShown(source: .category, daysAgo: 2, holdout: true)] }
-        XCTAssertEqual(model.hints, [:])
+        XCTAssertEqual(model.hintsByItemId, [:])
     }
 
     func testTurningHintsOffHidesThemAtOnce() async throws {
         try await list("Milk")
         try await buy("Milk", daysAgo: 2)
         open()
-        await eventually("no hint") { !model.hints.isEmpty }
+        await eventually("no hint") { !model.hintsByItemId.isEmpty }
         switches.hintsEnabled = false
-        XCTAssertEqual(model.hints, [:])
+        XCTAssertEqual(model.hintsByItemId, [:])
     }
 
     func testHintsAppearOnceTheFlagArrives() async throws {
@@ -112,18 +112,18 @@ final class GotThisViewModelTests: XCTestCase {
         try await buy("Milk", daysAgo: 2)
         open()
         try await settle()
-        XCTAssertEqual(model.hints, [:])
+        XCTAssertEqual(model.hintsByItemId, [:])
         _ = await switches.loadFlagsIfNeeded()
-        XCTAssertEqual(model.hints["i1"]?.daysAgo, 2)
+        XCTAssertEqual(model.hintsByItemId["i1"]?.daysAgo, 2)
     }
 
     func testMutingAHintTakesItAway() async throws {
         try await list("Milk")
         try await buy("Milk", daysAgo: 2)
         open()
-        await eventually("no hint") { !model.hints.isEmpty && !analytics.events.isEmpty }
+        await eventually("no hint") { !model.hintsByItemId.isEmpty && !analytics.events.isEmpty }
         await model.muteHint(itemId: "i1")
-        await eventually("still there") { model.hints.isEmpty }
+        await eventually("still there") { model.hintsByItemId.isEmpty }
         XCTAssertEqual(analytics.events.last, .gotThisHintOutcome(.muted, holdout: false))
     }
 
@@ -131,10 +131,10 @@ final class GotThisViewModelTests: XCTestCase {
         try await list("Milk")
         try await buy("Milk", daysAgo: 0)
         open()
-        await eventually("no hint") { model.hints["i1"]?.daysAgo == 0 }
+        await eventually("no hint") { model.hintsByItemId["i1"]?.daysAgo == 0 }
         clock.now += day
         await model.resumed()
-        XCTAssertEqual(model.hints["i1"]?.daysAgo, 1)
+        XCTAssertEqual(model.hintsByItemId["i1"]?.daysAgo, 1)
     }
 
     func testAChangedTimeZoneIsUsedOnReturn() async throws {
@@ -142,10 +142,10 @@ final class GotThisViewModelTests: XCTestCase {
         try await buy("Milk", daysAgo: 0)
         clock.now += 6 * GotThisTestTime.hour
         open()
-        await eventually("no hint") { model.hints["i1"]?.daysAgo == 0 }
+        await eventually("no hint") { model.hintsByItemId["i1"]?.daysAgo == 0 }
         zone.zone = TimeZone(identifier: "Asia/Tokyo")!
         await model.resumed()
-        XCTAssertEqual(model.hints["i1"]?.daysAgo, 1, "in Tokyo it is already tomorrow")
+        XCTAssertEqual(model.hintsByItemId["i1"]?.daysAgo, 1, "in Tokyo it is already tomorrow")
     }
 
     // MARK: - Usuals

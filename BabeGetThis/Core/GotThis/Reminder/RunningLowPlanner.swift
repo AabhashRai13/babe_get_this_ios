@@ -21,7 +21,7 @@ enum RunningLowPlanner {
             let isoWeek = GotThisDays.isoWeek(evening.firesAt, in: zone)
             guard isBeforeTheUsualDay, plans.last?.isoWeek != isoWeek else { continue }
             let due = history.due(
-                uncheckedNames: snapshot.uncheckedNames, mutedKeys: snapshot.mutedKeys(at: evening.firesAt),
+                untickedNames: snapshot.untickedNamesOnAllLists, mutedKeys: snapshot.mutedKeys(at: evening.firesAt),
                 at: evening.firesAt + GotThisDays.dayMillis, in: zone)
             guard !due.isEmpty else { continue }
             let named = due.prefix(GotThisRules.maxNotificationNames).map(\.name)

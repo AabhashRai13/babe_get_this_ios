@@ -11,8 +11,7 @@ struct HistorySnapshot: Equatable, Sendable {
     var ownerId: String?
     /// The open list's items still to be bought.
     var unticked: [ListedItem] = []
-    /// The same for all of the owner's lists, names only.
-    var uncheckedNames: [String] = []
+    var untickedNamesOnAllLists: [String] = []
     var purchases: [HistoryPurchase] = []
     var mutes: [ItemMuteRecord] = []
 
@@ -72,7 +71,7 @@ struct GotThisRepository: Sendable {
     private static func snapshot(_ db: Database, ownerId: String?) throws -> HistorySnapshot {
         HistorySnapshot(
             ownerId: ownerId,
-            uncheckedNames: try ShoppingItemDao.uncheckedNames(db, accountId: ownerId),
+            untickedNamesOnAllLists: try ShoppingItemDao.untickedNames(db, accountId: ownerId),
             purchases: try PurchaseDao.live(db, accountId: ownerId).map(HistoryPurchase.init),
             mutes: try GotThisStateDao.mutes(db, accountId: ownerId ?? GotThisIds.guestStateId))
     }

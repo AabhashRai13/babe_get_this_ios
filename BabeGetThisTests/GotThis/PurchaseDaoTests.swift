@@ -191,8 +191,8 @@ final class PurchaseDaoTests: XCTestCase {
                    TestData.itemEntity(id: "e", listId: "gone", name: "Rice"),
                    TestData.itemEntity(id: "f", listId: "guest", name: "Jam"))
         try queue.read { db in
-            XCTAssertEqual(try ShoppingItemDao.uncheckedNames(db, accountId: "u1"), ["Milk"])
-            XCTAssertEqual(try ShoppingItemDao.uncheckedNames(db, accountId: nil), ["Jam"])
+            XCTAssertEqual(try ShoppingItemDao.untickedNames(db, accountId: "u1"), ["Milk"])
+            XCTAssertEqual(try ShoppingItemDao.untickedNames(db, accountId: nil), ["Jam"])
         }
     }
 }

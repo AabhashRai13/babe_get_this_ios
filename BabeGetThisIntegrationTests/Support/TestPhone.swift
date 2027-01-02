@@ -46,7 +46,7 @@ struct TestPhone {
         let current = try await snapshots.next()
         let snapshot = try XCTUnwrap(current)
         let hints = PurchaseHistory(snapshot.purchases).hints(
-            for: snapshot.unticked.map { ($0.id, $0.name) }, mutedKeys: [], now: Self.now(), in: .current)
+            for: snapshot.unticked, mutedKeys: [], now: Self.now(), in: .current)
         return Dictionary(uniqueKeysWithValues: snapshot.unticked.compactMap { item in
             hints[item.id].map { (item.name, $0.daysAgo) }
         })

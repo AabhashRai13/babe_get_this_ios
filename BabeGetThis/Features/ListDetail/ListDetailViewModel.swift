@@ -220,7 +220,6 @@ final class ListDetailViewModel {
         return saved
     }
 
-    /// Adds something usually bought, as it was last bought.
     func addUsual(_ item: UsualItem) async -> Bool {
         let saved = await run {
             try await source.addItem(listId: listId, name: item.name, quantity: "1", categoryId: item.categoryId,

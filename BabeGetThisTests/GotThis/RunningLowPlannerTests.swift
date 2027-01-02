@@ -18,9 +18,9 @@ final class RunningLowPlannerTests: XCTestCase {
     }
 
     private func plans(_ purchases: [HistoryPurchase], now: Int64, in zone: TimeZone = GotThisTestTime.utc,
-                       unchecked: [String] = [], mutes: [ItemMuteRecord] = []) -> [RunningLowPlan] {
+                       unticked: [String] = [], mutes: [ItemMuteRecord] = []) -> [RunningLowPlan] {
         RunningLowPlanner.plans(
-            from: HistorySnapshot(uncheckedNames: unchecked, purchases: purchases, mutes: mutes), now: now, in: zone)
+            from: HistorySnapshot(untickedNamesOnAllLists: unticked, purchases: purchases, mutes: mutes), now: now, in: zone)
     }
 
     func testASaturdayShopperIsRemindedOnFridayAtSix() {
@@ -32,7 +32,7 @@ final class RunningLowPlannerTests: XCTestCase {
 
     func testWithNoUsualDayItIsTheFirstEveningSomethingIsDue() {
         // Every ten days: due from day 9, the 29th, and named the evening before.
-        let plans = plans(bought("Coffee", on: [at(1 - 0), at(10), at(20)]), now: at(22))
+        let plans = plans(bought("Coffee", on: [at(1), at(10), at(20)]), now: at(22))
         XCTAssertEqual(plans.first?.firesAt, at(28, 18))
     }
 
@@ -64,7 +64,7 @@ final class RunningLowPlannerTests: XCTestCase {
     func testWhatIsOnAListOrMutedIsNotNamed() {
         let purchases = everySaturday("Eggs") + everySaturday("Milk") + everySaturday("Bread")
         let mute = ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 0, mutedUntil: at(30))
-        XCTAssertEqual(plans(purchases, now: at(23), unchecked: ["eggs"], mutes: [mute]).first?.names, ["Bread"])
+        XCTAssertEqual(plans(purchases, now: at(23), unticked: ["eggs"], mutes: [mute]).first?.names, ["Bread"])
     }
 
     func testSixInTheEveningHoldsAcrossAClockChange() {

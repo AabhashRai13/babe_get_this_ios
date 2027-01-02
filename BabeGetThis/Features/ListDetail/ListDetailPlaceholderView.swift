@@ -363,7 +363,7 @@ struct ListDetailScreen: View {
     }
 
     private func boughtHint(for item: ShoppingItem, onRemove: @escaping () -> Void) -> BoughtHintMenu? {
-        gotThis.hints[item.id].map { hint in
+        gotThis.hintsByItemId[item.id].map { hint in
             BoughtHintMenu(daysAgo: hint.daysAgo, onRemove: onRemove,
                            onMute: { Task { await gotThis.muteHint(itemId: item.id) } })
         }

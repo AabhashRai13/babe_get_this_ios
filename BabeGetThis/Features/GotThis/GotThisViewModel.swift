@@ -59,8 +59,7 @@ final class GotThisViewModel {
 
     // MARK: - Shown
 
-    /// By item id.
-    var hints: [String: BoughtHint] {
+    var hintsByItemId: [String: BoughtHint] {
         switches.showsHints(for: ownerId) ? foundHints : [:]
     }
 
@@ -105,8 +104,8 @@ final class GotThisViewModel {
         let mutedKeys = snapshot.mutedKeys(at: now)
         judgedAt = now
         ownerId = snapshot.ownerId
-        foundHints = history.hints(for: snapshot.unticked.map { ($0.id, $0.name) }, mutedKeys: mutedKeys, now: now, in: zone)
-        due = history.due(uncheckedNames: snapshot.uncheckedNames, mutedKeys: mutedKeys, at: now, in: zone)
+        foundHints = history.hints(for: snapshot.unticked, mutedKeys: mutedKeys, now: now, in: zone)
+        due = history.due(untickedNames: snapshot.untickedNamesOnAllLists, mutedKeys: mutedKeys, at: now, in: zone)
         takenKeys.formIntersection(due.map(\.canonicalKey))
 
         if !foundHints.isEmpty { await tracker.hintsPresent(Array(foundHints.values), ownerId: ownerId) }

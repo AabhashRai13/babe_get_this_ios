@@ -32,10 +32,6 @@ final class GotThisScreenTests: XCTestCase {
         }
     }
 
-    private func itemNames(_ database: AppDatabase) async throws -> [String] {
-        try await database.items.itemsByListId("L1").map(\.name)
-    }
-
     func testAHintIsReadUnderItsItem() async throws {
         _ = try await open([TestData.itemEntity(id: "i1", listId: "L1", name: "Milk")] + bought("Milk", daysAgo: 3))
         await app.waitFor("Bought 3 days ago")

@@ -39,7 +39,7 @@ struct PurchaseHistory: Sendable {
 
     var boughtTimes: [Int64] { purchasesByKey.values.flatMap { $0.map(\.boughtAt) } }
 
-    func hints(for unticked: [(id: String, name: String)], mutedKeys: Set<String>, now: Int64,
+    func hints(for unticked: [ListedItem], mutedKeys: Set<String>, now: Int64,
                in zone: TimeZone) -> [String: BoughtHint] {
         var hints: [String: BoughtHint] = [:]
         for item in unticked {
@@ -52,13 +52,18 @@ struct PurchaseHistory: Sendable {
         return hints
     }
 
-    /// Most overdue first. Nothing that is already waiting on a list.
-    func due(uncheckedNames: [String], mutedKeys: Set<String>, at judgedAt: Int64, in zone: TimeZone) -> [UsualItem] {
-        let onLists = Set(uncheckedNames.compactMap { group(named: $0)?.canonicalKey })
+    /// Most overdue first, then by name. Nothing that is already waiting on a list.
+    func due(untickedNames: [String], mutedKeys: Set<String>, at judgedAt: Int64, in zone: TimeZone) -> [UsualItem] {
+        let onLists = Set(untickedNames.compactMap { group(named: $0)?.canonicalKey })
         return groups
             .filter { !onLists.contains($0.canonicalKey) && !isMuted($0, mutedKeys) }
             .compactMap { usual($0, at: judgedAt, in: zone) }
-            .sorted { ($1.daysOverdue, $0.name) < ($0.daysOverdue, $1.name) }
+            .sorted(by: leads)
+    }
+
+    private func leads(_ a: UsualItem, _ b: UsualItem) -> Bool {
+        if a.daysOverdue != b.daysOverdue { return a.daysOverdue > b.daysOverdue }
+        return a.name < b.name
     }
 
     func predictionError(forKey key: String, now: Int64, in zone: TimeZone) -> Int? {

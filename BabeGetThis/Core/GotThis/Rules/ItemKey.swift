@@ -26,7 +26,7 @@ enum ItemKey {
         let first = Array(a.utf16), second = Array(b.utf16)
         guard min(first.count, second.count) >= shortestKeyWithTypos,
               abs(first.count - second.count) <= 1,
-              wordCount(first) == wordCount(second)
+              spaceCount(first) == spaceCount(second)
         else { return false }
         return isOneEditApart(first, second)
     }
@@ -79,11 +79,9 @@ enum ItemKey {
         var rest = words[...]
         var droppedNumber = false
         while let first = rest.first {
-            if isQuantity(first) {
-                droppedNumber = true
-            } else if !(droppedNumber && (units.contains(first) || first == "of")) {
-                break
-            }
+            let isUnitAfterNumber = droppedNumber && (units.contains(first) || first == "of")
+            guard isQuantity(first) || isUnitAfterNumber else { break }
+            droppedNumber = true
             rest.removeFirst()
         }
         while let last = rest.last {
@@ -106,7 +104,7 @@ enum ItemKey {
 
     // MARK: - Typos
 
-    private static func wordCount(_ key: [UInt16]) -> Int {
+    private static func spaceCount(_ key: [UInt16]) -> Int {
         key.count { $0 == UInt16(ascii: " ") }
     }
 

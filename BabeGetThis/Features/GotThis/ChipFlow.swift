@@ -25,11 +25,10 @@ struct ChipFlow: Layout {
                 next = CGPoint(x: 0, y: next.y + lineHeight + spacing)
                 lineHeight = 0
             }
-            defer {
-                next.x += size.width + spacing
-                lineHeight = max(lineHeight, size.height)
-            }
-            return CGRect(origin: next, size: size)
+            let frame = CGRect(origin: next, size: size)
+            next.x = frame.maxX + spacing
+            lineHeight = max(lineHeight, size.height)
+            return frame
         }
     }
 }

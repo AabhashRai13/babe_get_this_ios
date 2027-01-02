@@ -14,12 +14,12 @@ final class PurchaseHistoryTests: XCTestCase {
     }
 
     private func hints(_ purchases: [HistoryPurchase], on names: [String], muted: Set<String> = []) -> [String: BoughtHint] {
-        PurchaseHistory(purchases).hints(for: names.map { (id: "i-\($0)", name: $0) }, mutedKeys: muted, now: now, in: utc)
+        PurchaseHistory(purchases).hints(for: names.map { ListedItem(id: "i-\($0)", name: $0) }, mutedKeys: muted, now: now, in: utc)
     }
 
-    private func due(_ purchases: [HistoryPurchase], unchecked: [String] = [], muted: Set<String> = [],
+    private func due(_ purchases: [HistoryPurchase], unticked: [String] = [], muted: Set<String> = [],
                      inDays days: Int = 0) -> [UsualItem] {
-        PurchaseHistory(purchases).due(uncheckedNames: unchecked, mutedKeys: muted,
+        PurchaseHistory(purchases).due(untickedNames: unticked, mutedKeys: muted,
                                        at: now + Int64(days) * GotThisTestTime.day, in: utc)
     }
 
@@ -71,7 +71,7 @@ final class PurchaseHistoryTests: XCTestCase {
 
     func testANearSpellingAlreadyOnAListRemovesTheUsual() {
         let purchases = buy("banana", daysAgo: 21, 14, 7) + buy("Eggs", daysAgo: 21, 14, 7)
-        XCTAssertEqual(due(purchases, unchecked: ["bannana"]).map(\.name), ["Eggs"])
+        XCTAssertEqual(due(purchases, unticked: ["bannana"]).map(\.name), ["Eggs"])
     }
 
     func testAMutedGroupIsNotAUsual() {
@@ -114,7 +114,7 @@ final class PurchaseHistoryTests: XCTestCase {
             (0..<25).map { HistoryPurchase(name: name, itemKey: ItemKey.of(name), categoryId: nil,
                                            boughtAt: now - Int64($0 * 7) * GotThisTestTime.day) }
         }
-        let list = names.prefix(30).map { (id: $0, name: $0) }
+        let list = names.prefix(30).map { ListedItem(id: $0, name: $0) }
 
         let taken = ContinuousClock().measure {
             _ = PurchaseHistory(purchases).hints(for: Array(list), mutedKeys: [], now: now, in: utc)

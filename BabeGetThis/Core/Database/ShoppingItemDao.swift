@@ -88,7 +88,7 @@ struct ShoppingItemDao: Sendable {
     }
 
     /// The names still to be bought on one owner's lists (nil is the guest).
-    static func uncheckedNames(_ db: Database, accountId: String?) throws -> [String] {
+    static func untickedNames(_ db: Database, accountId: String?) throws -> [String] {
         try String.fetchAll(db, sql: """
             SELECT i.name FROM shopping_items i
             JOIN shopping_lists l ON l.id = i.listId
