@@ -179,6 +179,8 @@ struct ListDetailScreen: View {
             ).run()
         }
         .leaveEmptyListGuard(leaveGuard, model: model)
+        .leavesWhenListIsGone(listId: list.id, repository: container.listRepository,
+                              chrome: chrome, leaveGuard: leaveGuard)
         .onChange(of: model.errorMessage) { _, message in
             guard message != nil else { return }
             errorTask?.cancel()
