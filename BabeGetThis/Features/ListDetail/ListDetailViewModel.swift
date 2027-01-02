@@ -52,7 +52,7 @@ final class ListDetailViewModel {
 
     init(listId: String, source: any ListDetailItemsSource, analytics: any ListDetailAnalytics,
          haptics: any HapticPlaying = SystemHapticPlayer(), clock: any Clock<Duration> = ContinuousClock(),
-         hintOutcomes: any HintOutcomeRecording = NoHintOutcomes()) {
+         hintOutcomes: any HintOutcomeRecording) {
         self.listId = listId
         self.source = source
         self.analytics = analytics

@@ -44,8 +44,22 @@ struct ItemMuteRecord: Codable, Equatable, Sendable, FetchableRecord, Persistabl
     /// `GotThisIds.guestStateId` for a guest.
     var accountId: String
     var itemKey: String
-    var keptInARow: Int
+    var ignoredInARow: Int
     var mutedUntil: Int64? = nil
+
+    mutating func hintIgnored(at now: Int64) {
+        ignoredInARow += 1
+        if ignoredInARow >= GotThisRules.muteAfterIgnored { keepAway(from: now) }
+    }
+
+    mutating func hintHeeded() {
+        ignoredInARow = 0
+    }
+
+    mutating func keepAway(from now: Int64) {
+        ignoredInARow = 0
+        mutedUntil = now + Int64(GotThisRules.muteDays) * GotThisDays.dayMillis
+    }
 }
 
 /// An item that is showing a hint, until the person does something with it. Never leaves the phone.

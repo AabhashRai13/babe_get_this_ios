@@ -60,7 +60,7 @@ final class GotThisBackfillTests: XCTestCase {
         try await database.insert([
             TestData.purchase("p1", accountId: nil, itemKey: "stale", name: "2 Organic Bananas"),
             TestData.purchase("p2", itemKey: "stale", name: "Milk"),
-            ItemMuteRecord(accountId: "u1", itemKey: "stale", keptInARow: 2, mutedUntil: 5),
+            ItemMuteRecord(accountId: "u1", itemKey: "stale", ignoredInARow: 2, mutedUntil: 5),
             HintImpressionRecord(itemId: "i1", accountId: "u1", canonicalKey: "stale", shownAt: now, holdout: false),
         ])
         try await backfill.runOnce()
@@ -75,7 +75,7 @@ final class GotThisBackfillTests: XCTestCase {
     func testOnlyOldImpressionsAreForgottenOnAnOrdinaryLaunch() async throws {
         let day = GotThisTestTime.day
         try await database.insert([
-            ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 2, mutedUntil: 5),
+            ItemMuteRecord(accountId: "", itemKey: "milk", ignoredInARow: 2, mutedUntil: 5),
             HintImpressionRecord(itemId: "old", accountId: "", canonicalKey: "milk", shownAt: now - 31 * day, holdout: false),
             HintImpressionRecord(itemId: "new", accountId: "", canonicalKey: "milk", shownAt: now - 29 * day, holdout: false),
         ])

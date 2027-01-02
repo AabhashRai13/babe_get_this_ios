@@ -91,16 +91,16 @@ final class HintTrackerTests: XCTestCase {
         XCTAssertEqual(analytics.events, [.gotThisHintOutcome(.ticked, holdout: false), .gotThisHintOutcome(.ticked, holdout: false)])
         let (left, mutes) = try await (impressions(), mutes())
         XCTAssertEqual(left, [])
-        XCTAssertEqual(mutes, [ItemMuteRecord(accountId: regular, itemKey: "milk", keptInARow: 0, mutedUntil: clock.now + 60 * day)])
+        XCTAssertEqual(mutes, [ItemMuteRecord(accountId: regular, itemKey: "milk", ignoredInARow: 0, mutedUntil: clock.now + 60 * day)])
     }
 
     func testRemovingTheItemMeansTheHintWasUseful() async throws {
-        try await database.insert([ItemMuteRecord(accountId: regular, itemKey: "milk", keptInARow: 1)])
+        try await database.insert([ItemMuteRecord(accountId: regular, itemKey: "milk", ignoredInARow: 1)])
         try await showedHint("i1")
         await tracker.itemDeleted("i1")
         XCTAssertEqual(analytics.events, [.gotThisHintOutcome(.removed, holdout: false)])
         let mutes = try await mutes()
-        XCTAssertEqual(mutes.map(\.keptInARow), [0])
+        XCTAssertEqual(mutes.map(\.ignoredInARow), [0])
     }
 
     func testRemovingAnItemNeverIgnoredLeavesNoMuteBehind() async throws {
@@ -115,14 +115,14 @@ final class HintTrackerTests: XCTestCase {
         await tracker.hintMuted(hint("i1"), ownerId: regular)
         XCTAssertEqual(analytics.events, [.gotThisHintOutcome(.muted, holdout: false)])
         let mutes = try await mutes()
-        XCTAssertEqual(mutes, [ItemMuteRecord(accountId: regular, itemKey: "milk", keptInARow: 0, mutedUntil: clock.now + 60 * day)])
+        XCTAssertEqual(mutes, [ItemMuteRecord(accountId: regular, itemKey: "milk", ignoredInARow: 0, mutedUntil: clock.now + 60 * day)])
     }
 
     /// A hint can be on screen without having been counted, such as when the flag arrived with the list open.
     func testMutingAHintThatWasNeverCountedStillKeepsItAway() async throws {
         await tracker.hintMuted(hint("i1"), ownerId: nil)
         let mutes = try await mutes()
-        XCTAssertEqual(mutes, [ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 0, mutedUntil: clock.now + 60 * day)])
+        XCTAssertEqual(mutes, [ItemMuteRecord(accountId: "", itemKey: "milk", ignoredInARow: 0, mutedUntil: clock.now + 60 * day)])
     }
 
     func testAnItemWithoutAHintReportsNothing() async throws {

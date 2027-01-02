@@ -105,7 +105,7 @@ struct AppDatabase: Sendable {
             try db.create(table: "item_mutes") { t in
                 t.column("accountId", .text).notNull()
                 t.column("itemKey", .text).notNull()
-                t.column("keptInARow", .integer).notNull()
+                t.column("ignoredInARow", .integer).notNull()
                 t.column("mutedUntil", .integer)
                 t.primaryKey(["accountId", "itemKey"])
             }

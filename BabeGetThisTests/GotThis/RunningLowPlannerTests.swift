@@ -63,7 +63,7 @@ final class RunningLowPlannerTests: XCTestCase {
 
     func testWhatIsOnAListOrMutedIsNotNamed() {
         let purchases = everySaturday("Eggs") + everySaturday("Milk") + everySaturday("Bread")
-        let mute = ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 0, mutedUntil: at(30))
+        let mute = ItemMuteRecord(accountId: "", itemKey: "milk", ignoredInARow: 0, mutedUntil: at(30))
         XCTAssertEqual(plans(purchases, now: at(23), unticked: ["eggs"], mutes: [mute]).first?.names, ["Bread"])
     }
 

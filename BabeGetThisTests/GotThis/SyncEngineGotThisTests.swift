@@ -144,7 +144,7 @@ final class SyncEngineGotThisTests: XCTestCase {
 
     func testAnotherAccountsHistoryIsRemovedOnSignIn() async throws {
         try await db.insert([TestData.purchase("theirs", accountId: "user-2"), TestData.outbox("o", accountId: "user-2"),
-                             ItemMuteRecord(accountId: "user-2", itemKey: "milk", keptInARow: 2)])
+                             ItemMuteRecord(accountId: "user-2", itemKey: "milk", ignoredInARow: 2)])
         syncPoints.set(listId: "purchases:user-2", iso: t10)
         assertSuccess(try await engine.claimDeviceLists(userId: "user-1"))
         let (found, outbox, mutes) = try await (purchases(), db.all(TickOutboxRecord.self), db.all(ItemMuteRecord.self))

@@ -26,7 +26,7 @@ enum GotThisRules {
 
     // MARK: Hints and suggestions
     static let muteDays = 60
-    static let muteAfterKept = 2
+    static let muteAfterIgnored = 2
     static let maxChips = 6
     static let notNowMillis = 24 * GotThisDays.hourMillis
     static let impressionLifetimeMillis = 30 * GotThisDays.dayMillis

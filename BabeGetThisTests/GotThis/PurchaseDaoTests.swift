@@ -111,11 +111,11 @@ final class PurchaseDaoTests: XCTestCase {
 
     func testMutesArePerAccountAndReplaced() throws {
         try queue.write { db in
-            try ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 1).upsert(db)
-            try ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 2, mutedUntil: 99).upsert(db)
-            try ItemMuteRecord(accountId: "u2", itemKey: "milk", keptInARow: 1).upsert(db)
+            try ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 1).upsert(db)
+            try ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 2, mutedUntil: 99).upsert(db)
+            try ItemMuteRecord(accountId: "u2", itemKey: "milk", ignoredInARow: 1).upsert(db)
             XCTAssertEqual(try GotThisStateDao.mutes(db, accountId: "u1"),
-                           [ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 2, mutedUntil: 99)])
+                           [ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 2, mutedUntil: 99)])
         }
     }
 
@@ -140,23 +140,23 @@ final class PurchaseDaoTests: XCTestCase {
     }
 
     func testTheGuestsStateMovesIntoTheAccount() throws {
-        try insert(ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 1),
-                   ItemMuteRecord(accountId: "", itemKey: "eggs", keptInARow: 1),
-                   ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 2),
+        try insert(ItemMuteRecord(accountId: "", itemKey: "milk", ignoredInARow: 1),
+                   ItemMuteRecord(accountId: "", itemKey: "eggs", ignoredInARow: 1),
+                   ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 2),
                    HintImpressionRecord(itemId: "i1", accountId: "", canonicalKey: "milk", shownAt: 10, holdout: false))
         try queue.write { db in
             try GotThisStateDao.moveGuestState(db, to: "u1")
             XCTAssertEqual(try GotThisStateDao.mutes(db, accountId: ""), [])
             let mutes = try GotThisStateDao.mutes(db, accountId: "u1")
-            XCTAssertEqual(mutes.first { $0.itemKey == "milk" }?.keptInARow, 2, "the account's own row wins")
+            XCTAssertEqual(mutes.first { $0.itemKey == "milk" }?.ignoredInARow, 2, "the account's own row wins")
             XCTAssertEqual(mutes.count, 2)
             XCTAssertEqual(try HintImpressionRecord.fetchOne(db, key: "i1")?.accountId, "u1")
         }
     }
 
     func testClearStateEmptiesOneAccountOnly() throws {
-        try insert(ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 1),
-                   ItemMuteRecord(accountId: "u2", itemKey: "milk", keptInARow: 1),
+        try insert(ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 1),
+                   ItemMuteRecord(accountId: "u2", itemKey: "milk", ignoredInARow: 1),
                    HintImpressionRecord(itemId: "i1", accountId: "u1", canonicalKey: "milk", shownAt: 10, holdout: false))
         try queue.write { db in
             try GotThisStateDao.clear(db, accountId: "u1")

@@ -7,11 +7,6 @@ protocol HintOutcomeRecording: Sendable {
     func itemDeleted(_ itemId: String) async
 }
 
-struct NoHintOutcomes: HintOutcomeRecording {
-    func itemTicked(_ itemId: String, _ tick: TickResult?) async {}
-    func itemDeleted(_ itemId: String) async {}
-}
-
 /// Remembers which hints were shown and learns from what people then do: a hint ignored twice in a
 /// row stays away for a while. Events never carry an item's name or key. A failure is reported and
 /// goes no further, so it can't break a tick or a delete.
@@ -57,19 +52,16 @@ struct HintTracker: HintOutcomeRecording {
     // MARK: - Outcomes
 
     func itemTicked(_ itemId: String, _ tick: TickResult?) async {
+        let tickedAt = now()
         await withoutFailing {
-            try await finish(itemId, .ticked) { mute in
-                mute.keptInARow += 1
-                if mute.keptInARow >= GotThisRules.muteAfterKept { keepAway(&mute) }
-            }
+            try await finish(itemId, .ticked) { $0.hintIgnored(at: tickedAt) }
             if let tick, tick.recorded { try await gradePrediction(tick) }
         }
     }
 
-    /// The hint was worth showing, so the count of ignored ones starts over.
     func itemDeleted(_ itemId: String) async {
         await withoutFailing {
-            try await finish(itemId, .removed) { $0.keptInARow = 0 }
+            try await finish(itemId, .removed) { $0.hintHeeded() }
         }
     }
 
@@ -81,17 +73,12 @@ struct HintTracker: HintOutcomeRecording {
             try await writer.write { db in
                 _ = try HintImpressionRecord.deleteOne(db, key: hint.itemId)
                 var mute = ItemMuteRecord(accountId: ownerId ?? GotThisIds.guestStateId, itemKey: hint.canonicalKey,
-                                          keptInARow: 0)
-                keepAway(&mute)
+                                          ignoredInARow: 0)
+                mute.keepAway(from: now())
                 try mute.upsert(db)
             }
             analytics.track(.gotThisHintOutcome(.muted, holdout: holdout))
         }
-    }
-
-    private func keepAway(_ mute: inout ItemMuteRecord) {
-        mute.keptInARow = 0
-        mute.mutedUntil = now() + Int64(GotThisRules.muteDays) * GotThisDays.dayMillis
     }
 
     /// Ends the item's impression, if it has one, and applies what was learned to the item's mute.
@@ -102,7 +89,7 @@ struct HintTracker: HintOutcomeRecording {
             try impression.delete(db)
             let (accountId, key) = (impression.accountId, impression.canonicalKey)
             let known = try ItemMuteRecord.fetchOne(db, key: ["accountId": accountId, "itemKey": key])
-            let before = known ?? ItemMuteRecord(accountId: accountId, itemKey: key, keptInARow: 0)
+            let before = known ?? ItemMuteRecord(accountId: accountId, itemKey: key, ignoredInARow: 0)
             var mute = before
             learn(&mute)
             if mute != before { try mute.upsert(db) }

@@ -85,7 +85,7 @@ final class GotThisSyncPushTests: XCTestCase {
         prefs.setPendingClear("u1", pressedHere)
         remote.clearReply = { _ in pressedThere.millisToIso() }
         try await database.insert([bought("between", at: pressedHere + day), bought("after", at: pressedThere + 1),
-                                   ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 1)])
+                                   ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 1)])
         syncPoints.set(listId: point, iso: pointIso)
 
         try await sync.push(userId: "u1")

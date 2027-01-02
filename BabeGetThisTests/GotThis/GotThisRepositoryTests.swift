@@ -30,8 +30,8 @@ final class GotThisRepositoryTests: XCTestCase {
         try await seedLists()
         try await database.insert([
             TestData.purchase("p1"), TestData.purchase("undone", deletedAt: 5),
-            TestData.purchase("guest", accountId: nil), ItemMuteRecord(accountId: "u1", itemKey: "egg", keptInARow: 0, mutedUntil: now + 1),
-            ItemMuteRecord(accountId: "u1", itemKey: "tea", keptInARow: 0, mutedUntil: now),
+            TestData.purchase("guest", accountId: nil), ItemMuteRecord(accountId: "u1", itemKey: "egg", ignoredInARow: 0, mutedUntil: now + 1),
+            ItemMuteRecord(accountId: "u1", itemKey: "tea", ignoredInARow: 0, mutedUntil: now),
         ])
         var snapshots = repository.snapshots(forList: "list-1").makeAsyncIterator()
         let snapshot = try await XCTUnwrapAsync(await snapshots.next())
@@ -49,7 +49,7 @@ final class GotThisRepositoryTests: XCTestCase {
         try await database.insert([TestData.purchase("p1")])
         let bought = try await snapshots.next()
         XCTAssertEqual(bought?.purchases.count, 1)
-        try await database.insert([ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 0, mutedUntil: now + 1)])
+        try await database.insert([ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 0, mutedUntil: now + 1)])
         let muted = try await snapshots.next()
         XCTAssertEqual(muted?.mutes.count, 1)
     }
@@ -90,7 +90,7 @@ final class GotThisRepositoryTests: XCTestCase {
 
     func testClearingAnAccountQueuesTheClearAndKeepsUnsentTicks() async throws {
         try await database.insert([TestData.purchase("p1"), TestData.purchase("g", accountId: nil), TestData.outbox("t"),
-                                   ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 1)])
+                                   ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 1)])
         let result = await repository.clearPurchaseHistory(ownerId: "u1")
         if case .failure(let error) = result { XCTFail("\(error)") }
         let (purchases, outbox, mutes) = try await (
@@ -104,7 +104,7 @@ final class GotThisRepositoryTests: XCTestCase {
 
     func testClearingAGuestSendsNothing() async throws {
         try await database.insert([TestData.purchase("p1"), TestData.purchase("g", accountId: nil),
-                                   ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 1)])
+                                   ItemMuteRecord(accountId: "", itemKey: "milk", ignoredInARow: 1)])
         _ = await repository.clearPurchaseHistory(ownerId: nil)
         let (purchases, mutes) = try await (database.all(PurchaseRecord.self), database.all(ItemMuteRecord.self))
         XCTAssertEqual(purchases.map(\.id), ["p1"])

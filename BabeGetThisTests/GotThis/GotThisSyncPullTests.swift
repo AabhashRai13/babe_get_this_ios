@@ -32,8 +32,8 @@ final class GotThisSyncPullTests: XCTestCase {
 
     private func seedState() async throws {
         try await database.insert([
-            ItemMuteRecord(accountId: "u1", itemKey: "milk", keptInARow: 2, mutedUntil: 5),
-            ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 2, mutedUntil: 5),
+            ItemMuteRecord(accountId: "u1", itemKey: "milk", ignoredInARow: 2, mutedUntil: 5),
+            ItemMuteRecord(accountId: "", itemKey: "milk", ignoredInARow: 2, mutedUntil: 5),
             HintImpressionRecord(itemId: "i1", accountId: "u1", canonicalKey: "milk", shownAt: 1, holdout: false),
         ])
     }
@@ -172,7 +172,7 @@ final class GotThisSyncPullTests: XCTestCase {
     func testAGuestsPurchasesBecomeTheAccountsAndAreUploaded() async throws {
         try await database.insert([local("t1", boughtAt: t10, accountId: nil),
                                    local("t2", boughtAt: t10, accountId: nil, deletedAt: 5),
-                                   ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 2, mutedUntil: 5)])
+                                   ItemMuteRecord(accountId: "", itemKey: "milk", ignoredInARow: 2, mutedUntil: 5)])
         try await sync.claimGuestHistory(userId: "u1")
         let (purchases, mutes) = try await (database.all(PurchaseRecord.self), database.all(ItemMuteRecord.self))
         XCTAssertEqual(Set(purchases.map(\.id)), [GotThisIds.purchaseId(userId: "u1", tickId: "t1"),

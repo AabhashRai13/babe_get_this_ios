@@ -132,3 +132,17 @@ extension ListDetailModels {
         ListDetailModels(items: items ?? self.items, shareLive: shareLive ?? self.shareLive, gotThis: gotThis)
     }
 }
+
+extension ListDetailViewModel {
+    /// For the tests that are not about Got This.
+    convenience init(listId: String, source: any ListDetailItemsSource, analytics: any ListDetailAnalytics,
+                     haptics: any HapticPlaying = SystemHapticPlayer(), clock: any Clock<Duration> = ContinuousClock()) {
+        self.init(listId: listId, source: source, analytics: analytics, haptics: haptics, clock: clock,
+                  hintOutcomes: NoHintOutcomes())
+    }
+}
+
+private struct NoHintOutcomes: HintOutcomeRecording {
+    func itemTicked(_ itemId: String, _ tick: TickResult?) async {}
+    func itemDeleted(_ itemId: String) async {}
+}
