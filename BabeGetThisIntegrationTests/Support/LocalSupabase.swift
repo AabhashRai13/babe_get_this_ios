@@ -100,6 +100,7 @@ struct TestUser: Sendable {
     let client: SupabaseClient
     let storage: InMemoryAuthStorage
     let remote: SupabaseSharedListRemote
+    let gotThisRemote: SupabaseGotThisRemote
     let auth: SupabaseAuthRemote
 
     init(id: String, email: String, password: String, client: SupabaseClient, storage: InMemoryAuthStorage) {
@@ -109,6 +110,7 @@ struct TestUser: Sendable {
         self.client = client
         self.storage = storage
         self.remote = SupabaseSharedListRemote(client: client)
+        self.gotThisRemote = SupabaseGotThisRemote(client: client)
         self.auth = SupabaseAuthRemote(client: client)
     }
 }

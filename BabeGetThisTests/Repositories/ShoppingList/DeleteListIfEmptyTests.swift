@@ -23,8 +23,8 @@ final class DeleteListIfEmptyTests: XCTestCase {
 
     private func repositoryAs(_ auth: AuthStateManager) -> ShoppingListRepository {
         let safeCall = SafeCall(reporter: SilentAppErrorReporter())
-        let engine = SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: FakeSyncPointStore(),
+        let engine = SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: FakeSyncPointStore(),
             ownership: FakeListOwnershipStore(), currentUserId: { auth.liveSessionUserId }, safeCall: safeCall)
         return ShoppingListRepository(
             listDao: db.lists,

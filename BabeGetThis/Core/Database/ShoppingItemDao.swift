@@ -67,6 +67,20 @@ struct ShoppingItemDao: Sendable {
             arguments: [isPickedUp, pickedUpAt, updatedAt, pendingSync, itemId])
     }
 
+    static func guestItemsTickedWithoutTime(_ db: Database) throws -> [ShoppingItemRecord] {
+        try ShoppingItemRecord.fetchAll(db, sql: """
+            SELECT i.* FROM shopping_items i
+            JOIN shopping_lists l ON l.id = i.listId
+            WHERE i.isPickedUp = 1 AND i.pickedUpAt IS NULL AND i.deletedAt IS NULL
+              AND l.accountId IS NULL AND l.deletedAt IS NULL
+            """)
+    }
+
+    /// Not an edit: `updatedAt` and `pendingSync` stay as they are.
+    static func setTickTime(_ db: Database, itemId: String, _ millis: Int64) throws {
+        try db.execute(sql: "UPDATE shopping_items SET pickedUpAt = ? WHERE id = ?", arguments: [millis, itemId])
+    }
+
     /// The names still to be bought on one owner's lists (nil is the guest).
     static func uncheckedNames(_ db: Database, accountId: String?) throws -> [String] {
         try String.fetchAll(db, sql: """

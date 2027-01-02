@@ -16,9 +16,15 @@ final class SyncEngineIntegrationTests: LocalSupabaseTestCase {
         let suite = "sync-it-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
+        let syncPoints = PrefsSyncPointStore(defaults: defaults)
+        let prefs = UserDefaultsGotThisPrefs(defaults: defaults)
+        let now: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+        let gotThis = GotThisSync(
+            database: database, remote: user.gotThisRemote, prefs: prefs, syncPoints: syncPoints,
+            backfill: GotThisBackfill(database: database, prefs: prefs, now: now), now: now)
         let engine = SyncEngine(
             listDao: database.lists, itemDao: database.items, remote: user.remote,
-            syncPoints: PrefsSyncPointStore(defaults: defaults), ownership: PrefsListOwnershipStore(defaults: defaults),
+            syncPoints: syncPoints, ownership: PrefsListOwnershipStore(defaults: defaults), gotThis: gotThis,
             currentUserId: { user.id }, safeCall: safeCall)
         let share = ShareRepository(lists: database.lists, remote: user.remote, syncEngine: engine,
                                     currentUserId: { user.id }, safeCall: safeCall)

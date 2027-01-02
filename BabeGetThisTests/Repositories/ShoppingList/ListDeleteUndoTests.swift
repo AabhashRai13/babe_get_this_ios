@@ -103,7 +103,7 @@ final class ListDeleteUndoTests: XCTestCase {
         try await db.items.insertItem(TestData.itemEntity(id: "i1", listId: id))
         let original = try await firstValue(repo.allLists()).first!
         let captured = try data(await repo.deleteListAndCaptureItems(listId: id))
-        try await db.lists.deleteNeverSentDeletedLists()
+        try await db.writer.write { db in try ShoppingListDao.deleteNeverSentDeletedLists(db) }
         let gone = try await db.lists.listRaw(id: id)
         XCTAssertNil(gone)
         kicker.kicks = 0

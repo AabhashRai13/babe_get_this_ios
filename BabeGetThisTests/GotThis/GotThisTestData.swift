@@ -36,15 +36,6 @@ extension AppDatabase {
     }
 }
 
-extension XCTestCase {
-    /// Real prefs in a suite of their own, gone after the test.
-    func makeGotThisPrefs() -> UserDefaultsGotThisPrefs {
-        let suite = "got-this-test-\(UUID().uuidString)"
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
-        return UserDefaultsGotThisPrefs(defaults: UserDefaults(suiteName: suite)!)
-    }
-}
-
 /// A clock the test moves by hand.
 final class GotThisTestClock: @unchecked Sendable {
     private let lock = NSLock()

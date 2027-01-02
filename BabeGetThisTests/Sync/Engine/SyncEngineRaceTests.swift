@@ -68,8 +68,8 @@ final class SyncEngineRaceTests: XCTestCase {
     }
 
     private func makeEngine(currentUserId: @escaping @Sendable () -> String?) -> SyncEngine {
-        SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: syncPoints,
+        SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: syncPoints,
             ownership: FakeListOwnershipStore(), currentUserId: currentUserId,
             safeCall: SafeCall(reporter: SilentAppErrorReporter()))
     }

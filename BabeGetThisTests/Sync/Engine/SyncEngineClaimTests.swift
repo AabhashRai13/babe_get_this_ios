@@ -23,8 +23,8 @@ final class SyncEngineClaimTests: XCTestCase {
         remote = FakeSharedListRemote()
         syncPoints = FakeSyncPointStore()
         ownership = FakeListOwnershipStore()
-        engine = SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: syncPoints, ownership: ownership,
+        engine = SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: syncPoints, ownership: ownership,
             currentUserId: { "user-1" }, safeCall: SafeCall(reporter: SilentAppErrorReporter()))
     }
 

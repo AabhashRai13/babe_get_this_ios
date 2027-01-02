@@ -275,3 +275,19 @@ final class FakeListOwnershipStore: ListOwnershipStore, @unchecked Sendable {
     func unverifiedListIds() -> Set<String> { lock.withLock { unverified } }
     func setUnverifiedListIds(_ ids: Set<String>) { lock.withLock { unverified = ids } }
 }
+
+extension SyncEngine {
+    /// An engine whose purchase history goes to a fake server and is switched on.
+    static func forTests(
+        database: AppDatabase, remote: any SharedListRemote, syncPoints: any SyncPointStore,
+        ownership: any ListOwnershipStore, currentUserId: @escaping @Sendable () -> String?,
+        safeCall: SafeCall = SafeCall(reporter: SilentAppErrorReporter()),
+        gotThisRemote: any GotThisRemote = FakeGotThisRemote(), prefs: any GotThisPrefs = FakeGotThisPrefs()
+    ) -> SyncEngine {
+        SyncEngine(
+            listDao: database.lists, itemDao: database.items, remote: remote, syncPoints: syncPoints,
+            ownership: ownership,
+            gotThis: .forTests(database: database, remote: gotThisRemote, prefs: prefs, syncPoints: syncPoints),
+            currentUserId: currentUserId, safeCall: safeCall)
+    }
+}

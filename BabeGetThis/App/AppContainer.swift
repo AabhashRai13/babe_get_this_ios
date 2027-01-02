@@ -17,6 +17,7 @@ final class AppContainer {
     let itemRepository: ShoppingItemRepository
     /// Device-local ownership facts (adoption notice, locks, unverified claims).
     let ownership: any ListOwnershipStore
+    @ObservationIgnored let gotThisPrefs: any GotThisPrefs
     let lists: ListsViewModel
     /// The app's real `SyncKicking`: kicks on auth, network and foreground once `start()` ran.
     let syncTrigger: SyncTrigger
@@ -27,6 +28,7 @@ final class AppContainer {
          database: AppDatabase, welcome: WelcomeRepository = WelcomeRepository(), forcedScreen: StartScreen? = nil,
          initialPath: [ShoppingListSummary] = [],
          ownership: any ListOwnershipStore = PrefsListOwnershipStore(),
+         gotThisPrefs: any GotThisPrefs = UserDefaultsGotThisPrefs(),
          telemetry: TelemetryVendors = .noOp,
          telemetryConsentStore: any TelemetryConsentStore = UserDefaultsTelemetryConsentStore(),
          telemetryMarkers: TelemetryMarkers = TelemetryMarkers()) {
@@ -88,6 +90,7 @@ final class AppContainer {
             itemDao: database.items, categoryDao: database.categories, listDao: database.lists,
             syncKicker: syncTrigger, safeCall: safeCall)
         self.ownership = ownership
+        self.gotThisPrefs = gotThisPrefs
         // Join goes through `shareRepository`, resolved on the first join so building the lists
         // opens no Supabase client.
         let joiner = DeferredListJoiner { [containerRef] in containerRef.container?.shareRepository }
@@ -225,12 +228,24 @@ final class AppContainer {
     /// Built once, on the first kick, share, join or list catch-up.
     var syncEngine: SyncEngine {
         if let cachedSyncEngine { return cachedSyncEngine }
+        let syncPoints = PrefsSyncPointStore()
+        let gotThis = GotThisSync(
+            database: database, remote: SupabaseGotThisRemote(client: supabaseClient), prefs: gotThisPrefs,
+            syncPoints: syncPoints, backfill: gotThisBackfill, now: Self.nowMillis)
         let engine = SyncEngine(
             listDao: database.lists, itemDao: database.items, remote: sharedListRemote,
-            syncPoints: PrefsSyncPointStore(), ownership: ownership,
+            syncPoints: syncPoints, ownership: ownership, gotThis: gotThis,
             currentUserId: { [authState] in authState.liveSessionUserId }, safeCall: safeCall)
         cachedSyncEngine = engine
         return engine
+    }
+
+    private var gotThisBackfill: GotThisBackfill {
+        GotThisBackfill(database: database, prefs: gotThisPrefs, now: Self.nowMillis)
+    }
+
+    @Sendable nonisolated private static func nowMillis() -> Int64 {
+        Int64((Date().timeIntervalSince1970 * 1000).rounded())
     }
 
     var shareRepository: ShareRepository {
