@@ -31,6 +31,7 @@ final class FakeSharedListRemote: SharedListRemote, @unchecked Sendable {
     private var _failItemFetchFor: String?
     private var _accountItemSinces: [String?] = []
     private var _failAccountItems = false
+    private var _serverNow: String?
 
     var upsertedLists: [ListRow] { locked { _upsertedLists } }
     var upsertedItems: [ItemRow] { locked { _upsertedItems } }
@@ -94,6 +95,11 @@ final class FakeSharedListRemote: SharedListRemote, @unchecked Sendable {
         get { locked { _onFetchAllLists } }
         set { locked { _onFetchAllLists = newValue } }
     }
+    /// What the server stamps on every row it is sent; nil leaves the stamps out.
+    var serverNow: String? {
+        get { locked { _serverNow } }
+        set { locked { _serverNow = newValue } }
+    }
     var joinResult: String? {
         get { locked { _joinResult } }
         set { locked { _joinResult = newValue } }
@@ -113,17 +119,26 @@ final class FakeSharedListRemote: SharedListRemote, @unchecked Sendable {
         return code
     }
 
-    func upsertLists(_ rows: [ListRow]) async throws {
+    func upsertLists(_ rows: [ListRow]) async throws -> [ServerStamp] {
         try locked {
             if _failUpserts { throw FakeRemoteFailure() }
             _upsertedLists += rows
         }
+        return stamps(rows.map(\.id))
     }
 
-    func upsertItems(_ rows: [ItemRow]) async throws {
+    func upsertItems(_ rows: [ItemRow]) async throws -> [ServerStamp] {
         if failUpserts || failItemUpserts { throw FakeRemoteFailure() }
         try await onUpsertItems()
         locked { _upsertedItems += rows }
+        return stamps(rows.map(\.id))
+    }
+
+    func fetchListStamps(ids: [String]) async throws -> [ServerStamp] { stamps(ids) }
+
+    private func stamps(_ ids: [String]) -> [ServerStamp] {
+        guard let serverNow else { return [] }
+        return ids.map { ServerStamp(id: $0, updatedAt: serverNow) }
     }
 
     func fetchList(listId: String, sinceIso: String?) async throws -> [ListRow] {

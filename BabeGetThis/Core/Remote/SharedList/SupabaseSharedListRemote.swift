@@ -6,6 +6,8 @@ final class SupabaseSharedListRemote: SharedListRemote {
     /// Ends `changes(listId:)` when its channel stays unsubscribed after it joined.
     struct ChannelClosed: Error {}
 
+    private static let stampColumns = "id,updated_at"
+
     private let client: SupabaseClient
 
     init(client: SupabaseClient) {
@@ -33,12 +35,18 @@ final class SupabaseSharedListRemote: SharedListRemote {
         return rows.first?.shareCode
     }
 
-    func upsertLists(_ rows: [ListRow]) async throws {
-        try await client.from("lists").upsert(rows, returning: .minimal).execute()
+    @discardableResult
+    func upsertLists(_ rows: [ListRow]) async throws -> [ServerStamp] {
+        try await client.withLiveSession.from("lists").upsert(rows).select(Self.stampColumns).execute().value
     }
 
-    func upsertItems(_ rows: [ItemRow]) async throws {
-        try await client.from("items").upsert(rows, returning: .minimal).execute()
+    @discardableResult
+    func upsertItems(_ rows: [ItemRow]) async throws -> [ServerStamp] {
+        try await client.withLiveSession.from("items").upsert(rows).select(Self.stampColumns).execute().value
+    }
+
+    func fetchListStamps(ids: [String]) async throws -> [ServerStamp] {
+        try await client.withLiveSession.from("lists").select(Self.stampColumns).in("id", values: ids).execute().value
     }
 
     /// One row by primary key: never more than a page.
@@ -77,6 +85,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
             // The RPC raises 'invalid_code' for a code that matches nothing — that's a user-facing outcome,
             // not an infrastructure failure.
             if error.message.contains("invalid_code") { return nil }
+            if error.message.contains("too_many_attempts") { throw TooManyJoinAttempts() }
             throw error
         }
     }

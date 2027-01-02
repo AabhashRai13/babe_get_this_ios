@@ -156,12 +156,14 @@ final class SharedListRemoteTests: XCTestCase {
 
     // MARK: - upserts
 
-    func testUpsertListsMergesDuplicates() async throws {
-        SharedListURLStub.enqueue(.init(status: 201, json: ""))
+    func testUpsertListsMergesDuplicatesAndReturnsTheServersStamps() async throws {
+        SharedListURLStub.enqueue(.init(status: 201, json: Self.stampJSON("list-1")))
 
-        try await remote.upsertLists([list, ListRow(id: "list-2", name: "Hardware")])
+        let stamps = try await remote.upsertLists([list, ListRow(id: "list-2", name: "Hardware")])
 
+        XCTAssertEqual(stamps, [ServerStamp(id: "list-1", updatedAt: "2026-11-12T10:00:00.123456+00:00")])
         let request = try onlyRequest()
+        XCTAssertEqual(request.query("select"), ["id,updated_at"])
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.path, "/rest/v1/lists")
         XCTAssertTrue(request.header("Prefer")?.contains("resolution=merge-duplicates") == true)
@@ -169,12 +171,30 @@ final class SharedListRemoteTests: XCTestCase {
         XCTAssertEqual(body.map { $0["id"] as? String }, ["list-1", "list-2"])
     }
 
-    func testUpsertItemsNeverSendsPickedUpAt() async throws {
-        SharedListURLStub.enqueue(.init(status: 201, json: ""))
+    func testFetchListStampsReadsOnlyTheStampsOfThoseLists() async throws {
+        SharedListURLStub.enqueue(.init(json: Self.stampJSON("list-1")))
 
-        try await remote.upsertItems([item])
+        let stamps = try await remote.fetchListStamps(ids: ["list-1", "list-2"])
 
+        XCTAssertEqual(stamps.map(\.id), ["list-1"])
         let request = try onlyRequest()
+        XCTAssertEqual(request.path, "/rest/v1/lists")
+        XCTAssertEqual(request.query("select"), ["id,updated_at"])
+        XCTAssertEqual(request.query("id"), ["in.(list-1,list-2)"])
+    }
+
+    private static func stampJSON(_ id: String) -> String {
+        #"[{"id":"\#(id)","updated_at":"2026-11-12T10:00:00.123456+00:00"}]"#
+    }
+
+    func testUpsertItemsNeverSendsPickedUpAt() async throws {
+        SharedListURLStub.enqueue(.init(status: 201, json: Self.stampJSON("item-1")))
+
+        let stamps = try await remote.upsertItems([item])
+
+        XCTAssertEqual(stamps.map(\.id), ["item-1"])
+        let request = try onlyRequest()
+        XCTAssertEqual(request.query("select"), ["id,updated_at"])
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.path, "/rest/v1/items")
         XCTAssertTrue(request.header("Prefer")?.contains("resolution=merge-duplicates") == true)
@@ -282,6 +302,17 @@ final class SharedListRemoteTests: XCTestCase {
         let listId = try await remote.joinListByCode("ZZZZZZ")
 
         XCTAssertNil(listId)
+    }
+
+    func testJoinListByCodeTellsTooManyWrongCodesApart() async throws {
+        SharedListURLStub.enqueue(.init(status: 400, json: #"{"code":"P0001","message":"too_many_attempts"}"#))
+
+        do {
+            _ = try await remote.joinListByCode("ABC234")
+            XCTFail("expected a throw")
+        } catch {
+            XCTAssertTrue(error is TooManyJoinAttempts, "\(error)")
+        }
     }
 
     func testJoinListByCodeThrowsOtherFailures() async throws {

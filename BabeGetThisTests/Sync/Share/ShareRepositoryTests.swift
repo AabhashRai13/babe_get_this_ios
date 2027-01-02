@@ -284,4 +284,12 @@ final class ShareRepositoryTests: XCTestCase {
 
         guard case .failure = result else { return XCTFail("expected a failure, got \(result)") }
     }
+
+    func testTooManyWrongCodesSayToWait() async throws {
+        remote.tooManyJoinAttempts = true
+
+        let error = try failure(await repository.join(code: "XXXXXX"))
+
+        XCTAssertEqual(error, .validation("Too many wrong codes. Try again in an hour."))
+    }
 }

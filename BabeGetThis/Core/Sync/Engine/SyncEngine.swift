@@ -109,29 +109,47 @@ actor SyncEngine {
         let neverSentTombstones = Set(lists.filter { !$0.onServer && $0.deletedAt != nil }.map(\.id))
         let sendable = lists.filter { !neverSentTombstones.contains($0.id) }
         var upserts = sendable.filter(\.onServer)
+        var inserted: [String] = []
         for list in sendable where !list.onServer {
-            if try await !remote.insertList(list.syncLocal.toRow(createdBy: userId)) {
+            if try await remote.insertList(list.syncLocal.toRow(createdBy: userId)) {
+                inserted.append(list.id)
+            } else {
                 upserts.append(list)
             }
             try await listDao.markListOnServer(id: list.id)
         }
+        var listStamps: [ServerStamp] = []
         if !upserts.isEmpty {
-            try await remote.upsertLists(upserts.map { $0.syncLocal.toRow(createdBy: userId) })
+            listStamps += try await remote.upsertLists(upserts.map { $0.syncLocal.toRow(createdBy: userId) })
+        }
+        if !inserted.isEmpty {
+            listStamps += try await remote.fetchListStamps(ids: inserted)
         }
         // Guarded per-row clear: a row edited again mid-push keeps its
-        // flag (updatedAt no longer matches) and re-pushes next kick.
+        // flag (updatedAt no longer matches) and re-pushes next kick. The
+        // others take the server's stamp in place of this phone's clock: with
+        // a clock that runs ahead, a partner's next change would look older
+        // than the row here and be skipped for good.
+        let listStampMillis = try Self.millisById(listStamps)
         for list in sendable {
-            try await listDao.markListSynced(id: list.id, updatedAt: list.updatedAt)
+            try await listDao.markListSynced(
+                id: list.id, updatedAt: list.updatedAt, serverUpdatedAt: listStampMillis[list.id])
         }
         let items = try await itemDao.pendingSyncItemsForAccount(userId)
             .filter { !neverSentTombstones.contains($0.listId) }
         if !items.isEmpty {
             // Never carries picked_up_at: iOS v1 acts as a pre-Got-This client.
-            try await remote.upsertItems(items.map { $0.syncLocal.toRow() })
+            let itemStamps = try await remote.upsertItems(items.map { $0.syncLocal.toRow() })
+            let itemStampMillis = try Self.millisById(itemStamps)
             for item in items {
-                try await itemDao.markItemSynced(id: item.id, updatedAt: item.updatedAt)
+                try await itemDao.markItemSynced(
+                    id: item.id, updatedAt: item.updatedAt, serverUpdatedAt: itemStampMillis[item.id])
             }
         }
+    }
+
+    private static func millisById(_ stamps: [ServerStamp]) throws -> [String: Int64] {
+        Dictionary(try stamps.map { ($0.id, try $0.updatedAt.isoToMillis()) }, uniquingKeysWith: max)
     }
 
     // MARK: - Claim on sign-in (ACCT-02, ACCT-03, ACCT-04)

@@ -95,9 +95,11 @@ struct ShoppingItemDao: Sendable {
             """, [accountId])
     }
 
-    /// Guarded clear: only if the row wasn't edited again mid-push.
-    func markItemSynced(id: String, updatedAt: Int64) async throws {
-        try await execute("UPDATE shopping_items SET pendingSync = 0 WHERE id = ? AND updatedAt = ?", [id, updatedAt])
+    /// Guarded clear: only if the row wasn't edited again mid-push. The row takes the server's time, when known.
+    func markItemSynced(id: String, updatedAt: Int64, serverUpdatedAt: Int64? = nil) async throws {
+        try await execute(
+            "UPDATE shopping_items SET pendingSync = 0, updatedAt = COALESCE(?, updatedAt) WHERE id = ? AND updatedAt = ?",
+            [serverUpdatedAt, id, updatedAt])
     }
 
     /// Sync-internal read with NO tombstone filter.

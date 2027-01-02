@@ -1,5 +1,19 @@
 import Foundation
 
+/// The server's clock for one row.
+struct ServerStamp: Decodable, Equatable, Sendable {
+    let id: String
+    let updatedAt: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case updatedAt = "updated_at"
+    }
+}
+
+/// The server refused a share code because this account has entered too many wrong ones.
+struct TooManyJoinAttempts: Error {}
+
 /// Thin seam over Supabase so SyncEngine is testable with a fake. Port of Android `SharedListRemote.kt`.
 /// No logic belongs here — anything with a branch goes in the engine. The one exception is paging:
 /// PostgREST caps every response (Supabase's default max_rows is 1000) and silently cuts the rest, so every
@@ -21,9 +35,14 @@ protocol SharedListRemote: Sendable {
     func setShareCode(listId: String, code: String) async throws -> String?
 
     /// Upsert is fine for every later push: the row exists, membership exists.
-    func upsertLists(_ rows: [ListRow]) async throws
+    /// Like `upsertItems`, returns when the server says it wrote each row.
+    func upsertLists(_ rows: [ListRow]) async throws -> [ServerStamp]
 
-    func upsertItems(_ rows: [ItemRow]) async throws
+    func upsertItems(_ rows: [ItemRow]) async throws -> [ServerStamp]
+
+    /// When the server last wrote these lists. `insertList` can't return it: a new list is readable only
+    /// after the trigger has made its creator a member.
+    func fetchListStamps(ids: [String]) async throws -> [ServerStamp]
 
     /// `sinceIso` nil = full pull (first join). Otherwise rows with updated_at >= since — gte, not gt:
     /// re-fetching the newest already-seen row is harmless (apply is idempotent) and closes the
