@@ -29,7 +29,7 @@ struct ForgotPasswordView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
-        .background(AppColors.background)
+        .background { AppColors.background.ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
         .overlay(alignment: .bottom) {
             if let message = viewModel.errorMessage {

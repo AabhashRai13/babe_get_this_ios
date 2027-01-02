@@ -82,7 +82,7 @@ struct RegisterView: View {
             }
             .padding(.vertical, 8)
         }
-        .background(AppColors.background)
+        .background { AppColors.background.ignoresSafeArea() }
         .navigationBarTitleDisplayMode(.inline)
     }
 
