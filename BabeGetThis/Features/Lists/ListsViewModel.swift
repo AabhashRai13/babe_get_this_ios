@@ -117,10 +117,10 @@ final class ListsViewModel {
     /// closing alert never reads "Your 0 lists". nil until there has been a notice.
     private(set) var adoptionNoticeShownCount: Int?
 
-    /// The notice shows once there is a count and no sheet is wanted: a claim lands right after
-    /// signing in, often while the auth sheet is still on screen, and an alert presented from the
-    /// same view as an open sheet can be swallowed.
-    var isAdoptionNoticePresented: Bool { adoptionNotice > 0 && sheets.requested == nil }
+    /// The notice shows once there is a count and no sheet is up or still sliding away: a claim lands
+    /// right after signing in, often while the auth sheet is on screen, and iOS can drop an alert
+    /// presented over it.
+    var isAdoptionNoticePresented: Bool { adoptionNotice > 0 && !sheets.isBusy }
 
     init(lists: [ShoppingListSummary] = []) {
         self.lists = lists
