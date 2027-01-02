@@ -33,8 +33,9 @@ extension SettingsDependencies {
     @MainActor
     static func forTests(consent: any TelemetryConsentStore = InMemoryTelemetryConsentStore(),
                          prefs: any GotThisPrefs = FakeGotThisPrefs(),
-                         purchaseHistory: any PurchaseHistoryClearing = FakePurchaseHistory()) -> SettingsDependencies {
+                         purchaseHistory: any PurchaseHistoryClearing = FakePurchaseHistory(),
+                         notifications: any NotificationGate = FakeNotificationGate()) -> SettingsDependencies {
         SettingsDependencies(consent: consent, gotThis: GotThisSwitches(prefs: prefs, flags: FakeFeatureFlags()),
-                             purchaseHistory: purchaseHistory)
+                             purchaseHistory: purchaseHistory, notifications: notifications)
     }
 }

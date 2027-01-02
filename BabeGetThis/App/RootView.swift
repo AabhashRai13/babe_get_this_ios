@@ -50,11 +50,27 @@ struct RootView: View {
         .appleStillConnectedAlert(container.profile, isEnabled: !container.lists.isSheetPresented)
         .animation(.easeInOut(duration: 0.2), value: container.profile.toast)
         .animation(.default, value: container.session.screen)
+        .task(id: WaitingTap(isWaiting: container.notificationRouter.hasWaitingTap, screen: container.session.screen)) {
+            await followNotification()
+        }
         // Signing out shows Welcome; the list screens it left behind must not come back.
         .onChange(of: container.session.screen) { _, screen in
             if screen == .welcome { navigation.signedOut() }
         }
         .bgtTypography()
+    }
+
+    /// A tap on a notification, and the screen it found.
+    private struct WaitingTap: Equatable {
+        let isWaiting: Bool
+        let screen: StartScreen
+    }
+
+    private func followNotification() async {
+        let screen = container.session.screen
+        guard let destination = await container.notificationRouter.takeDestination(on: screen) else { return }
+        navigation.returnToLists()
+        container.lists.go(to: destination)
     }
 
     /// Ignores the safe area as the launch screen does, so the icon does not move at hand-over.

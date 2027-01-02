@@ -21,6 +21,8 @@ final class GotThisViewModel {
     private let tracker: HintTracker
     private let prefs: any GotThisPrefs
     private let analytics: any AnalyticsRepository
+    private let notifications: any NotificationGate
+    private let onHeadsUpAllowed: @MainActor () async -> Void
     private let addItem: AddItem
     private let now: @Sendable () -> Int64
     private let zone: @Sendable () -> TimeZone
@@ -34,9 +36,11 @@ final class GotThisViewModel {
     private var isExpanded = false
     /// Tapped chips, until the list shows their items: a second tap must not add another.
     private var takenKeys: Set<String> = []
+    private var permission: NotificationPermission?
 
     init(listId: String, repository: GotThisRepository, switches: GotThisSwitches, tracker: HintTracker,
-         prefs: any GotThisPrefs, analytics: any AnalyticsRepository, addItem: @escaping AddItem,
+         prefs: any GotThisPrefs, analytics: any AnalyticsRepository, notifications: any NotificationGate,
+         onHeadsUpAllowed: @escaping @MainActor () async -> Void, addItem: @escaping AddItem,
          now: @escaping @Sendable () -> Int64, zone: @escaping @Sendable () -> TimeZone) {
         self.listId = listId
         self.repository = repository
@@ -44,6 +48,8 @@ final class GotThisViewModel {
         self.tracker = tracker
         self.prefs = prefs
         self.analytics = analytics
+        self.notifications = notifications
+        self.onHeadsUpAllowed = onHeadsUpAllowed
         self.addItem = addItem
         self.now = now
         self.zone = zone
@@ -68,10 +74,14 @@ final class GotThisViewModel {
 
     private var isHidden: Bool { judgedAt < hiddenUntil }
 
+    /// Only until the person has been asked: iOS asks once, and Settings covers a refusal.
+    var offersWeeklyHeadsUp: Bool { permission == .notAsked && switches.runningLowIsOn }
+
     // MARK: - Following the history
 
     /// Runs until the calling task is cancelled (the screen's `.task`).
     func observe() async {
+        permission = await notifications.permission()
         do {
             for try await snapshot in repository.snapshots(forList: listId) {
                 self.snapshot = snapshot
@@ -84,6 +94,7 @@ final class GotThisViewModel {
 
     /// The day, the time zone or "Not now" may have moved on while the app was away.
     func resumed() async {
+        permission = await notifications.permission()
         hiddenUntil = prefs.usualsHiddenUntil
         await judge()
     }
@@ -115,6 +126,12 @@ final class GotThisViewModel {
     func hideUsualsForNow() {
         hiddenUntil = now() + GotThisRules.notNowMillis
         prefs.usualsHiddenUntil = hiddenUntil
+    }
+
+    func askForWeeklyHeadsUp() async {
+        let isAllowed = await notifications.requestPermission()
+        permission = isAllowed ? .allowed : .refused
+        if isAllowed { await onHeadsUpAllowed() }
     }
 
     func addUsual(_ item: UsualItem) async {

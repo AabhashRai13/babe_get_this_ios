@@ -38,6 +38,7 @@ struct SettingsDependencies {
     let consent: any TelemetryConsentStore
     let gotThis: GotThisSwitches
     let purchaseHistory: any PurchaseHistoryClearing
+    let notifications: any NotificationGate
 }
 
 @MainActor
@@ -59,6 +60,8 @@ final class SettingsViewModel {
     private let consent: any TelemetryConsentStore
     private let gotThis: GotThisSwitches
     private let purchaseHistory: any PurchaseHistoryClearing
+    private let notifications: any NotificationGate
+    private var notificationsAreRefused = false
 
     var showsRateRow: Bool { rateURL != nil }
 
@@ -69,6 +72,7 @@ final class SettingsViewModel {
         consent = dependencies.consent
         gotThis = dependencies.gotThis
         purchaseHistory = dependencies.purchaseHistory
+        notifications = dependencies.notifications
         analyticsEnabled = consent.analyticsEnabled
         crashReportingEnabled = consent.crashReportingEnabled
         versionFooter = Self.versionFooter(name: string("CFBundleShortVersionString"), build: string("CFBundleVersion"))
@@ -97,6 +101,13 @@ final class SettingsViewModel {
     var runningLowEnabled: Bool {
         get { gotThis.runningLowEnabled }
         set { gotThis.runningLowEnabled = newValue }
+    }
+
+    /// The suggestions on a list work without notifications, so the switch stays on beside it.
+    var showsNotificationsBlocked: Bool { runningLowEnabled && notificationsAreRefused }
+
+    func refreshNotificationPermission() async {
+        notificationsAreRefused = await notifications.permission() == .refused
     }
 
     func setAnalyticsEnabled(_ enabled: Bool) {

@@ -12,6 +12,11 @@ struct ListsNavigation: Equatable {
         path.append(list)
     }
 
+    /// Back to the lists, from a notification.
+    mutating func returnToLists() {
+        path.removeAll()
+    }
+
     /// Leaving auth opened from a list's screen (NAV-03). Android `closeAuth` and `leaveAuth` both
     /// run `popBackStack(Routes.SHOPPING_LIST, inclusive = false)`, so Close and a successful
     /// sign-in land on the lists, not back on the list.

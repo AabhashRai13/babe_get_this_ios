@@ -103,8 +103,11 @@ protocol PurchaseHistoryClearing: Sendable {
 struct OwnPurchaseHistory: PurchaseHistoryClearing {
     let repository: GotThisRepository
     let ownerId: @Sendable () -> String?
+    let onCleared: @Sendable () async -> Void
 
     func clearPurchaseHistory() async -> Result<Void, AppError> {
-        await repository.clearPurchaseHistory(ownerId: ownerId())
+        let result = await repository.clearPurchaseHistory(ownerId: ownerId())
+        await onCleared()
+        return result
     }
 }

@@ -6,6 +6,8 @@ struct UsualsRow: View {
     let onAdd: (UsualItem) -> Void
     let onExpand: () -> Void
     let onNotNow: () -> Void
+    /// Nil once the person has answered the system's question.
+    let onHeadsUp: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -40,6 +42,16 @@ struct UsualsRow: View {
                     .buttonStyle(PressableButtonStyle())
                     .accessibilityLabel(Text(.gotThisUsualsShowMore(state.more)))
                 }
+            }
+            if let onHeadsUp {
+                Button(action: onHeadsUp) {
+                    Label(.gotThisHeadsUp, systemImage: "bell")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(AppColors.primary)
+                        .frame(minHeight: AppMetrics.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableButtonStyle())
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

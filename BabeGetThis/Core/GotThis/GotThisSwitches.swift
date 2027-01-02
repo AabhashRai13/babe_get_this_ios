@@ -15,7 +15,14 @@ final class GotThisSwitches {
     private var holdoutOn: Bool { didSet { prefs.holdoutOn = holdoutOn } }
 
     var hintsEnabled: Bool { didSet { prefs.hintsEnabled = hintsEnabled } }
-    var runningLowEnabled: Bool { didSet { prefs.runningLowEnabled = runningLowEnabled } }
+    var runningLowEnabled: Bool {
+        didSet {
+            prefs.runningLowEnabled = runningLowEnabled
+            onRunningLowChanged()
+        }
+    }
+    /// The planned notification has to follow the switch.
+    @ObservationIgnored var onRunningLowChanged: () -> Void = {}
 
     init(prefs: any GotThisPrefs, flags: any FeatureFlagSource) {
         self.prefs = prefs

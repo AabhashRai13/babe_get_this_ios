@@ -34,7 +34,7 @@ final class GotThisViewModelTests: XCTestCase {
             switches: switches,
             tracker: HintTracker(writer: database.writer, analytics: analytics, switches: switches, prefs: prefs,
                                  safeCall: safeCall, now: clock.read, zone: zone.read),
-            prefs: prefs, analytics: analytics,
+            prefs: prefs, analytics: analytics, notifications: FakeNotificationGate(), onHeadsUpAllowed: {},
             addItem: { [weak self] in
                 self?.added.append($0)
                 return self?.canAdd ?? false

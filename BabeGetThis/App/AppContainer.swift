@@ -20,6 +20,8 @@ final class AppContainer {
     let ownership: any ListOwnershipStore
     @ObservationIgnored let gotThisPrefs: any GotThisPrefs
     @ObservationIgnored let gotThisSwitches: GotThisSwitches
+    @ObservationIgnored let notificationRouter: NotificationRouter
+    @ObservationIgnored private let notifications: any NotificationGate
     let lists: ListsViewModel
     /// The app's real `SyncKicking`: kicks on auth, network and foreground once `start()` ran.
     let syncTrigger: SyncTrigger
@@ -32,6 +34,7 @@ final class AppContainer {
          ownership: any ListOwnershipStore = PrefsListOwnershipStore(),
          gotThisPrefs: any GotThisPrefs = UserDefaultsGotThisPrefs(),
          featureFlags: (any FeatureFlagSource)? = nil,
+         notifications: any NotificationGate = SystemNotificationGate(),
          telemetry: TelemetryVendors = .noOp,
          telemetryConsentStore: any TelemetryConsentStore = UserDefaultsTelemetryConsentStore(),
          telemetryMarkers: TelemetryMarkers = TelemetryMarkers()) {
@@ -69,11 +72,16 @@ final class AppContainer {
         let safeCall = SafeCall(reporter: errorReporter)
         self.safeCall = safeCall
         self.categoryRepository = CategoryRepository(dao: database.categories, safeCall: safeCall)
+        self.notifications = notifications
+        self.notificationRouter = NotificationRouter(
+            lists: database.lists, ownerId: { [authState] in authState.dataOwnerId }, analytics: telemetry.analytics)
         let containerRef = WeakContainerRef()
         // The trigger reaches the engine only once `start()` has turned sync on, so building the
         // container (tests, `-sampleData`) opens no Supabase client and never touches the network.
         let syncTrigger = SyncTrigger(engine: { [containerRef] in
             await containerRef.container?.syncTriggerEngine()
+        }, afterSync: { [containerRef] in
+            await containerRef.container?.runningLow.refresh(.allowed)
         })
         self.syncTrigger = syncTrigger
         // catchUp lets leaving an empty list that is on the server delete it (DATA-06). It goes
@@ -113,6 +121,7 @@ final class AppContainer {
             welcome: welcome,
             disconnectApple: { [containerRef] in await containerRef.container?.appleAccess.disconnect() ?? true })
         containerRef.container = self
+        gotThisSwitches.onRunningLowChanged = { [weak self] in self?.replanRunningLow() }
     }
 
     /// The profile sheet's state (PROF-01..03). Owned here so a sign-out or deletion finishes
@@ -133,6 +142,7 @@ final class AppContainer {
     @ObservationIgnored let screenTracker: ScreenTracker
     /// Keeps analytics and crash identity following the signed-in user.
     @ObservationIgnored private var telemetryIdentity: AuthStateSubscription?
+    @ObservationIgnored private var runningLowOwner: AuthStateSubscription?
 
     /// Hands every mapped error to `crashReporter` (ERR-03), for the view models that report
     /// failures of their own (sign-in).
@@ -161,6 +171,10 @@ final class AppContainer {
         telemetryIdentity = authState.observeDataOwner { [telemetryContext] userId in
             telemetryContext.onUserChanged(userId)
         }
+        // Signing out must take the account's planned notification along.
+        runningLowOwner = authState.observeDataOwner { [weak self] _ in
+            Task { @MainActor in self?.replanRunningLow() }
+        }
         if let engine {
             startedSyncEngine = { engine }
         } else {
@@ -184,7 +198,12 @@ final class AppContainer {
     /// Feed the app's `scenePhase` here.
     func scenePhaseChanged(_ phase: ScenePhase) {
         syncTrigger.scenePhaseChanged(phase)
-        if phase == .active, startedSyncEngine != nil { Task { await loadFeatureFlags() } }
+        guard startedSyncEngine != nil else { return }
+        switch phase {
+        case .active: Task { await loadFeatureFlags() }
+        case .background: Task { await runningLow.refresh(.onlyWeeksAlreadyWon) }
+        default: break
+        }
     }
 
     private func loadFeatureFlags() async {
@@ -218,7 +237,9 @@ final class AppContainer {
             analytics: listAnalytics, reportError: { items.errorMessage = $0 })
         let gotThis = GotThisViewModel(
             listId: listId, repository: gotThisRepository, switches: gotThisSwitches, tracker: hintTracker,
-            prefs: gotThisPrefs, analytics: analytics, addItem: { await items.addUsual($0) },
+            prefs: gotThisPrefs, analytics: analytics, notifications: notifications,
+            onHeadsUpAllowed: { [runningLow] in await runningLow.refresh(.allowed) },
+            addItem: { await items.addUsual($0) },
             now: Self.nowMillis, zone: { .current })
         return ListDetailModels(items: items, shareLive: shareLive, gotThis: gotThis)
     }
@@ -253,7 +274,7 @@ final class AppContainer {
         if let cachedSyncEngine { return cachedSyncEngine }
         let syncPoints = PrefsSyncPointStore()
         let gotThis = GotThisSync(
-            database: database, remote: SupabaseGotThisRemote(client: supabaseClient), prefs: gotThisPrefs,
+            database: database, remote: gotThisRemote, prefs: gotThisPrefs,
             syncPoints: syncPoints, backfill: gotThisBackfill, now: Self.nowMillis)
         let engine = SyncEngine(
             listDao: database.lists, itemDao: database.items, remote: sharedListRemote,
@@ -293,11 +314,25 @@ final class AppContainer {
     }
 
     var settingsDependencies: SettingsDependencies {
-        SettingsDependencies(consent: telemetryConsent, gotThis: gotThisSwitches, purchaseHistory: purchaseHistory)
+        SettingsDependencies(consent: telemetryConsent, gotThis: gotThisSwitches, purchaseHistory: purchaseHistory,
+                             notifications: notifications)
     }
 
     var purchaseHistory: any PurchaseHistoryClearing {
-        OwnPurchaseHistory(repository: gotThisRepository, ownerId: { [authState] in authState.dataOwnerId })
+        OwnPurchaseHistory(repository: gotThisRepository, ownerId: { [authState] in authState.dataOwnerId },
+                           onCleared: { [runningLow] in await runningLow.refresh(.allowed) })
+    }
+
+    @ObservationIgnored private(set) lazy var runningLow = RunningLowScheduler(
+        repository: gotThisRepository, prefs: gotThisPrefs, switches: gotThisSwitches, notifications: notifications,
+        remote: { [weak self] in await self?.gotThisRemote },
+        ownerId: { [authState] in authState.dataOwnerId },
+        liveSessionUserId: { [authState] in authState.liveSessionUserId }, now: Self.nowMillis, zone: { .current })
+
+    private var gotThisRemote: any GotThisRemote { SupabaseGotThisRemote(client: supabaseClient) }
+
+    private func replanRunningLow() {
+        Task { await runningLow.refresh(.allowed) }
     }
 
     // MARK: - Auth screens

@@ -91,7 +91,7 @@ final class GotThisScreenTests: XCTestCase {
         let chips = ["Eggs", "Milk", "Bread", "Bananas"].map { UsualItem(canonicalKey: $0, name: $0, categoryId: nil, daysOverdue: 0) }
         func row(_ textSize: DynamicTypeSize) -> CGSize {
             let host = UIHostingController(rootView: UsualsRow(
-                state: UsualsState(chips: chips, more: 2), onAdd: { _ in }, onExpand: {}, onNotNow: {})
+                state: UsualsState(chips: chips, more: 2), onAdd: { _ in }, onExpand: {}, onNotNow: {}, onHeadsUp: nil)
                 .dynamicTypeSize(textSize))
             return host.sizeThatFits(in: CGSize(width: 320, height: CGFloat.greatestFiniteMagnitude))
         }

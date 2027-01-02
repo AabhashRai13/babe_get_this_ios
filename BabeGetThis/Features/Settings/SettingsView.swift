@@ -6,6 +6,7 @@ struct SettingsView: View {
     static let title = SettingsStrings.title            // settings
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: SettingsViewModel
     @State private var isConfirmingClearHistory = false
 
@@ -33,6 +34,8 @@ struct SettingsView: View {
         .navigationTitle(Self.title)
         .navigationBarTitleDisplayMode(.inline)
         .reportsScreen(.settings)
+        // Again on each return: the answer may have changed in the system settings.
+        .task(id: scenePhase) { await viewModel.refreshNotificationPermission() }
         .alert(Text(.settingsClearHistoryTitle), isPresented: $isConfirmingClearHistory) {
             Button(.settingsClearHistoryConfirm, role: .destructive) { Task { await viewModel.clearPurchaseHistory() } }
             Button(.cancel, role: .cancel) {}
@@ -101,6 +104,10 @@ struct SettingsView: View {
         toggleRow(title: String(localized: .settingsGotThisRunningLowTitle),
                   subtitle: String(localized: .settingsGotThisRunningLowSubtitle),
                   icon: "cart.badge.plus", isOn: $viewModel.runningLowEnabled)
+        if viewModel.showsNotificationsBlocked {
+            SettingsRow(title: String(localized: .settingsGotThisRunningLowBlocked), icon: "bell.slash",
+                        onTap: openNotificationSettings)
+        }
         SettingsRow(
             title: String(localized: .settingsClearHistoryTitle),
             subtitle: String(localized: .settingsClearHistorySubtitle),
@@ -108,6 +115,11 @@ struct SettingsView: View {
             onTap: { isConfirmingClearHistory = true }
         )
         .disabled(viewModel.isClearingHistory)
+    }
+
+    private func openNotificationSettings() {
+        guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
+        openURL(url)
     }
 
     /// A row with a switch. Tapping the label flips it too. VoiceOver reads the row as one switch

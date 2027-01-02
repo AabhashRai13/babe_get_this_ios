@@ -273,3 +273,11 @@ final class NavigationListsRepository: ListsRepositoryProviding, @unchecked Send
         .success(())
     }
 }
+
+final class NotificationNavigationTests: XCTestCase {
+    func testANotificationLeavesEveryOpenList() {
+        var navigation = ListsNavigation(path: Array(ShoppingListSummary.samples.prefix(2)))
+        navigation.returnToLists()
+        XCTAssertEqual(navigation.path, [])
+    }
+}

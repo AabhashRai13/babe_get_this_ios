@@ -357,7 +357,8 @@ struct ListDetailScreen: View {
                     Task { await gotThis.addUsual(item) }
                 },
                 onExpand: { gotThis.expandUsuals() },
-                onNotNow: { gotThis.hideUsualsForNow() })
+                onNotNow: { gotThis.hideUsualsForNow() },
+                onHeadsUp: gotThis.offersWeeklyHeadsUp ? { Task { await gotThis.askForWeeklyHeadsUp() } } : nil)
         }
     }
 
