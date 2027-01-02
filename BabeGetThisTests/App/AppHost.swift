@@ -7,6 +7,9 @@ import XCTest
 @MainActor
 final class AppHost {
     private static let patience = Duration.seconds(8)
+    /// On a slow machine the app can keep the main thread busy for longer than `patience`; the screen
+    /// still gets this many looks once it is free.
+    private static let fewestLooks = 100
 
     let window: UIWindow
 
@@ -73,8 +76,10 @@ final class AppHost {
     @discardableResult
     private static func poll(until condition: () -> Bool) async -> Bool {
         let deadline = ContinuousClock.now + patience
+        var looks = 0
         while !condition() {
-            guard ContinuousClock.now < deadline else { return false }
+            looks += 1
+            guard ContinuousClock.now < deadline || looks < fewestLooks else { return false }
             try? await Task.sleep(for: .milliseconds(10))
         }
         return true

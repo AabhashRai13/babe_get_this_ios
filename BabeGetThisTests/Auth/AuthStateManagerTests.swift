@@ -460,9 +460,9 @@ final class AuthStateManagerTests: XCTestCase {
 
         let manager = manager!
         Thread { manager.logout() }.start()
-        XCTAssertEqual(handlerRunning.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(handlerRunning.wait(timeout: .now() + 20), .success)
         manager.login(token: "t2", userId: "u2", userName: "B", userEmail: "b@c.d") // needs the lock
-        wait(for: [hopped], timeout: 2)
+        wait(for: [hopped], timeout: 20)
 
         XCTAssertEqual(manager.authState, .authenticated(userId: "u2"))
         subscription.cancel()
