@@ -9,14 +9,6 @@ set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
 OUT="build/release"
 ARCHIVE="$OUT/BabeGetThis.xcarchive"
-# Empty, each of these switches something off in production without any error: the backend,
-# Google sign-in (the client id and its URL scheme), analytics and crash reports.
-REQUIRED_APP_SETTINGS=(
-  BGTSupabaseURL BGTSupabaseAnonKey
-  GIDClientID CFBundleURLTypes:0:CFBundleURLSchemes:0
-  BGTFirebaseGoogleAppID BGTFirebaseGCMSenderID BGTFirebaseAPIKey BGTFirebaseProjectID
-)
-
 fail() { echo "BUILD IPA FAIL: $1" >&2; exit "${2:-1}"; }
 
 check_inputs() {
@@ -51,11 +43,8 @@ archived_app_setting() {
 }
 
 check_archive() {
-  local key
-  for key in "${REQUIRED_APP_SETTINGS[@]}"; do
-    [ -n "$(archived_app_setting "$key")" ] \
-      || fail "$key is empty in the archived app: check the PROD_* values in Config/Secrets.xcconfig"
-  done
+  CI_ARCHIVE_PATH="$ARCHIVE" ci_scripts/check-archive.sh \
+    || fail "check the PROD_* values in Config/Secrets.xcconfig"
   [ "$(archived_app_setting CFBundleVersion)" = "$BUILD_NUMBER" ] \
     || fail "the archived app has build number $(archived_app_setting CFBundleVersion), not $BUILD_NUMBER"
 }
