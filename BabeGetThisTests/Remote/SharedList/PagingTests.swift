@@ -74,13 +74,15 @@ final class PagingTests: XCTestCase {
     }
 
     func testFetchAllListsPagesThroughTheServerWithAKeysetCursor() async throws {
+        let client = SharedListURLStub.makeClient()
+        try await SharedListURLStub.signIn(client)
         let stamp = "2026-11-12T10:00:00.123456+00:00"
         let fullPage = (1...SharedListPaging.pageSize).map {
             #"{"id":"l\#($0)","name":"List","updated_at":"\#(stamp)"}"#
         }
         SharedListURLStub.enqueue(.init(json: "[" + fullPage.joined(separator: ",") + "]"))
         SharedListURLStub.enqueue(.init(json: #"[{"id":"zz","name":"Last","updated_at":"2026-11-12T11:00:00+00:00"}]"#))
-        let remote = SupabaseSharedListRemote(client: SharedListURLStub.makeClient())
+        let remote = SupabaseSharedListRemote(client: client)
 
         let lists = try await remote.fetchAllLists()
 
