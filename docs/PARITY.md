@@ -454,7 +454,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - iOS: `too_many_attempts` (migration 008, ten wrong codes an hour) → "Too many wrong codes. Try again in an hour." Android shows "Request failed."
 - **SHARE-04** [done] (K/feature/shoppinglist/ui/JoinListDialog.kt) Join dialog. On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2):
   - Signed out → the "Sign in to share" prompt.
-  - Signed in → "Join a shared list", field "6-character code", placeholder "ABC234". Input is trimmed, uppercased and capped at 6, with a caps keyboard.
+  - Signed in → "Join a shared list", field "6-character code", placeholder "ABC234". Input is trimmed, uppercased and capped at 6, with a caps keyboard. iOS: the field itself shows small letters as capitals after a short pause in typing, because rewriting it between two letters loses some.
   - "Join" is enabled at exactly 6 characters and not while loading.
   - Errors show inline and are cleared when the dialog reopens.
   - The joined list appears through the live query.

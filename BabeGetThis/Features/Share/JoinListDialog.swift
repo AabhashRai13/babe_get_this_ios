@@ -5,8 +5,10 @@ import SwiftUI
 struct JoinListDialog: View {
     /// The code, owned by `ListsViewModel` so reopening starts empty.
     let model: JoinListViewModel
-    /// What the field shows. Every edit is normalised and written back here, so the field never
-    /// holds a seventh character, a space or a lowercase letter.
+    /// Writing to a field while someone types into it loses letters, so it is tidied in a pause.
+    private static let typingPause = Duration.milliseconds(300)
+
+    /// What the field shows: the code as typed, until the next pause makes it `model.code`.
     @State private var text = ""
     @FocusState private var isFocused: Bool
     /// Why the last join failed, shown under the field.
@@ -15,6 +17,7 @@ struct JoinListDialog: View {
     let isJoining: Bool
     let onDismiss: () -> Void
     let onJoin: (String) -> Void
+    var clock: any Clock<Duration> = ContinuousClock()
 
     var body: some View {
         FittedSheet(title: JoinListCopy.title) {
@@ -53,7 +56,11 @@ struct JoinListDialog: View {
                 .accessibilityIdentifier("join.codeField")
                 .onChange(of: text) { _, new in
                     model.updateCode(new)
-                    if text != model.code { text = model.code }
+                    if JoinListViewModel.isTooLong(new) { text = model.code }
+                }
+                .task(id: text) {
+                    guard text != model.code, (try? await clock.sleep(for: Self.typingPause)) != nil else { return }
+                    text = model.code
                 }
                 .modifier(FieldChrome(isError: error != nil))
             if let error {
