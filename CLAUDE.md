@@ -10,7 +10,8 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
 - **Never touch production Supabase.** The project NAMED "babegetthis-staging"
   (ref `fpzjyusgqdzqituokrwq`) IS PRODUCTION. Real staging is "babe-get-this-real-staging"
   (ref `vdiheceziirgvbudxdxg`). Dev and tests use the local Supabase in Docker with
-  migrations 001–006 (copied into `supabase/migrations` from `../android/Babe-get-this/supabase/migrations`).
+  migrations 001–006 (copied into `supabase/migrations` from `../android/Babe-get-this/supabase/migrations`)
+  and the ones written here first, 007 on (`supabase/ios-first-migrations.txt`, for Android to copy).
 - Signing, archiving and App Store uploads happen in the pipeline (Xcode Cloud, or until the cutover
   `.github/workflows/testflight.yml` with `scripts/release/`), never from the build loop. Only the owner
   runs `scripts/release/setup-signing-secrets.sh` (once a year) or rehearses `build-ipa.sh` on the Mac.
@@ -51,7 +52,8 @@ BabeGetThisTests/      XCTest unit tests (test plan Unit, the default)
 BabeGetThisIntegrationTests/  Tests against the local Docker Supabase (test plan Integration only)
 BabeGetThisUITests/    A few journeys on the sample lists (test plan Full only)
 TestPlans/             Unit, Full + Integration .xctestplan files; they name targets by XcodeGen's stable ids
-supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android
+supabase/              config.toml (project_id babe-get-this-ios, ports 553xx) + migrations 001-006 copied from Android and 007 on
+                       written here first; functions/revoke-apple-access disconnects Sign in with Apple
 scripts/               make-app-icons.swift (regenerates AppIcon / -Dev / -Staging from the Android icon),
                        make-launch-icon.swift (regenerates LaunchIcon from the AppIcon art)
 scripts/ci/            install-xcodegen (the fixed XcodeGen release both workflows install)
@@ -75,9 +77,10 @@ scripts/release/       what testflight.yml runs (install-signing, build-ipa, upl
 - Production settings belong to the TestFlight workflow only, never to one that builds pull requests.
 
 ## Release with GitHub Actions (until the cutover is finished)
-- A pull request runs the unit tests (`tests.yml`). Integration tests stay local (Docker).
+- A pull request and every merge into `development` run the unit tests (`tests.yml`). Integration tests stay local (Docker).
 - Merging into `development` uploads nothing. A TestFlight build is started by hand, for as many merges
   as you like: GitHub > Actions > TestFlight > Run workflow, branch `development` (`testflight.yml`). It
+  refuses a commit for which `tests.yml` has not passed (a merge into `development` starts that run),
   archives `BabeGetThis-Prod`, checks the archive and uploads it. A green run means Apple received the
   build: if Apple then rejects it while processing, only Apple's email to the owner says so.
 - To run either workflow by hand, its file must be on the default branch (`main`): GitHub offers
@@ -125,10 +128,10 @@ xcodebuild -project BabeGetThis.xcodeproj -scheme BabeGetThis-Dev \
 # Integration tests (fail, never skip, without the stack), from the repo root. This repo's stack
 # (babe-get-this-ios) runs on 553xx (API 127.0.0.1:55321), next to the Android stack on 543xx; the tests
 # only reach 55321. These commands only act on this project: never `supabase stop --all`.
-./scripts/check-migrations.sh   # supabase/migrations still match the Android clone (skips without it)
+./scripts/check-migrations.sh   # supabase/migrations still match the Android clone, apart from the iOS-first ones (skips without it)
 ./scripts/check-android-strings.sh   # StringCatalogTests' copy of Android's strings.xml is current (skips without it)
-scripts/tests/check-android-strings.test.sh   # tests for that check, on throwaway repos
-scripts/tests/xcode-cloud-scripts.test.sh     # tests for ci_scripts/, on made-up settings
+for test in scripts/tests/*.test.sh; do "$test"; done   # tests for the scripts, on made-up input
+node --test 'supabase/functions/**/*.test.ts'           # the server function, with a fake Apple (Node 23.6+)
 supabase start && supabase db reset --local
 ./scripts/verify.sh "iPhone 18 Pro" -testPlan Integration -only-testing:BabeGetThisIntegrationTests
 supabase stop

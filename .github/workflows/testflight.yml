@@ -2,13 +2,14 @@ name: TestFlight
 
 # Started by hand: Actions > TestFlight > Run workflow > branch development. GitHub shows that button
 # only while this file is also on the default branch, main; the run uses the version on the branch
-# that was chosen. The unit tests ran on the pull requests. A build that testers approve is the one
-# submitted to the App Store, by hand in App Store Connect.
+# that was chosen. It stops at once unless tests.yml has passed for that very commit. A build that
+# testers approve is the one submitted to the App Store, by hand in App Store Connect.
 on:
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: testflight
@@ -27,6 +28,11 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Refuse a commit without a passing test run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/require-passing-tests.sh
 
       - name: Install XcodeGen
         run: scripts/ci/install-xcodegen.sh

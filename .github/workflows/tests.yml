@@ -1,7 +1,10 @@
 name: Tests
 
+# On development too: a merge makes a new commit, and testflight.yml releases only a tested one.
 on:
   pull_request:
+  push:
+    branches: [development]
   workflow_dispatch:
 
 permissions:
@@ -34,7 +37,7 @@ jobs:
           key: spm-${{ hashFiles('Package.resolved') }}
 
       - name: Test the helper scripts
-        run: scripts/tests/check-android-strings.test.sh
+        run: for test in scripts/tests/*.test.sh; do "$test" || exit 1; done
 
       - name: Show Xcode and the simulators
         run: xcodebuild -version && xcrun simctl list devices available
