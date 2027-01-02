@@ -30,8 +30,7 @@ struct GotThisSync: Sendable {
     func dropNeverSentLists() async throws {
         try await writer.write { db in
             let listIds = try ShoppingListDao.neverSentDeletedListIds(db)
-            let liveTicks = try PurchaseDao.outbox(db, listIds: listIds).filter { $0.undoneAt == nil }
-            try PurchaseDao.markPendingUpload(db, tickIds: liveTicks.map(\.tickId))
+            try keepAsOwnPurchases(db, PurchaseDao.outbox(db, listIds: listIds))
             try PurchaseDao.deleteOutbox(db, listIds: listIds)
             try ShoppingListDao.deleteNeverSentDeletedLists(db)
         }
@@ -42,7 +41,7 @@ struct GotThisSync: Sendable {
     func push(userId: String) async throws {
         try await pushPendingClear(userId)
         if prefs.killed { return }
-        try await giveUpOnExpiredTicks(userId)
+        try await sendExpiredTicksAsOwnPurchases(userId)
         try await pushOutbox(userId)
         try await pushOwnPurchases(userId)
     }
@@ -79,11 +78,10 @@ struct GotThisSync: Sendable {
 
     /// The server turns down ticks this old. The phone still shows them, so they go up as the
     /// person's own purchases.
-    private func giveUpOnExpiredTicks(_ userId: String) async throws {
+    private func sendExpiredTicksAsOwnPurchases(_ userId: String) async throws {
         let oldestAccepted = now() - GotThisRules.acceptedTickAgeMillis
         try await writer.write { db in
-            let expired = try PurchaseDao.outbox(db, accountId: userId, tickedBefore: oldestAccepted)
-            try PurchaseDao.markPendingUpload(db, tickIds: expired.filter { $0.undoneAt == nil }.map(\.tickId))
+            try keepAsOwnPurchases(db, PurchaseDao.outbox(db, accountId: userId, tickedBefore: oldestAccepted))
             try PurchaseDao.deleteOutbox(db, accountId: userId, tickedBefore: oldestAccepted)
         }
     }
@@ -104,21 +102,31 @@ struct GotThisSync: Sendable {
     }
 
     private func settle(_ batch: [TickOutboxRecord], _ reply: TickReply) async throws {
-        let (accepted, rejected) = (Set(reply.accepted), Set(reply.rejected))
-        let farthestAccepted = now() + GotThisRules.acceptedTickAgeMillis
+        let rejected = Set(reply.rejected)
+        let answered = rejected.union(reply.accepted)
         try await writer.write { db in
-            for row in batch where accepted.contains(row.tickId) || rejected.contains(row.tickId) {
+            for row in batch where answered.contains(row.tickId) {
+                let isAsSent = try PurchaseDao.deleteOutbox(db, tickId: row.tickId, ifRevision: row.revision)
                 // Undone during the call: the undo goes with the next push.
-                guard try PurchaseDao.deleteOutbox(db, tickId: row.tickId, ifRevision: row.revision),
-                      rejected.contains(row.tickId)
-                else { continue }
-                if row.tickedAt > farthestAccepted {
-                    try PurchaseDao.delete(db, tickId: row.tickId)
-                } else if row.undoneAt == nil {
-                    try PurchaseDao.markPendingUpload(db, tickIds: [row.tickId])
-                }
+                guard isAsSent else { continue }
+                if rejected.contains(row.tickId) { try settleRejected(db, row) }
             }
         }
+    }
+
+    /// A tick from far in the future was made with a wrong clock, so nobody knows when it was bought.
+    private func settleRejected(_ db: Database, _ row: TickOutboxRecord) throws {
+        if row.tickedAt > now() + GotThisRules.acceptedTickAgeMillis {
+            try PurchaseDao.delete(db, tickId: row.tickId)
+        } else {
+            try keepAsOwnPurchases(db, [row])
+        }
+    }
+
+    /// For ticks the server will not take as ticks: what was not undone goes up as the person's own purchases.
+    private func keepAsOwnPurchases(_ db: Database, _ ticks: [TickOutboxRecord]) throws {
+        let liveTicks = ticks.filter { $0.undoneAt == nil }
+        try PurchaseDao.markPendingUpload(db, tickIds: liveTicks.map(\.tickId))
     }
 
     private func pushOwnPurchases(_ userId: String) async throws {
