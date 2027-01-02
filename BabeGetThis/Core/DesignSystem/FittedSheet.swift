@@ -117,7 +117,7 @@ private struct NaturalHeights {
     var total: CGFloat { title + content + actions }
 }
 
-private extension View {
+extension View {
     /// Never squeezed by a shorter sheet or the keyboard, so the height reported is always the
     /// view's own.
     func keepsNaturalHeight(onChange report: @escaping (CGFloat) -> Void) -> some View {

@@ -11,8 +11,11 @@ struct LoginView: View {
     var onClose: () -> Void = {}
 
     @State private var passwordVisible = false
+    @State private var brandSpace = LoginBrandSpace()
     @FocusState private var focus: Field?
     @ScaledMetric(relativeTo: .body) private var googleLogoSide: CGFloat = 20
+
+    private static let buttonGap: CGFloat = 10
 
     private enum Field { case email, password }
 
@@ -20,9 +23,20 @@ struct LoginView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 0) {
-                    ForEach(LoginScreenCopy.scrollingContent, id: \.self) { element($0) }
+                    element(.brand)
+                    VStack(spacing: 0) {
+                        ForEach(LoginScreenCopy.scrollingContent.filter { $0 != .brand }, id: \.self) { element($0) }
+                    }
+                    .keepsNaturalHeight { brandSpace.contentHeight = $0 }
                 }
                 .padding(.horizontal, AppMetrics.welcomePadding)
+            }
+            .background {
+                GeometryReader { area in
+                    Color.clear.onChange(of: area.size.height, initial: true) { _, height in
+                        brandSpace.areaChanged(to: height)
+                    }
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
@@ -69,13 +83,18 @@ struct LoginView: View {
     @ViewBuilder
     private func element(_ element: LoginScreenElement) -> some View {
         switch element {
-        case .brand: BrandMark().padding(.top, 24)
+        case .brand:
+            if let side = brandSpace.side {
+                BrandMark(maxSide: side)
+                    .padding(.top, LoginBrandSpace.topPadding)
+                    .padding(.bottom, LoginBrandSpace.bottomPadding)
+            }
         case .header: header
         case .form: formCard.padding(.top, 16)
         case .forgotPassword: forgotPassword
-        case .signIn: signInButton.padding(.top, 12)
-        case .google: googleButton.padding(.top, 12)
-        case .apple: appleButton.padding(.top, 12)
+        case .signIn: signInButton.padding(.top, Self.buttonGap)
+        case .google: googleButton.padding(.top, Self.buttonGap)
+        case .apple: appleButton.padding(.top, Self.buttonGap)
         case .noAccount:
             Text(LoginScreenCopy.noAccount)
                 .font(.subheadline)
@@ -92,7 +111,6 @@ struct LoginView: View {
             Text(.authWelcome)
                 .font(.body)
                 .foregroundStyle(AppColors.textSecondary)
-                .padding(.top, 12)
             Text(.appName)
                 .font(.largeTitle.bold())
                 .foregroundStyle(AppColors.primary)
@@ -201,7 +219,8 @@ struct LoginView: View {
         .disabled(viewModel.isLoading)
     }
 
-    /// AUTH-06: next to Google at the same size, black in light mode and white in dark.
+    /// AUTH-06: next to Google at the same size, in view without scrolling (`LoginBrandSpace`),
+    /// black in light mode and white in dark.
     private var appleButton: some View {
         SignInWithAppleButton(.signIn) { request in
             AppleIdTokenSignIn.configure(request, nonceHash: viewModel.prepareAppleSignIn())
@@ -231,5 +250,29 @@ struct LoginView: View {
 
     private var passwordBinding: Binding<String> {
         Binding(get: { viewModel.password }, set: { viewModel.onPasswordChange($0) })
+    }
+}
+
+/// How big the pebble pair may be. It gives way on smaller iPhones, so that every way to sign in is in
+/// view: Apple asks that for its button.
+struct LoginBrandSpace: Equatable {
+    static let topPadding: CGFloat = 24
+    static let bottomPadding: CGFloat = 12
+    /// Smaller than this the pair is no longer recognisable, and is left out.
+    private static let smallestSide: CGFloat = 64
+
+    var contentHeight: CGFloat = 0
+    private var areaHeight: CGFloat = 0
+
+    /// Keeps the tallest: the keyboard takes its height from the area, and the pair must not jump then.
+    mutating func areaChanged(to height: CGFloat) {
+        areaHeight = max(areaHeight, height)
+    }
+
+    /// Nil when there is no room for it.
+    var side: CGFloat? {
+        guard areaHeight > 0, contentHeight > 0 else { return .infinity }
+        let room = areaHeight - contentHeight - Self.topPadding - Self.bottomPadding
+        return room >= Self.smallestSide ? room : nil
     }
 }

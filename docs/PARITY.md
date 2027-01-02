@@ -242,6 +242,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Cancelling is not an error. Offline fails before the sheet opens.
   - Failure → "Google sign-in failed. Please try again."
 - **AUTH-06** [done] (K/core/auth/data/AuthRepository.kt) Sign in with Apple, an iOS addition required by App Store rule 4.8. It uses the same nonce scheme through `signInWithIdToken(provider: apple)`, takes the full name from the first authorisation as `user_metadata.name`, and sits behind the same repository seam as Google.
+  - The pebble pair on the sign-in screen shrinks, or goes, on smaller iPhones, so that Apple's button is in view without scrolling.
 - **AUTH-07** [done] (K/core/auth/data/AuthErrorMapper.kt) Auth error copy, checked in order. Port AuthErrorMapperTest (15).
   - id_token / nonce → the Google failure message.
   - "Invalid login" → "Invalid email or password."

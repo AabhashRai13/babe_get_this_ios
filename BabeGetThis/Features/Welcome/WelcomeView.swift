@@ -55,19 +55,22 @@ struct WelcomeView: View {
 /// The app icon's pebble pair, shared by Welcome and Sign in. It grows with Dynamic Type alongside
 /// the large title under it, up to the first accessibility size, so it never crowds out the buttons.
 struct BrandMark: View {
+    var maxSide = CGFloat.infinity
+
     var body: some View {
-        ScaledPebbleDuo()
+        ScaledPebbleDuo(maxSide: maxSide)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 }
 
 /// Apart from `BrandMark` because a view's own `@ScaledMetric` ignores a cap set in its body.
 private struct ScaledPebbleDuo: View {
+    let maxSide: CGFloat
     @ScaledMetric(relativeTo: .largeTitle) private var size: CGFloat = 168
 
     var body: some View {
         PebbleDuo()
-            .frame(width: size, height: size)
+            .frame(width: min(size, maxSide), height: min(size, maxSide))
     }
 }
 
