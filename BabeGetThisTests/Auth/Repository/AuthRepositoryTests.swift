@@ -325,6 +325,18 @@ final class AuthRepositoryTests: XCTestCase {
         XCTAssertFalse(remote.calls.contains("deleteUser"))
     }
 
+    // A's session is lost and A's lists are on screen; a password reset for B that was never finished has
+    // signed B in at Supabase.
+    func testDeleteAccountNeverDeletesAnotherAccountThanTheOneOnScreen() async throws {
+        loseTheSession()
+        remote.storedSession = AuthRepositoryFakeRemote.session(user: AuthRepositoryFakeRemote.user(id: "user-2"))
+
+        let result = try await repository.deleteAccount()
+
+        XCTAssertEqual(result.failure, .auth("Sign in again first, then delete your account."))
+        XCTAssertFalse(remote.calls.contains("deleteUser"))
+    }
+
     // The refresh before the call finds out that the session is gone.
     func testDeleteAccountSaysToSignInWhenTheSessionTurnsOutToBeLost() async throws {
         signIn()

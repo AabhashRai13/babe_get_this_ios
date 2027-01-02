@@ -120,7 +120,10 @@ final class ForgotPasswordViewModel {
             isLoading = false
             switch result {
             case .success: onResetSuccess?()
-            case .failure(let error): errorMessage = error.message
+            case .failure(let error):
+                // Turned down the other account: the session the code opened is gone with it.
+                if error.kind == .unauthorized { isCodeAccepted = false }
+                errorMessage = error.message
             }
         }
     }

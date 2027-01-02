@@ -134,8 +134,10 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
 
     // MARK: - Helpers
 
+    /// The session must be that of the account on screen. After a lost session Supabase can hold
+    /// another's: an unfinished password reset signs its account in there.
     private func requireSessionToDelete() throws {
-        guard remote.currentSession() != nil else {
+        guard let session = remote.currentSession(), session.user.id == authStateManager.dataOwnerId else {
             throw AppErrorException(.auth(String(localized: .authErrorSignInToDelete)))
         }
     }

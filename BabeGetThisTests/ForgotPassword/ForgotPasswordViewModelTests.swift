@@ -193,6 +193,18 @@ final class ForgotPasswordViewModelTests: XCTestCase {
         XCTAssertTrue(vm.isCodeAccepted)
     }
 
+    func testAfterTurningDownTheOtherAccountTheCodeCountsAsUsed() async {
+        repo.newPasswordResult = .failure(.unauthorized("Your lists are still here."))
+        let vm = makeViewModel()
+        await fillInTheCodeStep(of: vm)
+
+        vm.resetPassword()
+        await vm.inFlight?.value
+
+        XCTAssertFalse(vm.isCodeAccepted)
+        XCTAssertEqual(vm.errorMessage, "Your lists are still here.")
+    }
+
     private func fillInTheCodeStep(of vm: ForgotPasswordViewModel) async {
         vm.onEmailChange("a@b.com")
         vm.sendCode()
