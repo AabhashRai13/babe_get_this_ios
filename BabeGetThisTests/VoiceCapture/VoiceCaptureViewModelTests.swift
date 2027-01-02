@@ -22,6 +22,7 @@ final class VoiceCaptureViewModelTests: XCTestCase {
         VoiceCaptureViewModel(
             recorder: recorder,
             transcriber: transcriber,
+            consent: FakeVoiceConsent(),
             analytics: analytics,
             beginBackgroundTime: backgroundTime.begin,
             deleteFile: { [weak self] in self?.deleted.append($0) }

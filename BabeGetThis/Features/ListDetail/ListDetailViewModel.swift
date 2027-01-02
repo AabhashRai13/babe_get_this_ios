@@ -214,7 +214,11 @@ final class ListDetailViewModel {
     /// Saves an edit from the dialog (Android `onEdit`). Only the dialog's fields change: the
     /// stored row keeps its id, list, created time and picked-up state. Returns whether it was saved.
     func edit(_ id: String, with draft: ItemDraft) async -> Bool {
-        guard draft.isValid, var item = storedItems.first(where: { $0.id == id }) else { return false }
+        guard draft.isValid else { return false }
+        guard var item = storedItems.first(where: { $0.id == id }) else {
+            errorMessage = String(localized: .errorItemGone)
+            return false
+        }
         let previousCategoryId = item.categoryId
         let shop = draft.shop.trimmingCharacters(in: .whitespacesAndNewlines)
         let note = draft.note.trimmingCharacters(in: .whitespacesAndNewlines)

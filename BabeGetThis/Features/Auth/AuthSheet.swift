@@ -45,6 +45,22 @@ struct AuthSheet: View {
                 ForgotPasswordScreen(container: container, onSuccess: succeed)
             }
         }
+        .accountSwitchAlert(container.accountSwitchPrompt)
+    }
+}
+
+private extension View {
+    /// Only its buttons close an alert, so they alone answer: SwiftUI may clear the binding before it
+    /// runs a button's action.
+    func accountSwitchAlert(_ prompt: AccountSwitchPrompt) -> some View {
+        alert(Text(.accountSwitchTitle), isPresented: Binding(get: { prompt.isPresented }, set: { _ in })) {
+            Button(.accountSwitchConfirm, role: .destructive) { prompt.answer(mayReplace: true) }
+            Button(.cancel, role: .cancel) { prompt.answer(mayReplace: false) }
+        } message: {
+            Text(.accountSwitchBody)
+        }
+        .onAppear { prompt.signInSheetAppeared() }
+        .onDisappear { prompt.signInSheetClosed() }
     }
 }
 

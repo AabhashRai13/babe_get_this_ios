@@ -444,4 +444,15 @@ final class ShoppingListRepositoryTests: XCTestCase {
         XCTAssertTrue(row.pendingSync)
         XCTAssertEqual(1, kicks)
     }
+
+    func testSpokenItemsAreNotAddedToADeletedList() async throws {
+        try await db.lists.insertList(TestData.listEntity(id: "gone").with { $0.accountId = "u1" })
+        try await db.lists.softDeleteList(id: "gone", now: 5)
+
+        let result = try await repository.addItemsToList(listId: "gone", drafts: [TestData.draft()])
+
+        XCTAssertEqual(result.failureForTest, .notFound("That list no longer exists."))
+        let items = try await db.items.itemsByListIdOnce("gone")
+        XCTAssertEqual(items.map(\.name), [])
+    }
 }

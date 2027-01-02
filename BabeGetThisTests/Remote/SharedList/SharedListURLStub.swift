@@ -90,6 +90,23 @@ final class SharedListURLStub: URLProtocol, @unchecked Sendable {
         return data
     }
 
+    static let userToken = "user-access-token"
+    static let userId = "8f6c2b1e-0000-4000-8000-000000000001"
+
+    /// Signs `client` in, with a token that has expired if asked, and forgets the requests that took.
+    static func signIn(_ client: SupabaseClient, expired: Bool = false, provider: String = "email") async throws {
+        enqueue(.init(json: """
+        {"access_token":"\(userToken)","token_type":"bearer","expires_in":3600,\
+        "expires_at":\(expired ? 1_000_000_000 : 4_102_444_800),"refresh_token":"refresh-1",\
+        "user":{"id":"8F6C2B1E-0000-4000-8000-000000000001","aud":"authenticated","email":"ann@example.com",\
+        "created_at":"2026-11-13T09:00:00Z","updated_at":"2026-11-13T09:00:00Z","user_metadata":{},\
+        "identities":[{"id":"1","identity_id":"8F6C2B1E-0000-4000-8000-000000000002",\
+        "user_id":"8F6C2B1E-0000-4000-8000-000000000001","identity_data":{},"provider":"\(provider)"}]}}
+        """))
+        try await client.auth.signIn(email: "ann@example.com", password: "secret1")
+        reset()
+    }
+
     /// A SupabaseClient whose every request goes through this stub. Local Docker URL and a dummy key:
     /// never a real project. Auth storage is in memory, so no session and no keychain.
     static func makeClient() -> SupabaseClient {

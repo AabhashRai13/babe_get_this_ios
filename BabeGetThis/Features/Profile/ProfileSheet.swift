@@ -87,15 +87,8 @@ private struct ProfileSheetContent: View {
         } message: {
             Text(ProfileCopy.deleteBody)
         }
-        .alert(ProfileCopy.unsyncedTitle, isPresented: Binding(
-            get: { viewModel.showUnsyncedSignOutWarning },
-            set: { if !$0 { viewModel.dismissUnsyncedSignOutWarning() } }
-        )) {
-            Button(ProfileCopy.unsyncedConfirm, role: .destructive) { viewModel.confirmSignOutAnyway() }
-            Button(ProfileCopy.cancel, role: .cancel) { viewModel.dismissUnsyncedSignOutWarning() }
-        } message: {
-            Text(ProfileCopy.unsyncedBody)
-        }
+        .unsyncedSignOutAlert(viewModel, isEnabled: true)
+        .appleStillConnectedAlert(viewModel, isEnabled: true)
     }
 
     private var nameField: some View {
@@ -193,6 +186,35 @@ private struct ProfileSheetContent: View {
                 }
             }
             .accessibilityHidden(true)
+        }
+    }
+}
+
+extension View {
+    /// The unsaved-changes question (PROF-02). Signing out first tries to save, and the profile sheet may
+    /// be closed by the time that fails, so the screen behind it can ask too.
+    func unsyncedSignOutAlert(_ viewModel: ProfileViewModel, isEnabled: Bool) -> some View {
+        alert(ProfileCopy.unsyncedTitle, isPresented: Binding(
+            get: { isEnabled && viewModel.showUnsyncedSignOutWarning },
+            set: { if !$0, isEnabled { viewModel.dismissUnsyncedSignOutWarning() } }
+        )) {
+            Button(ProfileCopy.unsyncedConfirm, role: .destructive) { viewModel.confirmSignOutAnyway() }
+            Button(ProfileCopy.cancel, role: .cancel) { viewModel.dismissUnsyncedSignOutWarning() }
+        } message: {
+            Text(ProfileCopy.unsyncedBody)
+        }
+    }
+
+    /// The account was to be deleted, and the user closed Apple's sheet. The profile sheet may be closed by then.
+    func appleStillConnectedAlert(_ viewModel: ProfileViewModel, isEnabled: Bool) -> some View {
+        alert(Text(.appleDisconnectTitle), isPresented: Binding(
+            get: { isEnabled && viewModel.showAppleStillConnectedWarning },
+            set: { if !$0, isEnabled { viewModel.dismissAppleStillConnectedWarning() } }
+        )) {
+            Button(.appleDisconnectDeleteAnyway, role: .destructive) { viewModel.deleteAccountLeavingAppleConnected() }
+            Button(.appleDisconnectKeep, role: .cancel) { viewModel.dismissAppleStillConnectedWarning() }
+        } message: {
+            Text(.appleDisconnectBody)
         }
     }
 }

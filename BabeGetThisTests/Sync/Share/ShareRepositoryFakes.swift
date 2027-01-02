@@ -13,6 +13,7 @@ final class ShareTestRemote: SharedListRemote, @unchecked Sendable {
     private var _serverShareCode: String?
     private var _shareCodeRowMissing = false
     private var _shareCodeClashes = 0
+    private var _tooManyJoinAttempts = false
 
     var shareCodeRequests: [(listId: String, code: String)] { lock.withLock { _shareCodeRequests } }
     var serverShareCode: String? {
@@ -30,6 +31,11 @@ final class ShareTestRemote: SharedListRemote, @unchecked Sendable {
         set { lock.withLock { _shareCodeClashes = newValue } }
     }
 
+    var tooManyJoinAttempts: Bool {
+        get { lock.withLock { _tooManyJoinAttempts } }
+        set { lock.withLock { _tooManyJoinAttempts = newValue } }
+    }
+
     func setShareCode(listId: String, code: String) async throws -> String? {
         if inner.failUpserts { throw FakeRemoteFailure() }
         return try lock.withLock {
@@ -44,8 +50,9 @@ final class ShareTestRemote: SharedListRemote, @unchecked Sendable {
     }
 
     func insertList(_ row: ListRow) async throws -> Bool { try await inner.insertList(row) }
-    func upsertLists(_ rows: [ListRow]) async throws { try await inner.upsertLists(rows) }
-    func upsertItems(_ rows: [ItemRow]) async throws { try await inner.upsertItems(rows) }
+    func upsertLists(_ rows: [ListRow]) async throws -> [ServerStamp] { try await inner.upsertLists(rows) }
+    func upsertItems(_ rows: [ItemRow]) async throws -> [ServerStamp] { try await inner.upsertItems(rows) }
+    func fetchLists(ids: [String]) async throws -> [ListRow] { try await inner.fetchLists(ids: ids) }
     func fetchList(listId: String, sinceIso: String?) async throws -> [ListRow] {
         try await inner.fetchList(listId: listId, sinceIso: sinceIso)
     }
@@ -56,7 +63,10 @@ final class ShareTestRemote: SharedListRemote, @unchecked Sendable {
         try await inner.fetchAccountItems(sinceIso: sinceIso)
     }
     func fetchAllLists() async throws -> [ListRow] { try await inner.fetchAllLists() }
-    func joinListByCode(_ code: String) async throws -> String? { try await inner.joinListByCode(code) }
+    func joinListByCode(_ code: String) async throws -> String? {
+        if tooManyJoinAttempts { throw TooManyJoinAttempts() }
+        return try await inner.joinListByCode(code)
+    }
     func changes(listId: String) -> AsyncThrowingStream<Void, any Error> { inner.changes(listId: listId) }
 }
 

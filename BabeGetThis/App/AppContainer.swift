@@ -103,7 +103,8 @@ final class AppContainer {
                 return container.authRepository
             },
             sync: DeferredProfileSync { [containerRef] in containerRef.container?.syncEngine },
-            welcome: welcome)
+            welcome: welcome,
+            disconnectApple: { [containerRef] in await containerRef.container?.appleAccess.disconnect() ?? true })
         containerRef.container = self
     }
 
@@ -179,6 +180,7 @@ final class AppContainer {
         return VoiceCaptureViewModel(
             recorder: AVVoiceRecorder(),
             transcriber: TranscribeClient(baseURL: config.apiBaseURL, auth: auth),
+            consent: VoiceSharingConsent(currentUserId: { [authState] in authState.dataOwnerId }),
             analytics: TrackingVoiceCaptureAnalytics(analytics: analytics))
     }
 
@@ -240,7 +242,27 @@ final class AppContainer {
         return repository
     }
 
+    /// Nil while nobody is signed in: a guest's ticks never leave the phone.
+    var purchaseHistory: (any PurchaseHistoryClearing)? {
+        guard authState.liveSessionUserId != nil else { return nil }
+        return PurchaseHistoryRepository(
+            remote: SupabasePurchaseHistoryRemote(client: supabaseClient),
+            pushPendingTicks: { [syncEngine] in _ = try? await syncEngine.push() }, safeCall: safeCall)
+    }
+
     // MARK: - Auth screens
+
+    private var appleAccess: AppleAccess {
+        AppleAccess(accountId: authState.dataOwnerId, remote: SupabaseAppleAccessRemote(client: supabaseClient),
+                    reauthorizer: appleReauthorizer)
+    }
+
+    @ObservationIgnored private let appleReauthorizer = SystemAppleReauthorizer()
+
+    @ObservationIgnored private(set) lazy var accountSwitchPrompt = AccountSwitchPrompt(
+        hasUnsyncedChanges: { [weak self] accountId in
+            await DeferredProfileSync { self?.syncEngine }.hasUnsyncedChanges(accountId: accountId)
+        })
 
     @ObservationIgnored private var cachedAuthRepository: SupabaseAuthRepository?
 
@@ -249,7 +271,7 @@ final class AppContainer {
         if let cachedAuthRepository { return cachedAuthRepository }
         let repository = SupabaseAuthRepository(
             remote: SupabaseAuthRemote(client: supabaseClient), authStateManager: authState,
-            networkMonitor: NetworkMonitor())
+            networkMonitor: NetworkMonitor(), accountSwitch: accountSwitchPrompt)
         cachedAuthRepository = repository
         return repository
     }

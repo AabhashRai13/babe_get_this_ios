@@ -7,14 +7,16 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
     private let idTokenRemote: (any AuthIdTokenRemote)?
     private let authStateManager: AuthStateManager
     private let networkMonitor: NetworkMonitor
+    private let accountSwitch: (any AccountSwitchConfirming)?
 
     /// `idTokenRemote` defaults to `remote` when it can sign in with an id token.
     init(remote: any AuthRemote, authStateManager: AuthStateManager, networkMonitor: NetworkMonitor,
-         idTokenRemote: (any AuthIdTokenRemote)? = nil) {
+         idTokenRemote: (any AuthIdTokenRemote)? = nil, accountSwitch: (any AccountSwitchConfirming)? = nil) {
         self.remote = remote
         self.idTokenRemote = idTokenRemote ?? (remote as? any AuthIdTokenRemote)
         self.authStateManager = authStateManager
         self.networkMonitor = networkMonitor
+        self.accountSwitch = accountSwitch
     }
 
     /// AUTH-05 (Android `signInWithGoogle`). Google puts the email and name in user_metadata,
@@ -46,7 +48,7 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
             result = try await runCatchingAuth {
                 let session = try await idTokenRemote.signInWithIdToken(
                     provider: provider, idToken: idToken, rawNonce: rawNonce)
-                return persist(session, fallbackName: fallbackName, fallbackEmail: "")
+                return try await persist(session, fallbackName: fallbackName, fallbackEmail: "")
             }
         } catch {
             return .failure(.auth(failureMessage))
@@ -61,14 +63,14 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
             guard let session = try await remote.signUp(email: email, password: password, name: name) else {
                 return .confirmationRequired
             }
-            return .signedIn(persist(session, fallbackName: name, fallbackEmail: email))
+            return .signedIn(try await persist(session, fallbackName: name, fallbackEmail: email))
         }
     }
 
     func login(email: String, password: String) async throws(CancellationError) -> Result<AuthUser, AppError> {
         try await runCatchingAuth {
             let session = try await remote.signIn(email: email, password: password)
-            return persist(session, fallbackName: Self.localPart(of: email), fallbackEmail: email)
+            return try await persist(session, fallbackName: Self.localPart(of: email), fallbackEmail: email)
         }
     }
 
@@ -99,21 +101,30 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
         }
     }
 
-    func resetPassword(email: String, code: String, newPassword: String) async throws(CancellationError) -> Result<AuthUser, AppError> {
+    func verifyResetCode(email: String, code: String) async throws(CancellationError) -> Result<Void, AppError> {
         try await runCatchingAuth {
-            // Verifying the recovery code signs the user in, so the password update has a
-            // session to work with and the user lands in the app authenticated.
             try await remote.verifyRecoveryCode(email: email, code: code)
+        }
+    }
+
+    func setNewPassword(_ newPassword: String, email: String) async throws(CancellationError) -> Result<AuthUser, AppError> {
+        try await runCatchingAuth {
             try await remote.updatePassword(newPassword)
             guard let session = remote.currentSession() else { throw AuthRepositoryFailure.noSession }
-            return persist(session, fallbackName: Self.localPart(of: email), fallbackEmail: email)
+            return try await persist(session, fallbackName: Self.localPart(of: email), fallbackEmail: email)
         }
     }
 
     func deleteAccount() async throws(CancellationError) -> Result<Void, AppError> {
         try await runCatchingAuth {
-            guard remote.currentSession() != nil else { throw AuthRepositoryFailure.notSignedIn }
-            try await remote.deleteUser()
+            try requireSessionToDelete()
+            do {
+                try await remote.deleteUser()
+            } catch {
+                // Supabase drops a session whose refresh was refused.
+                try requireSessionToDelete()
+                throw error
+            }
             // The user row is gone, so the server can't cleanly end the session: clear
             // everything locally, in the same order as logout().
             authStateManager.logout()
@@ -123,6 +134,23 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
 
     // MARK: - Helpers
 
+    /// The session must be that of the account on screen. After a lost session Supabase can hold
+    /// another's: an unfinished password reset signs its account in there.
+    private func requireSessionToDelete() throws {
+        guard let session = remote.currentSession(), session.user.id == authStateManager.dataOwnerId else {
+            throw AppErrorException(.auth(String(localized: .authErrorSignInToDelete)))
+        }
+    }
+
+    /// After a lost session the last account's lists are still here, and another account's sign-in
+    /// removes them (ACCT-03), with the changes that never reached the server.
+    private func confirmReplacingLists(with userId: String) async throws {
+        guard let accountSwitch, let previous = authStateManager.dataOwnerId, previous != userId,
+              await !accountSwitch.mayReplaceLists(of: previous) else { return }
+        await clearSupabaseSession()
+        throw AppErrorException(.unauthorized(String(localized: .accountSwitchDeclined)))
+    }
+
     /// A failed sign-out (offline) still clears the stored session, so it is ignored.
     private func clearSupabaseSession() async {
         try? await remote.signOut()
@@ -130,8 +158,10 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
 
     /// Copies the session into our own storage (which flips the state to authenticated)
     /// and returns the domain user.
-    private func persist(_ session: AuthRemoteSession, fallbackName: String, fallbackEmail: String) -> AuthUser {
+    private func persist(_ session: AuthRemoteSession, fallbackName: String,
+                         fallbackEmail: String) async throws -> AuthUser {
         let user = session.user
+        try await confirmReplacingLists(with: user.id)
         let email = user.email ?? fallbackEmail
         // No name anywhere: use the email's local part rather than a blank name.
         let name = user.metadataName ?? (Self.isBlank(fallbackName) ? Self.localPart(of: email) : fallbackName)
@@ -164,6 +194,8 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled && Task.isCancelled {
             throw CancellationError()
+        } catch let error as AppErrorException {
+            return .failure(error.appError)
         } catch let error as URLError where error.code == .timedOut {
             return .failure(.timeout())
         } catch {
@@ -179,5 +211,4 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
 /// generic copy, as Android does for its `error(...)` calls.
 enum AuthRepositoryFailure: Error, Equatable {
     case noSession
-    case notSignedIn
 }

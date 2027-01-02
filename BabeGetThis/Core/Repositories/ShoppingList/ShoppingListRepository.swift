@@ -167,7 +167,9 @@ struct ShoppingListRepository: Sendable {
     func addItemsToList(listId: String, drafts: [ItemDraft]) async throws -> Result<String, AppError> {
         try await safeCall {
             let now = Self.nowMillis()
-            let synced = try await isAccountList(listId)
+            let list = try await listDao.listRaw(id: listId)
+            if list?.deletedAt != nil { throw Self.listNotFound() }
+            let synced = list?.accountId != nil
             let items = try await draftsToItems(listId: listId, drafts: drafts, now: now).map {
                 var item = $0
                 if synced { item.pendingSync = true }

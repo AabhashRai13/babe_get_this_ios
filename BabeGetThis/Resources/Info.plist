@@ -63,7 +63,7 @@
 		<true/>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Babe, Get This uses the microphone to turn what you say into list items.</string>
+	<string>Babe, Get This records what you say and sends it to Groq and Anthropic, which turn it into list items.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>

@@ -155,6 +155,14 @@ final class ListDetailChromeModel {
         presentWaitingSharePrompt()
     }
 
+    var isCoveringTheList: Bool { sheets.isBusy || isShareLivePresented || sharedText != nil }
+
+    func closeEverything() {
+        sheets.dismiss()
+        shareLive?.dismissShareCode()
+        sharedText = nil
+    }
+
     /// Leaves any other sheet alone: a sheet that already handed off may still report its closing.
     private func dismiss(_ sheet: ListDetailSheet?) {
         guard let sheet, sheets.isRequested(sheet) else { return }

@@ -243,6 +243,19 @@ final class ShoppingItemRepositoryTests: XCTestCase {
 
         XCTAssertEqual(item.categoryName, "Dairy")
     }
+
+    // MARK: - A list that was deleted while it was open
+
+    func testAnItemIsNotAddedToADeletedList() async throws {
+        try await seedList()
+        try await db.lists.softDeleteList(id: "list-1", now: 5)
+
+        let result = try await repository.addItem(listId: "list-1", name: "Milk", quantity: "1")
+
+        XCTAssertEqual(result.failureForTest, .notFound("That list no longer exists."))
+        let queued = try await pending()
+        XCTAssertEqual(queued.map(\.name), [])
+    }
 }
 
 private extension StoredShoppingItem {

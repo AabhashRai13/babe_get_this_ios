@@ -81,9 +81,9 @@ final class RowLevelSecurityIntegrationTests: LocalSupabaseTestCase {
         }
 
         // Signed out (anon key only), the join RPC is not even callable.
-        let signedOut = SupabaseSharedListRemote(client: LocalSupabase.makeClient(endpoint))
+        let signedOut = LocalSupabase.makeClient(endpoint)
         await assertPostgrestError("42501", "the join RPC without a session") {
-            _ = try await signedOut.joinListByCode(try XCTUnwrap(list.shareCode))
+            try await signedOut.rpc("join_list_by_code", params: ["p_code": try XCTUnwrap(list.shareCode)]).execute()
         }
 
         let strangerLists = try await stranger.remote.fetchAllLists()

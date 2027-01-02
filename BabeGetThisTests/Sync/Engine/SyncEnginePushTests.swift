@@ -321,4 +321,55 @@ final class SyncEnginePushTests: XCTestCase {
         let unsynced = try await engine.hasUnsyncedChanges(accountId: "user-1")
         XCTAssertFalse(unsynced)
     }
+
+    // MARK: - A phone clock that runs ahead
+
+    // The phone's clock says 12:00 when the server's says 10:00. A partner's change at 11:00 is newer.
+    func testAPartnersChangeIsSeenAlthoughThisPhonesClockRunsAhead() async throws {
+        let phoneNow = try "2026-08-01T12:00:00Z".isoToMillis()
+        try await listDao.insertList(listEntity(updatedAt: phoneNow, pendingSync: true))
+        try await listDao.insertList(listEntity(id: "new", shareCode: nil, updatedAt: phoneNow, pendingSync: true, onServer: false))
+        try await itemDao.insertItem(itemEntity(updatedAt: phoneNow, pendingSync: true))
+        remote.serverNow = "2026-08-01T10:00:00Z"
+        assertSuccess(try await engine.push())
+
+        remote.listRows = ["list-1", "new"].map { ListRow(id: $0, name: "Renamed", updatedAt: "2026-08-01T11:00:00Z") }
+        remote.itemRows = [ItemRow(id: "item-1", listId: "list-1", name: "Oat milk", quantity: "1", updatedAt: "2026-08-01T11:00:00Z")]
+        assertSuccess(try await engine.catchUpAccount())
+
+        let known = try await listRaw("list-1")
+        let new = try await listRaw("new")
+        let item = try await itemRaw("item-1")
+        XCTAssertEqual(known?.name, "Renamed")
+        XCTAssertEqual(new?.name, "Renamed")
+        XCTAssertEqual(item?.name, "Oat milk")
+    }
+
+    func testARenameOnAnotherPhoneRightAfterTheFirstPushIsNotMissed() async throws {
+        try await listDao.insertList(listEntity(id: "new", shareCode: nil, updatedAt: 1_000, pendingSync: true, onServer: false))
+        remote.serverNow = "2026-08-01T10:00:00Z"
+        remote.renamedRightAfterInsert = "Renamed"
+        assertSuccess(try await engine.push())
+
+        remote.listRows = [ListRow(id: "new", name: "Renamed", updatedAt: "2026-08-01T10:00:00Z")]
+        assertSuccess(try await engine.catchUpAccount())
+
+        let list = try await listRaw("new")
+        XCTAssertEqual(list?.name, "Renamed")
+    }
+
+    func testARowEditedDuringThePushKeepsItsOwnTimeAndStaysQueued() async throws {
+        try await listDao.insertList(listEntity())
+        try await itemDao.insertItem(itemEntity(updatedAt: 1_000, pendingSync: true))
+        remote.serverNow = "2026-08-01T10:00:00Z"
+        remote.onUpsertItems = { [itemDao] in
+            try await itemDao.setPickedUp(itemId: "item-1", isPickedUp: true, updatedAt: 2_000, pendingSync: true)
+        }
+
+        assertSuccess(try await engine.push())
+
+        let item = try await itemRaw("item-1")
+        XCTAssertEqual(item?.updatedAt, 2_000)
+        XCTAssertEqual(item?.pendingSync, true)
+    }
 }

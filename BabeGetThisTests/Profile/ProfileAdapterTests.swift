@@ -28,7 +28,8 @@ final class ProfileAdapterTests: XCTestCase {
         authState.initialize()
         authState.login(token: "t1", userId: "alice-id", userName: "Alice", userEmail: "alice@x.com")
         let vm = ProfileViewModel(account: authState, auth: FakeProfileAuth(log: log),
-                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log))
+                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log),
+                                  disconnectApple: { true })
         XCTAssertEqual(vm.userName, "Alice")
         XCTAssertEqual(vm.userEmail, "alice@x.com")
 
@@ -46,7 +47,8 @@ final class ProfileAdapterTests: XCTestCase {
         authState.initialize()
         authState.login(token: "t1", userId: "u1", userName: "Dev User", userEmail: "first@x.com")
         let vm = ProfileViewModel(account: authState, auth: FakeProfileAuth(log: log),
-                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log))
+                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log),
+                                  disconnectApple: { true })
 
         authState.updateName("Renamed")
         await waitUntil { vm.userName == "Renamed" }
@@ -91,6 +93,36 @@ final class ProfileAdapterTests: XCTestCase {
         XCTAssertEqual(.network, error.kind)
     }
 
+    // With the sign-out outside the engine's gate, the waiting catch-up would land the lists again.
+    func testASyncWaitingForTheSignOutFindsNoSession() async throws {
+        let db = try AppDatabase.inMemory()
+        let remote = FakeSharedListRemote()
+        remote.listRows = [ListRow(id: "l1", name: "Groceries", createdBy: "user-1", updatedAt: "2026-08-01T10:00:00Z")]
+        let userId = SyncTestUserId("user-1")
+        let engine = SyncEngine(
+            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: FakeSyncPointStore(),
+            ownership: FakeListOwnershipStore(), currentUserId: { userId.value },
+            safeCall: SafeCall(reporter: SilentAppErrorReporter()))
+        let signOut = ParkingHook()
+
+        let signingOut = Task {
+            await DeferredProfileSync { engine }.evictAccountLists {
+                await signOut.park()
+                userId.value = nil
+                return .success(())
+            }
+        }
+        try await signOut.waitForEntries(1)
+        let catchUp = Task { try await engine.catchUpAccount() }
+        try await Task.sleep(for: .milliseconds(100))
+        signOut.release()
+        _ = await signingOut.value
+        _ = try await catchUp.value
+
+        let left = try await db.lists.listRaw(id: "l1")
+        XCTAssertNil(left)
+    }
+
     func testASuccessfulSignOutComesBackAsSuccess() async throws {
         let db = try AppDatabase.inMemory()
         try await insertAccountList(db)
@@ -131,7 +163,7 @@ final class ProfileAdapterTests: XCTestCase {
         authState.login(token: "t", userId: "user-1", userName: "Alice", userEmail: "alice@x.com")
         let auth = SigningOutProfileAuth(authState: authState, db: db)
         let vm = ProfileViewModel(account: authState, auth: auth, sync: DeferredProfileSync { engine },
-                                  welcome: FakeProfileWelcome(log: log))
+                                  welcome: FakeProfileWelcome(log: log), disconnectApple: { true })
 
         vm.logout()
         await vm.inFlight?.value

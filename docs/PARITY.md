@@ -57,6 +57,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **UI-02** [done] (K/ui/theme/Theme.kt) Spacing/radii (`AppMetrics`) and button styles (primary 56pt radius 16, outlined, tonal FAB).
 - **UI-03** [done] (K/core/ui/components/BgtTopAppBar.kt) Top app bar: large collapsing variant on home (bold title) and small variant on detail and settings; Light haptic on nav and action taps.
 - **UI-04** [done] (K/core/ui/components/SwipeableCard.kt) Swipeable card: left = delete (red #E53935 at 90%, trash icon), optional right = action (green #43A047, check). Fires once per settled swipe, then snaps back. Radius 14.
+  - iOS: on the list screen "back" works from the screen's edge only (`edgeOnlySwipeBack()`). From iOS 26 the system goes back on a right swipe anywhere, which competed with the card's own.
 - **UI-05** [done] (K/core/ui/components/SettingsRow.kt) Settings row: icon in a 32pt tile, tinted title, optional subtitle, optional trailing control, whole row tappable. Port the 4 SettingsRow cases of SettingsTest.
 - **UI-06** [done] (K/core/ui/haptics/Haptics.kt) Haptics map:
   - Light: nav, top-bar actions, checkbox, swipe-toggle, undo.
@@ -113,6 +114,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **HOME-13** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Top-bar actions: Join, Settings, then the account control. When an account exists (including an expired session) it is an initial avatar that opens the profile sheet; otherwise a "Sign in" pill.
 - **HOME-14** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Session-expired banner "You've been signed out. Sign in again to keep your lists in sync." with a "Sign in" button.
 - **HOME-15** [done] (K/feature/shoppinglist/ui/ShoppingListScreen.kt) Adoption notice: a one-time dialog after guest lists move into an account. Singular and plural copy; buttons "OK" and "Privacy policy".
+  - iOS: it waits until no sheet is up or still sliding away, when iOS can drop an alert.
 - **HOME-16** [done] (T/feature/shoppinglist/ui/viewModels/ShoppingListViewModelTest.kt) Port the non-telemetry ShoppingListViewModelTest cases (42 total, minus 6 telemetry).
 
 ## List detail (items)
@@ -122,6 +124,8 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Item card; tick/untick; swipe-delete with Undo.
   - Add-item sheet.
 - **DET-02** [done] (K/feature/shoppingitems/ui/viewModels/ShoppingItemsViewModel.kt) Back the detail view model with the repositories: items are observed live from the DB, and add/edit/tick/delete go through `ShoppingItemRepository`.
+  - iOS deviation: the screen also follows the list itself. When someone else deletes it, open sheets close, "That list no longer exists." shows and the screen closes (`OpenListWatch`); nothing can be added to a deleted list. On Android the screen looks unchanged and what is added is lost.
+  - iOS deviation: saving an edit of an item someone else deleted says "That item no longer exists."; Android's dialog stays open without a word.
 - **DET-03** [done] (K/feature/shoppingitems/data/local/dao/ShoppingItemDao.kt) Exact grouping, in `ListDetailViewModel` (night task 4 plus the PR #1 review fixes):
   - Items in DAO order: shop (nil last), category id (nil last), name. Shops A→Z, with the no-shop group last. A "General" header appears only when other shops exist.
   - Categories A→Z case-insensitive, with "Uncategorized" last. Category headers are hidden when a shop's only bucket is uncategorized.
@@ -177,7 +181,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Shared lists are never deleted. Guest lists: atomic delete.
   - Account lists not yet on the server: soft delete.
   - Account lists on the server: require a live session and a successful `catchUp(listId)` first, then soft delete (counting live items only) and kick.
-  - iOS wiring: `AppContainer` has no SyncEngine yet, so it passes no `catchUp` and a list on the server is never auto-deleted. F30 (which wires the SyncEngine) must pass `catchUp: { try await engine.catchUp(listId: $0) }`.
+  - iOS: the delete itself also requires that the list has no share code, because the catch-up just before it can bring one in. And a catch-up fails without a fresh session (SYNC-15), so "nothing here" is always the server's answer about this account.
 - **DATA-07** [done] (K/feature/shoppingitems/data/repository/ShoppingItemRepository.kt) ShoppingItemRepository: add, update, delete, restore and toggle picked up.
   - Account lists mark the row pending and kick.
   - Delete is soft or hard depending on the list's owner; restore keeps the original id.
@@ -232,11 +236,13 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
     - Staging and prod Supabase Auth must also use 8, with a recovery email that shows the code. Confirm this in each
       project's Auth settings before release.
   - Verify the OTP (type recovery), update the password, and end up signed in.
+  - iOS deviation: the code is verified once. When the new password is then rejected, only the password is sent again; Android sends the used code again and gets "expired". "Send a new code" starts the step over.
 - **AUTH-05** [done] (K/core/auth/ui/GoogleSignIn.kt) Google sign-in:
   - Generate a raw nonce, send its SHA-256 to Google, then pass the id token and raw nonce to Supabase `signInWithIdToken(provider: google)`.
   - Cancelling is not an error. Offline fails before the sheet opens.
   - Failure → "Google sign-in failed. Please try again."
 - **AUTH-06** [done] (K/core/auth/data/AuthRepository.kt) Sign in with Apple, an iOS addition required by App Store rule 4.8. It uses the same nonce scheme through `signInWithIdToken(provider: apple)`, takes the full name from the first authorisation as `user_metadata.name`, and sits behind the same repository seam as Google.
+  - The pebble pair on the sign-in screen shrinks, or goes, on smaller iPhones, so that Apple's button is in view without scrolling.
 - **AUTH-07** [done] (K/core/auth/data/AuthErrorMapper.kt) Auth error copy, checked in order. Port AuthErrorMapperTest (15).
   - id_token / nonce → the Google failure message.
   - "Invalid login" → "Invalid email or password."
@@ -246,6 +252,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - otp / token → "Invalid code. Check the email and try again."
   - Anything else → "Authentication failed. Please try again."
   - A network error anywhere in the cause chain → Network.
+  - iOS only, before "expired": the same password as before → "That's the password you already have. Choose a different one."; asking for another code too soon → "Wait a minute before asking for another code."
 - **AUTH-08** [done] (K/core/auth/data/SupabaseAuthRepository.kt) Every auth call except logout fails fast with Network when offline.
 - **AUTH-09** [done] (K/core/auth/data/SupabaseAuthRepository.kt) Display name: use `user_metadata.name`, else the fallback (the email local part for login/reset, the typed name for register), else the email's local part.
 - **AUTH-10** [done] (K/core/auth/ui/AuthPromptDialog.kt) Auth prompt dialog: the title and body name the gated feature. "Sign in" → Login; "Create account" → Register. Used for voice ("Sign in to use voice") and for share and join ("Sign in to share"). On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2).
@@ -279,17 +286,21 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **PROF-02** [done] (K/feature/profile/ui/ProfileViewModel.kt) Log out:
   - Push first. If changes are still unsynced, ask "Sign out?" with "Sign out anyway" / "Cancel".
   - Then evict account lists, sign out and reset Welcome.
+  - iOS: the question also shows on the screen behind when the profile sheet was closed while signing out was still trying to save.
 - **PROF-03** [done] (K/feature/profile/ui/ProfileViewModel.kt) Delete account. Port ProfileViewModelTest (27).
   - Confirm "Delete account?" with the deletion body and "Delete" / "Cancel".
   - Order: push → RPC `delete_user` → evict → reset Welcome → "Your account has been deleted".
   - A failure keeps every list on the phone.
   - iOS hardening: one save, sign-out or deletion runs at a time. While one runs, Save, Log out and Delete account are disabled and the view model ignores another start (Return in the name field included). Android guards each button only by its own flag.
+  - iOS only: with Sign in with Apple, Apple's sheet comes up once more and its code goes to the server function `revoke-apple-access`, which disconnects the app from the user's Apple Account. Without the function, or when it fails, the account is deleted all the same; only closing Apple's sheet stops and asks.
+  - iOS: after a lost session it says "Sign in again first, then delete your account."; Android says "Authentication failed. Please try again."
 
 ## Settings
 
 - **SET-01** [done] (K/feature/settings/ui/SettingsScreen.kt) Settings screen (small app bar, back). Sections in order: Privacy, About. Footer "Version <name> (<build>)". (Android's List lock and Reminders sections are out of v1.)
 - **SET-02** [done] (K/core/ui/Links.kt) About section: "Rate the app" opens the App Store review page (Android opens the Google Play listing). "Privacy policy" opens https://babegetthis.com/privacy-policy.html.
   - iOS deviation: "Rate the app" opens `https://apps.apple.com/app/id<BGTAppStoreID>?action=write-review`, and the row is hidden while `BGTAppStoreID` is empty or not all digits (no App Store listing yet). Android always shows the row.
+- **SET-04** [done] (K/feature/settings/ui/SettingsScreen.kt) iOS: "Clear purchase history" in the Privacy section while signed in, with Android's wording. iOS v1 leaves out Got This, but the server turns its ticks into purchases too (SYNC-18), so people must be able to delete them. It pushes queued ticks, then calls `clear_purchase_history`.
 - **SET-03** [done] (T/feature/settings/ui/SettingsTest.kt) Port the remaining SettingsTest cases: 5 privacy-toggle (consent) cases and the privacy-policy row (6). Of the 75, 32 are Got This, 12 PIN/list lock and 21 reminders (not ported); the 4 SettingsRow cases go with UI-05.
 
 ## Categories
@@ -314,6 +325,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Stop failure: "Couldn't finish that recording. Try again?"
   - No persist handler: "Something went wrong saving your list."
   - Cancel works from any state, and nothing is saved after it.
+  - iOS only: a NeedsConsent state. Recording never starts before the account's user has agreed that recordings go to Groq and their text to Anthropic (App Review guideline 5.1.2(i)). The view model itself refuses, so every way into recording is covered.
 - **VOICE-05** [done] (K/core/voice/ui/VoiceCaptureSheet.kt) Voice sheet (full height):
   - Starts recording immediately if mic permission is granted; otherwise asks.
   - NeedsPermission: "Microphone access is needed to capture your list." + "Allow microphone", under a worried pebble (a deliberate iOS choice; Android shows the text and button alone; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D5).
@@ -322,6 +334,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Saving: "Saving your list…". Then a success state, and the sheet closes itself.
   - Failed: the message under the same worried pebble, then "Try again" / "Type instead".
   - Dismissing cancels.
+  - iOS only: before the first recording, one page names both companies and what each receives, with "Agree", "Type instead" and the privacy policy. The answer is saved per account; the microphone is asked for only after it.
 - **VOICE-06** [done] (K/feature/shoppinglist/ui/viewModels/ShoppingListViewModel.kt) No review step: drafts are saved straight away.
   - From the chooser: a new list is created with its items in one transaction, then opened.
   - From the mic inside a list: the items are added to that list.
@@ -340,7 +353,8 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - It covers push, catchUp, catchUpAccount, claimDeviceLists, evictAccountLists and the sign-out branch.
   - Internal `*Locked` helpers never re-enter it.
   - Every entry point returns a Result.
-- **SYNC-03** [done] (K/core/sync/data/repository/SyncEngine.kt) The server stamps `updated_at` (push sends null). Incoming rows are compared with the local `updatedAt`, which is the server stamp after an apply but the phone clock after a local edit: `markListSynced` / `markItemSynced` only clear `pendingSync`, so the row keeps its phone-clock `updatedAt` until the next apply. Port `shouldSkip` exactly (`incoming == nil` → skip; no local row → apply; else `localDirty || incoming <= localUpdatedAt`). A phone clock ahead of the server can delay a partner's edit until the row changes again; that is Android's behaviour, so keep it.
+- **SYNC-03** [done] (K/core/sync/data/repository/SyncEngine.kt) The server stamps `updated_at` (push sends null). Incoming rows are compared with the local `updatedAt`, which is the server stamp after an apply but the phone clock after a local edit: `markListSynced` / `markItemSynced` only clear `pendingSync`, so the row keeps its phone-clock `updatedAt` until the next apply. Port `shouldSkip` exactly (`incoming == nil` → skip; no local row → apply; else `localDirty || incoming <= localUpdatedAt`).
+  - iOS deviation: a pushed row takes the server's `updated_at` (`markListSynced` / `markItemSynced` with the stamp the push returned), so after a push no phone clock is left in the comparison. On Android the row keeps the phone's time, and with a clock that runs ahead a partner's next edit is skipped for good and then overwritten.
 - **SYNC-04** [done] (K/core/sync/data/repository/SyncEngine.kt) push(), in order:
   1. Drop never-sent tombstones (DATA-09).
   2. Return if there is no live session.
@@ -381,6 +395,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **SYNC-13** [done] (K/core/sync/data/repository/SyncEngine.kt) hasUnsyncedChanges(account) is true when pending account lists plus pending items is greater than 0.
 - **SYNC-14** [done] (K/core/sync/data/local/PrefsSyncPointStore.kt) Sync point store: a UserDefaults suite `sync_points` keyed by list id or `"account"`, holding raw ISO strings, with get/set/remove/clear. Port PrefsSyncPointStoreTest (4).
 - **SYNC-15** [done] (K/core/sync/data/remote/SharedListRemote.kt) Remote protocol and its Supabase implementation: insertList, upsertLists, upsertItems, fetchList, fetchItems, fetchAccountItems, fetchAllLists, setShareCode, joinByCode, listChanges.
+  - iOS: every call first makes sure of a live session (`SupabaseClient.withLiveSession`) and fails without one. supabase-swift 2.55.6 ignores a failed token refresh and sends the public key, which the server answers with "nothing here", not an error.
 - **SYNC-16** [done] (T/core/sync/data/repository/SyncEngineTest.kt) SyncEngineTest, push part, against an in-memory fake remote: the 14 push/outbox cases and the 3 non-Got-This unsynced-count cases (17). SyncEngineTest has 40 cases: 35 non-Got-This, split by method across SYNC-16, SYNC-19 and SYNC-20.
 - **SYNC-19** [done] (T/core/sync/data/repository/SyncEngineTest.kt) SyncEngineTest, catch-up part: the 13 catchUp / apply / fullCatchUp cases.
 - **SYNC-20** [done] (T/core/sync/data/repository/SyncEngineTest.kt) SyncEngineTest, eviction part: the 5 non-Got-This eviction cases (6 minus the purchase-history one).
@@ -411,6 +426,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
     4. On the first claim only, also claim ownerless shared lists.
   - A second run claims nothing.
   - Add the claimed count to the adoption notice.
+  - iOS deviation: when another account signs in after a lost session and the last account has changes that never reached the server, the sign-in sheet asks before they are deleted (`AccountSwitchPrompt`). "Cancel" ends the new sign-in and keeps the lists.
 - **ACCT-04** [done] (K/core/sync/data/repository/SyncEngine.kt) Two one-off steps:
   - finishFirstRun, once per install: set `account_lists_migrated`. (Android also remembers the locked ids; list lock is out of v1.)
   - releaseUnverifiedClaims, only after a discovery that returned rows: set accountId=nil on (unverified − discovered), then clear the unverified set.
@@ -436,9 +452,10 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Calls RPC `join_list_by_code(p_code: trimmed)`, which returns a uuid.
   - An `invalid_code` error → NotFound("That code didn't match any list.").
   - On success, fullCatchUp(listId). A failed pull is returned as an error.
+  - iOS: `too_many_attempts` (migration 008, ten wrong codes an hour) → "Too many wrong codes. Try again in an hour." Android shows "Request failed."
 - **SHARE-04** [done] (K/feature/shoppinglist/ui/JoinListDialog.kt) Join dialog. On iOS it is a bottom sheet (a deliberate iOS choice; Android shows a dialog; spec `docs/superpowers/specs/2026-12-28-ios-feel-and-pebble-identity-design.md`, D2):
   - Signed out → the "Sign in to share" prompt.
-  - Signed in → "Join a shared list", field "6-character code", placeholder "ABC234". Input is trimmed, uppercased and capped at 6, with a caps keyboard.
+  - Signed in → "Join a shared list", field "6-character code", placeholder "ABC234". Input is trimmed, uppercased and capped at 6, with a caps keyboard. iOS: the field itself shows small letters as capitals after a short pause in typing, because rewriting it between two letters loses some.
   - "Join" is enabled at exactly 6 characters and not while loading.
   - Errors show inline and are cleared when the dialog reopens.
   - The joined list appears through the live query.
@@ -474,7 +491,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - the app becoming active (scenePhase).
 - **TRIG-03** [done] (K/core/sync/SyncKicker.kt) `pushSoon()` is push only and fire-and-forget. Repositories call it after local writes to account lists.
 
-## Server (migrations 001–006; read-only facts the client relies on)
+## Server (migrations 001–009; read-only facts the client relies on)
 
 - **SRV-01** [done] (supabase/migrations/001_realtime_list_sharing.sql) Tables:
   - `lists`: id, name, share_code (unique, nullable), created_by (nullable, ON DELETE SET NULL), created_at, updated_at, deleted_at.
@@ -488,16 +505,21 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - SELECT and UPDATE on `lists`/`items` require `is_list_member`.
   - A list can be inserted only with `created_by = auth.uid()`; items only by a member.
   - No DELETE policies (soft delete only) and no direct `list_members` insert.
+  - Migration 009 writes the SELECT rules the other way round, from the reader's own memberships; who can read what is the same. UPDATE still uses `is_list_member`.
 - **SRV-04** [done] (supabase/migrations/004_delete_user_purges_solo_lists.sql) `delete_user()` removes the caller's solo lists (items cascade), then the auth user. Shared lists stay, with `created_by` set to null.
   - iOS: proved by `DeleteUserIntegrationTests` (F38).
+  - Migration 007: it raises `not_authenticated` without a signed-in user, and the public key may not call it. Before, such a call deleted nothing and answered success.
 - **SRV-05** [done] (supabase/migrations/005_items_updated_at_index.sql) Index `items(updated_at)` backs the account-wide item query, which relies on RLS rather than a list filter.
 - **SRV-06** [done] (supabase/tests/database/000_baseline.test.sql) Integration tests against the local Docker Supabase with migrations 001–006: first INSERT, upsert, the join RPC, realtime catch-up and RLS denial. Never against production.
   - They live in their own test target, run by a separate test plan, so the default `verify.sh` run never needs Docker.
   - They fail, not skip, when the local stack is unreachable.
-  - iOS: `BabeGetThisIntegrationTests` in the `Integration` test plan (11 tests), through the app's own
+  - iOS: `BabeGetThisIntegrationTests` in the `Integration` test plan, through the app's own
     `SupabaseSharedListRemote` and `SupabaseAuthRemote`. Android's pgTAP files (`supabase/tests`) are not copied.
   - iOS: they run against this repo's own stack (`supabase/config.toml`, ports 553xx, API 127.0.0.1:55321),
     never the Android stack on 54321, and `scripts/check-migrations.sh` checks the copied migrations for drift.
+- **SRV-07** [done] (supabase/migrations/008_share_codes_cannot_be_guessed.sql, iOS repo first) `join_list_by_code` refuses an account that entered ten wrong codes within an hour, right codes included. A wrong code is answered with the same body and status as before, but without raising, so that the attempt stays recorded.
+  - The server picks every share code: what a client sends only means "share this list". Otherwise the unique constraint would tell whoever asks which codes exist. Both apps show the code the server returns (SHARE-01).
+  - 007 to 009 were written in the iOS repo and are listed in `supabase/ios-first-migrations.txt` until the Android repo has copies of them.
 
 ## Telemetry (Firebase is in the iOS stack)
 

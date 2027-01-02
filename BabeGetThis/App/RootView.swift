@@ -22,6 +22,7 @@ struct RootView: View {
             case .lists:
                 NavigationStack(path: $navigation.path) {
                     ListsView(viewModel: container.lists, telemetryConsent: container.telemetryConsent,
+                              purchaseHistory: { container.purchaseHistory },
                               makeVoiceViewModel: { container.makeVoiceCaptureViewModel() },
                               onOpenList: { navigation.open($0) })
                 }
@@ -46,6 +47,8 @@ struct RootView: View {
                 ProfileToastView(viewModel: container.profile)
             }
         }
+        .unsyncedSignOutAlert(container.profile, isEnabled: !container.lists.isSheetPresented)
+        .appleStillConnectedAlert(container.profile, isEnabled: !container.lists.isSheetPresented)
         .animation(.easeInOut(duration: 0.2), value: container.profile.toast)
         .animation(.default, value: container.session.screen)
         // Signing out shows Welcome; the list screens it left behind must not come back.

@@ -100,7 +100,7 @@ struct ShareRepository: Sendable {
     // path when a replica has gone bad.
     func join(code: String) async throws -> Result<String, AppError> {
         try await safeCall {
-            guard let listId = try await remote.joinListByCode(code.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard let listId = try await joinedListId(code: code.trimmingCharacters(in: .whitespacesAndNewlines))
             else {
                 throw AppErrorException(.notFound(String(localized: .shareErrorCodeNotFound)))
             }
@@ -108,6 +108,14 @@ struct ShareRepository: Sendable {
             case .failure(let error): throw AppErrorException(error)
             case .success: return listId
             }
+        }
+    }
+
+    private func joinedListId(code: String) async throws -> String? {
+        do {
+            return try await remote.joinListByCode(code)
+        } catch is TooManyJoinAttempts {
+            throw AppErrorException(.validation(String(localized: .shareErrorTooManyAttempts)))
         }
     }
 

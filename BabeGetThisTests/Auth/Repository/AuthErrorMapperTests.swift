@@ -78,6 +78,12 @@ final class AuthErrorMapperTests: XCTestCase {
         XCTAssertEqual(friendly("Bad token supplied"), "Invalid code. Check the email and try again.")
     }
 
+    func testAskingForAnotherCodeTooSoonIsExplained() {
+        for message in ["For security purposes, you can only request this after 47 seconds.", "email rate limit exceeded"] {
+            XCTAssertEqual(AuthErrorMapper.friendlyMessage(raw: message), "Wait a minute before asking for another code.")
+        }
+    }
+
     func testMatchingIsCaseInsensitive() {
         XCTAssertEqual(friendly("INVALID LOGIN CREDENTIALS"), "Invalid email or password.")
     }

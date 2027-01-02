@@ -30,6 +30,10 @@ final class JoinListViewModel {
         String(raw.filter { !$0.isWhitespace }.uppercased().prefix(codeLength))
     }
 
+    nonisolated static func isTooLong(_ raw: String) -> Bool {
+        raw.filter { !$0.isWhitespace }.count > codeLength
+    }
+
     func updateCode(_ raw: String) {
         code = Self.normalise(raw)
     }

@@ -124,7 +124,9 @@ struct ShoppingItemRepository: Sendable {
             let item = StoredShoppingItem(
                 id: id, listId: listId, name: try Self.requireItemName(name), quantity: quantity,
                 categoryId: categoryId, shop: shop, note: note, createdAt: now, updatedAt: now)
-            let synced = try await isSynced(listId)
+            let list = try await listDao.listRaw(id: listId)
+            if list?.deletedAt != nil { throw AppErrorException(.notFound(String(localized: .errorListGone))) }
+            let synced = list?.accountId != nil
             var record = item.toRecord()
             record.pendingSync = synced
             try await itemDao.insertItem(record)

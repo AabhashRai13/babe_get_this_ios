@@ -257,6 +257,18 @@ final class ListDetailViewModelTests: XCTestCase {
                                      analytics: NoopListDetailAnalytics(), haptics: haptics)
         XCTAssertFalse(vm.hasLoaded)
     }
+
+    func testSavingAnItemSomeoneElseDeletedSaysSo() async {
+        let vm = buildViewModel()
+        await emit([item("a")], to: vm)
+        await emit([], to: vm)
+
+        let saved = await vm.edit("a", with: TestData.draft(name: "Milk", quantity: "2"))
+
+        XCTAssertFalse(saved)
+        XCTAssertEqual(vm.errorMessage, "That item no longer exists.")
+        XCTAssertTrue(source.updated.isEmpty)
+    }
 }
 
 /// Grouping and ordering of the derived screen state (Android `buildActiveSections` and the

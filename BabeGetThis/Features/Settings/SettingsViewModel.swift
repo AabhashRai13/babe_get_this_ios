@@ -32,32 +32,53 @@ enum SettingsSection: Equatable {
 @MainActor
 @Observable
 final class SettingsViewModel {
-    /// Android `PRIVACY_POLICY_URL`.
-    static let privacyPolicyURLString = "https://babegetthis.com/privacy-policy.html"
-
     let sections: [SettingsSection] = [.privacy, .about]
     let versionFooter: String
-    let privacyPolicyURL = URL(string: SettingsViewModel.privacyPolicyURLString)!
+    let privacyPolicyURL = PrivacyPolicy.url
     /// The App Store review page, or nil while the app has no listing (empty `BGTAppStoreID`).
     let rateURL: URL?
 
     private(set) var analyticsEnabled: Bool
     private(set) var crashReportingEnabled: Bool
 
+    /// How clearing the purchase history went, for the screen to show once.
+    private(set) var clearHistoryMessage: String?
+    private(set) var isClearingHistory = false
+
     private let consent: TelemetryConsentStore
+    private let purchaseHistory: (any PurchaseHistoryClearing)?
+
+    var showsClearHistoryRow: Bool { purchaseHistory != nil }
 
     var showsRateRow: Bool { rateURL != nil }
 
     /// `consent` is the container's `TelemetryConsent` in the app (it applies each change at the
     /// vendor); there is deliberately no default, so a screen can't fall back to a store that only
-    /// writes UserDefaults. `infoDictionary` is the app's Info.plist, injectable for tests.
-    init(consent: TelemetryConsentStore, infoDictionary info: [String: Any] = Bundle.main.infoDictionary ?? [:]) {
+    /// writes UserDefaults. `purchaseHistory` is nil while nobody is signed in. `infoDictionary` is the
+    /// app's Info.plist, injectable for tests.
+    init(consent: TelemetryConsentStore, purchaseHistory: (any PurchaseHistoryClearing)? = nil,
+         infoDictionary info: [String: Any] = Bundle.main.infoDictionary ?? [:]) {
         func string(_ key: String) -> String { info[key] as? String ?? "" }
         self.consent = consent
+        self.purchaseHistory = purchaseHistory
         analyticsEnabled = consent.analyticsEnabled
         crashReportingEnabled = consent.crashReportingEnabled
         versionFooter = Self.versionFooter(name: string("CFBundleShortVersionString"), build: string("CFBundleVersion"))
         rateURL = Self.rateURL(appStoreID: string("BGTAppStoreID"))
+    }
+
+    func clearPurchaseHistory() async {
+        guard let purchaseHistory, !isClearingHistory else { return }
+        isClearingHistory = true
+        defer { isClearingHistory = false }
+        clearHistoryMessage = switch await purchaseHistory.clearPurchaseHistory() {
+        case .success: String(localized: .settingsClearHistoryDone)
+        case .failure(let error): error.message
+        }
+    }
+
+    func dismissClearHistoryMessage() {
+        clearHistoryMessage = nil
     }
 
     func setAnalyticsEnabled(_ enabled: Bool) {

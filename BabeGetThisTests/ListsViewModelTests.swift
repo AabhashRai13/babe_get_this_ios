@@ -514,6 +514,8 @@ final class ListsViewModelTests: XCTestCase {
         XCTAssertFalse(vm.isAdoptionNoticePresented, "held while the auth sheet is up")
 
         vm.authRoute = nil
+        XCTAssertFalse(vm.isAdoptionNoticePresented, "held while the sheet slides away")
+        vm.sheetDidDismiss()
         XCTAssertTrue(vm.isAdoptionNoticePresented)
 
         // The other sheets on this screen hold it too.
@@ -522,7 +524,9 @@ final class ListsViewModelTests: XCTestCase {
         vm.sheetSwipedAway()
         vm.isVoicePresented = true
         XCTAssertFalse(vm.isAdoptionNoticePresented)
+        vm.sheetDidDismiss()
         vm.isVoicePresented = false
+        vm.sheetDidDismiss()
         XCTAssertTrue(vm.isAdoptionNoticePresented)
         XCTAssertEqual(vm.adoptionNotice, 1, "holding it never clears it")
     }

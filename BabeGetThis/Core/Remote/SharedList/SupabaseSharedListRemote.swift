@@ -6,6 +6,8 @@ final class SupabaseSharedListRemote: SharedListRemote {
     /// Ends `changes(listId:)` when its channel stays unsubscribed after it joined.
     struct ChannelClosed: Error {}
 
+    private static let stampColumns = "id,updated_at"
+
     private let client: SupabaseClient
 
     init(client: SupabaseClient) {
@@ -14,7 +16,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
 
     func insertList(_ row: ListRow) async throws -> Bool {
         do {
-            try await client.from("lists").insert(row, returning: .minimal).execute()
+            try await client.withLiveSession.from("lists").insert(row, returning: .minimal).execute()
             return true
         } catch let error as PostgrestError {
             // 23505 = unique violation: the list row (or, astronomically, the share code) already exists
@@ -25,7 +27,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
     }
 
     func setShareCode(listId: String, code: String) async throws -> String? {
-        let rows: [ListRow] = try await client.from("lists")
+        let rows: [ListRow] = try await client.withLiveSession.from("lists")
             .update(["share_code": code], returning: .representation)
             .eq("id", value: listId)
             .execute()
@@ -33,17 +35,23 @@ final class SupabaseSharedListRemote: SharedListRemote {
         return rows.first?.shareCode
     }
 
-    func upsertLists(_ rows: [ListRow]) async throws {
-        try await client.from("lists").upsert(rows, returning: .minimal).execute()
+    @discardableResult
+    func upsertLists(_ rows: [ListRow]) async throws -> [ServerStamp] {
+        try await client.withLiveSession.from("lists").upsert(rows).select(Self.stampColumns).execute().value
     }
 
-    func upsertItems(_ rows: [ItemRow]) async throws {
-        try await client.from("items").upsert(rows, returning: .minimal).execute()
+    @discardableResult
+    func upsertItems(_ rows: [ItemRow]) async throws -> [ServerStamp] {
+        try await client.withLiveSession.from("items").upsert(rows).select(Self.stampColumns).execute().value
+    }
+
+    func fetchLists(ids: [String]) async throws -> [ListRow] {
+        try await client.withLiveSession.from("lists").select().in("id", values: ids).execute().value
     }
 
     /// One row by primary key: never more than a page.
     func fetchList(listId: String, sinceIso: String?) async throws -> [ListRow] {
-        var query = client.from("lists").select().eq("id", value: listId)
+        var query = try await client.withLiveSession.from("lists").select().eq("id", value: listId)
         if let sinceIso { query = query.gte("updated_at", value: sinceIso) }
         return try await query.execute().value
     }
@@ -69,7 +77,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
 
     func joinListByCode(_ code: String) async throws -> String? {
         do {
-            let listId: String = try await client.rpc("join_list_by_code", params: ["p_code": code])
+            let listId: String = try await client.withLiveSession.rpc("join_list_by_code", params: ["p_code": code])
                 .execute()
                 .value
             return listId
@@ -77,6 +85,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
             // The RPC raises 'invalid_code' for a code that matches nothing — that's a user-facing outcome,
             // not an infrastructure failure.
             if error.message.contains("invalid_code") { return nil }
+            if error.message.contains("too_many_attempts") { throw TooManyJoinAttempts() }
             throw error
         }
     }
@@ -201,7 +210,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
         where filter: (PostgrestFilterBuilder) -> PostgrestFilterBuilder
     ) async throws -> [Row] {
         try await SharedListPaging.fetchAll(cursorOf: cursorOf) { cursor in
-            var query = filter(client.from(table).select())
+            var query = filter(try await client.withLiveSession.from(table).select())
             if let cursor { query = query.or(SharedListPaging.afterFilter(cursor)) }
             return try await query
                 .order("updated_at", ascending: true)

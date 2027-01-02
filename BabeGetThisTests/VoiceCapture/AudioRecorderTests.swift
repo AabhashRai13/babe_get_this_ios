@@ -24,7 +24,7 @@ final class AudioRecorderTests: XCTestCase {
         transcriber.result = .success([TranscribedItem(name: "Milk")])
         // Default deleteFile: the real file removal the app uses.
         let vm = VoiceCaptureViewModel(recorder: FileWritingRecorder(file: file), transcriber: transcriber,
-                                       analytics: NoopVoiceCaptureAnalytics())
+                                       consent: FakeVoiceConsent(), analytics: NoopVoiceCaptureAnalytics())
         vm.setPersist { _ in .success("list-1") }
 
         await vm.startRecording().value

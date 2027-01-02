@@ -110,7 +110,8 @@ struct ShoppingListDao: Sendable {
 
     // MARK: - Sync primitives (account lists)
 
-    /// Tombstone variant of `deleteListIfEmpty` for account lists; counts live items only.
+    /// Tombstone variant of `deleteListIfEmpty` for account lists; counts live items only. Never a shared
+    /// list: the catch-up just before it can be what brings in the share code.
     @discardableResult
     func softDeleteListIfEmpty(id: String, now: Int64) async throws -> Int {
         try await executeCountingChanges("""
@@ -118,6 +119,7 @@ struct ShoppingListDao: Sendable {
             SET deletedAt = :now, updatedAt = :now, pendingSync = 1
             WHERE id = :listId
               AND deletedAt IS NULL
+              AND shareCode IS NULL
               AND NOT EXISTS (SELECT 1 FROM shopping_items WHERE listId = :listId AND deletedAt IS NULL)
             """, ["listId": id, "now": now])
     }
@@ -160,9 +162,11 @@ struct ShoppingListDao: Sendable {
         try await execute("UPDATE shopping_lists SET onServer = 1 WHERE id = ?", [id])
     }
 
-    /// Guarded clear: only if the row wasn't edited again mid-push.
-    func markListSynced(id: String, updatedAt: Int64) async throws {
-        try await execute("UPDATE shopping_lists SET pendingSync = 0 WHERE id = ? AND updatedAt = ?", [id, updatedAt])
+    /// Guarded clear: only if the row wasn't edited again mid-push. The row takes the server's time, when known.
+    func markListSynced(id: String, updatedAt: Int64, serverUpdatedAt: Int64? = nil) async throws {
+        try await execute(
+            "UPDATE shopping_lists SET pendingSync = 0, updatedAt = COALESCE(?, updatedAt) WHERE id = ? AND updatedAt = ?",
+            [serverUpdatedAt, id, updatedAt])
     }
 
     /// Sync-internal read with NO tombstone filter: LWW must see deleted rows.

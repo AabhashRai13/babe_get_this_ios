@@ -46,6 +46,8 @@ make_archive() {
              BGTFirebaseGCMSenderID BGTFirebaseAPIKey BGTFirebaseProjectID; do
     plutil -insert "$key" -string filled-in "$PLIST"
   done
+  plutil -replace BGTSupabaseURL -string https://example.supabase.co "$PLIST"
+  plutil -insert BGTApiBaseURL -string https://api.example.com/ "$PLIST"
   plutil -insert BGTEnvironment -string prod "$PLIST"
   plutil -insert CFBundleIdentifier -string com.babegetthis.ios "$PLIST"
   plutil -insert CFBundleURLTypes -json '[{"CFBundleURLSchemes": ["filled-in"]}]' "$PLIST"
@@ -108,6 +110,16 @@ expect "a good archive sends its symbols" 0 "uploader called with --app-id 1:123
 
 out="$(run ci_post_xcodebuild.sh CI_XCODEBUILD_ACTION=archive CI_XCODEBUILD_EXIT_CODE=65)"
 expect "a failed archive is left alone" 0 "" $? "$out"
+
+for address in "https:" "https://" "http://example.supabase.co" "example.supabase.co" '$(PROD_SUPABASE_URL)'; do
+  plutil -replace BGTSupabaseURL -string "$address" "$PLIST"
+  out="$(run check-archive.sh)"; expect "the server address '$address' is refused" 1 "BGTSupabaseURL is not an https address" $? "$out"
+done
+plutil -replace BGTSupabaseURL -string https://example.supabase.co "$PLIST"
+
+plutil -replace BGTApiBaseURL -string "https:" "$PLIST"
+out="$(run check-archive.sh)"; expect "so is a cut-off voice address" 1 "BGTApiBaseURL is not an https address" $? "$out"
+plutil -replace BGTApiBaseURL -string https://api.example.com/ "$PLIST"
 
 plutil -replace BGTFirebaseAPIKey -string "" "$PLIST"
 out="$(run ci_post_xcodebuild.sh CI_XCODEBUILD_ACTION=archive CI_XCODEBUILD_EXIT_CODE=0 "${VALID_SETTINGS[@]}")"

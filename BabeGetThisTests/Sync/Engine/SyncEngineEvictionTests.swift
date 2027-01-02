@@ -160,4 +160,27 @@ final class SyncEngineEvictionTests: XCTestCase {
         let list = try await listRaw("l1")
         XCTAssertNil(list)
     }
+
+    // With the sign-out outside the gate, the waiting catch-up would run while the session still lives.
+    func testASyncWaitingForTheEvictionRunsOnlyAfterTheSignOut() async throws {
+        remote.listRows = [ListRow(id: "l1", name: "Groceries", createdBy: "user-1", updatedAt: t10)]
+        let signOut = ParkingHook()
+        let engine = engine!, userId = userId!
+
+        let evict = Task {
+            try await engine.evictAccountLists {
+                await signOut.park()
+                userId.value = nil
+            }
+        }
+        try await signOut.waitForEntries(1)
+        let catchUp = Task { try await engine.catchUpAccount() }
+        try await Task.sleep(for: .milliseconds(100))
+        signOut.release()
+        assertSuccess(try await evict.value)
+        assertSuccess(try await catchUp.value)
+
+        let list = try await listRaw("l1")
+        XCTAssertNil(list)
+    }
 }

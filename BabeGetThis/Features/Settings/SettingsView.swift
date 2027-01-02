@@ -6,11 +6,12 @@ struct SettingsView: View {
 
     @Environment(\.openURL) private var openURL
     @State private var viewModel: SettingsViewModel
+    @State private var isConfirmingClearHistory = false
 
     /// `consent` is the container's `TelemetryConsent` in the app, so a toggle reaches Analytics
     /// and Crashlytics at once, not at the next launch (TEL-02).
-    init(consent: any TelemetryConsentStore) {
-        _viewModel = State(initialValue: SettingsViewModel(consent: consent))
+    init(consent: any TelemetryConsentStore, purchaseHistory: (any PurchaseHistoryClearing)? = nil) {
+        _viewModel = State(initialValue: SettingsViewModel(consent: consent, purchaseHistory: purchaseHistory))
     }
 
     var body: some View {
@@ -33,6 +34,27 @@ struct SettingsView: View {
         .navigationTitle(Self.title)
         .navigationBarTitleDisplayMode(.inline)
         .reportsScreen(.settings)
+        .alert(Text(.settingsClearHistoryTitle), isPresented: $isConfirmingClearHistory) {
+            Button(.settingsClearHistoryConfirm, role: .destructive) { Task { await viewModel.clearPurchaseHistory() } }
+            Button(.cancel, role: .cancel) {}
+        } message: {
+            Text(.settingsClearHistoryMessage)
+        }
+        .overlay(alignment: .bottom) { clearHistorySnackbar }
+        .animation(.easeInOut(duration: 0.2), value: viewModel.clearHistoryMessage)
+    }
+
+    @ViewBuilder private var clearHistorySnackbar: some View {
+        if let message = viewModel.clearHistoryMessage {
+            Snackbar(message: message)
+                .padding(.bottom, 8)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .task(id: message) {
+                    AccessibilityNotification.Announcement(message).post()
+                    try? await Task.sleep(for: SnackbarDuration.short)
+                    if !Task.isCancelled { viewModel.dismissClearHistoryMessage() }
+                }
+        }
     }
 
     private func header(_ title: String) -> some View {
@@ -70,6 +92,15 @@ struct SettingsView: View {
                   icon: "chart.bar", isOn: analyticsBinding)
         toggleRow(title: SettingsStrings.crashTitle, subtitle: SettingsStrings.crashSubtitle,
                   icon: "ladybug", isOn: crashReportingBinding)
+        if viewModel.showsClearHistoryRow {
+            SettingsRow(
+                title: String(localized: .settingsClearHistoryTitle),
+                subtitle: String(localized: .settingsClearHistorySubtitle),
+                icon: "trash",
+                onTap: { isConfirmingClearHistory = true }
+            )
+            .disabled(viewModel.isClearingHistory)
+        }
     }
 
     /// A row with a switch. Tapping the label flips it too. VoiceOver reads the row as one switch

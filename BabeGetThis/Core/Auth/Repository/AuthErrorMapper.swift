@@ -64,6 +64,10 @@ enum AuthErrorMapper {
             return String(localized: .authErrorEmailRegistered)
         }
         if has("Email not confirmed") { return String(localized: .authErrorEmailNotConfirmed) }
+        if has("different from the old password") { return String(localized: .authErrorSamePassword) }
+        if has("you can only request this after") || has("email rate limit") {
+            return String(localized: .authErrorCodeTooSoon)
+        }
         // Before "token": an expired token reads as expired, not as an invalid code.
         if has("expired") { return String(localized: .authErrorCodeExpired) }
         if has("otp") || has("token") { return String(localized: .authErrorInvalidCode) }

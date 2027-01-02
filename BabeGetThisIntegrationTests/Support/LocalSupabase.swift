@@ -4,7 +4,7 @@ import XCTest
 @testable import BabeGetThis
 
 /// This repo's own local Supabase in Docker (`supabase start` from the repo root: supabase/config.toml,
-/// project babe-get-this-ios, migrations 001-006). Its ports are 553xx, apart from the Android repo's
+/// project babe-get-this-ios, migrations 001-009). Its ports are 553xx, apart from the Android repo's
 /// stack on 543xx, which the Dev app config points at. The tests use this fixed loopback URL, never the
 /// app's, so they can reach neither the Android stack nor a hosted project.
 enum LocalSupabase {
@@ -74,19 +74,19 @@ enum LocalSupabase {
             guard status == 200 else {
                 throw SetupError.unreachable(
                     "Local Supabase at \(endpoint.url) answered \(status) for \(what). Is this repo's stack "
-                        + "running with migrations 001-006? \(hint)")
+                        + "running with migrations 001-009? \(hint)")
             }
         }
         return endpoint
     }
 
     /// A client with its own in-memory session, so several signed-in users can act side by side.
-    static func makeClient(_ endpoint: Endpoint) -> SupabaseClient {
+    static func makeClient(_ endpoint: Endpoint, storage: InMemoryAuthStorage = InMemoryAuthStorage()) -> SupabaseClient {
         SupabaseClient(
             supabaseURL: endpoint.url,
             supabaseKey: endpoint.anonKey,
             options: SupabaseClientOptions(
-                auth: .init(storage: InMemoryAuthStorage(), autoRefreshToken: false)
+                auth: .init(storage: storage, autoRefreshToken: false)
             )
         )
     }
@@ -98,14 +98,16 @@ struct TestUser: Sendable {
     let email: String
     let password: String
     let client: SupabaseClient
+    let storage: InMemoryAuthStorage
     let remote: SupabaseSharedListRemote
     let auth: SupabaseAuthRemote
 
-    init(id: String, email: String, password: String, client: SupabaseClient) {
+    init(id: String, email: String, password: String, client: SupabaseClient, storage: InMemoryAuthStorage) {
         self.id = id
         self.email = email
         self.password = password
         self.client = client
+        self.storage = storage
         self.remote = SupabaseSharedListRemote(client: client)
         self.auth = SupabaseAuthRemote(client: client)
     }
@@ -132,13 +134,14 @@ class LocalSupabaseTestCase: XCTestCase {
     /// account, with its solo lists, when the test ends. Every test starts with one.
     func makeUser(_ label: String = "user") async throws -> TestUser {
         if let setupError { throw setupError }
-        let client = LocalSupabase.makeClient(endpoint)
+        let storage = InMemoryAuthStorage()
+        let client = LocalSupabase.makeClient(endpoint, storage: storage)
         let email = "ios-it-\(label)-\(UUID().uuidString.prefix(8).lowercased())@example.com"
         let password = "Passw0rd-\(UUID().uuidString.prefix(8))"
         let auth = SupabaseAuthRemote(client: client)
         let session = try await auth.signUp(email: email, password: password, name: label)
         let signedIn = try XCTUnwrap(session, "sign-up returned no session: config.toml must keep enable_confirmations = false")
-        let user = TestUser(id: signedIn.user.id, email: email, password: password, client: client)
+        let user = TestUser(id: signedIn.user.id, email: email, password: password, client: client, storage: storage)
         addTeardownBlock {
             // Already gone when the test deleted the account itself.
             try? await user.auth.deleteUser()
@@ -171,7 +174,11 @@ class LocalSupabaseTestCase: XCTestCase {
     func create(_ list: ListRow, by user: TestUser, file: StaticString = #filePath, line: UInt = #line) async throws -> ListRow {
         let inserted = try await user.remote.insertList(list)
         XCTAssertTrue(inserted, "the first push of \(list.name) should insert it", file: file, line: line)
-        return list
+        guard list.shareCode != nil else { return list }
+        // Asking for a code shares the list; which code is the server's choice (migration 008).
+        var shared = list
+        shared.shareCode = try await user.remote.fetchList(listId: list.id, sinceIso: nil).first?.shareCode
+        return shared
     }
 
     /// A list `owner` made and shared, joined by `partner` through the join RPC.
@@ -218,6 +225,15 @@ final class InMemoryAuthStorage: AuthLocalStorage, @unchecked Sendable {
     func remove(key: String) throws {
         lock.lock(); defer { lock.unlock() }
         values[key] = nil
+    }
+
+    /// Puts `session` where supabase-swift keeps its own, for a test that needs an expired one.
+    func replaceSession(with session: Session) throws {
+        let data = try JSONEncoder().encode(session)
+        lock.lock(); defer { lock.unlock() }
+        for (key, value) in values where (try? JSONDecoder().decode(Session.self, from: value)) != nil {
+            values[key] = data
+        }
     }
 }
 

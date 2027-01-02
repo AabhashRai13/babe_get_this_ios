@@ -12,6 +12,54 @@
         }
       }
     },
+    "account_switch_body" : {
+      "comment" : "iOS only. Body of account_switch_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some changes from your last account haven't been saved. If you continue with this account, they'll be lost. To save them, sign in the way you did before."
+          }
+        }
+      }
+    },
+    "account_switch_confirm" : {
+      "comment" : "iOS only. Confirms account_switch_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue and lose them"
+          }
+        }
+      }
+    },
+    "account_switch_declined" : {
+      "comment" : "iOS only. Shown after cancelling account_switch_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your lists are still here. Sign in with your last account to save them."
+          }
+        }
+      }
+    },
+    "account_switch_title" : {
+      "comment" : "iOS only. Signing in with another account than the one whose lists are on this phone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a different account?"
+          }
+        }
+      }
+    },
     "action_complete" : {
       "comment" : "Default VoiceOver action for swiping a card to the right.",
       "extractionState" : "manual",
@@ -127,6 +175,54 @@
         }
       }
     },
+    "apple_disconnect_body" : {
+      "comment" : "iOS only. Body of apple_disconnect_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple needs you to confirm before the app can be removed from your Apple Account. Your account here has not been deleted yet."
+          }
+        }
+      }
+    },
+    "apple_disconnect_delete_anyway" : {
+      "comment" : "iOS only. Deletes the account without disconnecting Sign in with Apple.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete account anyway"
+          }
+        }
+      }
+    },
+    "apple_disconnect_keep" : {
+      "comment" : "iOS only. Stops deleting the account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep my account"
+          }
+        }
+      }
+    },
+    "apple_disconnect_title" : {
+      "comment" : "iOS only. The user closed Apple's sheet while deleting the account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in with Apple is still connected"
+          }
+        }
+      }
+    },
     "auth_code" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -217,6 +313,18 @@
         }
       }
     },
+    "auth_error_code_too_soon" : {
+      "comment" : "iOS only. The server limits how often it sends a reset code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait a minute before asking for another code."
+          }
+        }
+      }
+    },
     "auth_error_email_not_confirmed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -291,6 +399,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invalid email or password."
+          }
+        }
+      }
+    },
+    "auth_error_same_password" : {
+      "comment" : "iOS only. The new password equals the old one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That's the password you already have. Choose a different one."
+          }
+        }
+      }
+    },
+    "auth_error_sign_in_to_delete" : {
+      "comment" : "iOS only. Deleting the account after the session was lost.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in again first, then delete your account."
           }
         }
       }
@@ -518,6 +650,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Send code"
+          }
+        }
+      }
+    },
+    "auth_send_new_code" : {
+      "comment" : "iOS only. Asks for another password-reset code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send a new code"
           }
         }
       }
@@ -852,6 +996,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Something went wrong. Please try again."
+          }
+        }
+      }
+    },
+    "error_item_gone" : {
+      "comment" : "iOS only. Saving an edit of an item someone else deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That item no longer exists."
           }
         }
       }
@@ -1481,6 +1637,66 @@
         }
       }
     },
+    "settings_clear_history_confirm" : {
+      "comment" : "iOS only key; Android's wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        }
+      }
+    },
+    "settings_clear_history_done" : {
+      "comment" : "iOS only. Confirms settings_clear_history_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purchase history cleared"
+          }
+        }
+      }
+    },
+    "settings_clear_history_message" : {
+      "comment" : "iOS only key; Android's wording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This deletes your purchase history on all your devices. Your lists stay as they are, and people you share lists with keep their own history."
+          }
+        }
+      }
+    },
+    "settings_clear_history_subtitle" : {
+      "comment" : "iOS only. Under settings_clear_history_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The record of items you've ticked off"
+          }
+        }
+      }
+    },
+    "settings_clear_history_title" : {
+      "comment" : "iOS only key; Android's settings_got_this_clear_title is in a group iOS leaves out.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear purchase history"
+          }
+        }
+      }
+    },
     "settings_crash_subtitle" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1656,6 +1872,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to share lists."
+          }
+        }
+      }
+    },
+    "share_error_too_many_attempts" : {
+      "comment" : "iOS only. The server limits wrong share codes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many wrong codes. Try again in an hour."
           }
         }
       }
@@ -2283,6 +2511,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to use voice"
+          }
+        }
+      }
+    },
+    "voice_consent_agree" : {
+      "comment" : "iOS only. Agrees that recordings are sent to Groq and Anthropic.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agree"
+          }
+        }
+      }
+    },
+    "voice_consent_anthropic" : {
+      "comment" : "iOS only. Anthropic is a company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anthropic gets that text and picks out the items."
+          }
+        }
+      }
+    },
+    "voice_consent_body" : {
+      "comment" : "iOS only. Followed by voice_consent_groq and voice_consent_anthropic.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To turn what you say into list items, your recording goes through our server to two outside AI companies:"
+          }
+        }
+      }
+    },
+    "voice_consent_choice" : {
+      "comment" : "iOS only. Above the buttons voice_consent_agree and voice_type_instead.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing is recorded or sent unless you agree. You can always type your items instead."
+          }
+        }
+      }
+    },
+    "voice_consent_groq" : {
+      "comment" : "iOS only. Groq is a company.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groq gets your recording and turns it into text."
+          }
+        }
+      }
+    },
+    "voice_consent_title" : {
+      "comment" : "iOS only. Asked once per account, before the first recording.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before you speak"
           }
         }
       }

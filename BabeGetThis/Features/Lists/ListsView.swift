@@ -6,6 +6,7 @@ struct ListsView: View {
     @Bindable var viewModel: ListsViewModel
     /// Handed to Settings: the container's `TelemetryConsent`, so a toggle applies at once (TEL-02).
     let telemetryConsent: any TelemetryConsentStore
+    var purchaseHistory: () -> (any PurchaseHistoryClearing)? = { nil }
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Builds the voice sheet's view model; nil where voice isn't wired (previews).
@@ -83,7 +84,7 @@ struct ListsView: View {
             }
         }
         .navigationDestination(isPresented: $viewModel.isSettingsPresented) {
-            SettingsView(consent: telemetryConsent)
+            SettingsView(consent: telemetryConsent, purchaseHistory: purchaseHistory())
         }
         .overlay(alignment: .bottomTrailing) {
             // Android: the FAB shows on the Active tab only, and not over the empty state.

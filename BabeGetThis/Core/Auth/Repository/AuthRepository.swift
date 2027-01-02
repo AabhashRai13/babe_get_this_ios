@@ -25,11 +25,11 @@ protocol AuthRepository: Sendable {
     func logout() async -> Result<Void, AppError>
     func updateUserName(_ name: String) async throws(CancellationError) -> Result<AuthUser, AppError>
 
-    /// Password reset is a two-step code flow: the request emails an 8-digit code, the
-    /// reset verifies it and sets the new password. Verifying the code creates a session,
-    /// so a successful reset leaves the user signed in.
+    /// Password reset: the request emails an 8-digit code, which works once; verifying it opens a
+    /// session, in which the new password can be set as often as it takes. That leaves the user signed in.
     func requestPasswordReset(email: String) async throws(CancellationError) -> Result<Void, AppError>
-    func resetPassword(email: String, code: String, newPassword: String) async throws(CancellationError) -> Result<AuthUser, AppError>
+    func verifyResetCode(email: String, code: String) async throws(CancellationError) -> Result<Void, AppError>
+    func setNewPassword(_ newPassword: String, email: String) async throws(CancellationError) -> Result<AuthUser, AppError>
 
     /// Permanently deletes the account on the server and clears local auth state.
     /// Lists live on the device, so they are untouched.

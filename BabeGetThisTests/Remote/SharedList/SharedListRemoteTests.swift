@@ -8,16 +8,60 @@ final class SharedListRemoteTests: XCTestCase {
     private let list = ListRow(id: "list-1", name: "Groceries", createdBy: "user-1", createdAt: "2026-11-12T09:00:00Z")
     private let item = ItemRow(id: "item-1", listId: "list-1", name: "Milk", quantity: "2", isPickedUp: true)
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         SharedListURLStub.reset()
-        remote = SupabaseSharedListRemote(client: SharedListURLStub.makeClient())
+        remote = try await makeRemote()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         remote = nil
         SharedListURLStub.reset()
-        super.tearDown()
+        try await super.tearDown()
+    }
+
+    private func makeRemote(expiredToken: Bool = false) async throws -> SupabaseSharedListRemote {
+        let client = SharedListURLStub.makeClient()
+        try await SharedListURLStub.signIn(client, expired: expiredToken)
+        return SupabaseSharedListRemote(client: client)
+    }
+
+    // MARK: - The session
+
+    // supabase-swift would send the public key instead, and the server would answer "nothing here".
+    func testAnExpiredTokenAndAFailedRefreshFailEveryCallBeforeTheDatabase() async throws {
+        let calls: [(String, (SupabaseSharedListRemote) async throws -> Void)] = [
+            ("insertList", { [list] in _ = try await $0.insertList(list) }),
+            ("setShareCode", { _ = try await $0.setShareCode(listId: "list-1", code: "ABC234") }),
+            ("upsertLists", { [list] in try await $0.upsertLists([list]) }),
+            ("upsertItems", { [item] in try await $0.upsertItems([item]) }),
+            ("fetchLists", { _ = try await $0.fetchLists(ids: ["list-1"]) }),
+            ("fetchList", { _ = try await $0.fetchList(listId: "list-1", sinceIso: nil) }),
+            ("fetchItems", { _ = try await $0.fetchItems(listId: "list-1", sinceIso: nil) }),
+            ("fetchAccountItems", { _ = try await $0.fetchAccountItems(sinceIso: nil) }),
+            ("fetchAllLists", { _ = try await $0.fetchAllLists() }),
+            ("joinListByCode", { _ = try await $0.joinListByCode("ABC234") }),
+        ]
+        for (name, call) in calls {
+            let remote = try await makeRemote(expiredToken: true)
+            for _ in 0..<10 { SharedListURLStub.enqueue(.init(status: 429, json: #"{"message":"rate limited"}"#)) }
+
+            do {
+                try await call(remote)
+                XCTFail("\(name) should throw")
+            } catch {}
+
+            XCTAssertFalse(SharedListURLStub.requests.contains { $0.path.hasPrefix("/rest/") }, name)
+            SharedListURLStub.reset()
+        }
+    }
+
+    func testCallsCarryTheUsersToken() async throws {
+        SharedListURLStub.enqueue(.init(json: "[]"))
+
+        _ = try await remote.fetchAllLists()
+
+        XCTAssertEqual(try onlyRequest().header("Authorization"), "Bearer \(SharedListURLStub.userToken)")
     }
 
     private func onlyRequest(file: StaticString = #filePath, line: UInt = #line) throws -> SharedListURLStub.Captured {
@@ -112,12 +156,14 @@ final class SharedListRemoteTests: XCTestCase {
 
     // MARK: - upserts
 
-    func testUpsertListsMergesDuplicates() async throws {
-        SharedListURLStub.enqueue(.init(status: 201, json: ""))
+    func testUpsertListsMergesDuplicatesAndReturnsTheServersStamps() async throws {
+        SharedListURLStub.enqueue(.init(status: 201, json: Self.stampJSON("list-1")))
 
-        try await remote.upsertLists([list, ListRow(id: "list-2", name: "Hardware")])
+        let stamps = try await remote.upsertLists([list, ListRow(id: "list-2", name: "Hardware")])
 
+        XCTAssertEqual(stamps, [ServerStamp(id: "list-1", updatedAt: "2026-11-12T10:00:00.123456+00:00")])
         let request = try onlyRequest()
+        XCTAssertEqual(request.query("select"), ["id,updated_at"])
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.path, "/rest/v1/lists")
         XCTAssertTrue(request.header("Prefer")?.contains("resolution=merge-duplicates") == true)
@@ -125,12 +171,29 @@ final class SharedListRemoteTests: XCTestCase {
         XCTAssertEqual(body.map { $0["id"] as? String }, ["list-1", "list-2"])
     }
 
-    func testUpsertItemsNeverSendsPickedUpAt() async throws {
-        SharedListURLStub.enqueue(.init(status: 201, json: ""))
+    func testFetchListsAsksForThoseListsOnly() async throws {
+        SharedListURLStub.enqueue(.init(json: #"[{"id":"list-1","name":"Groceries"}]"#))
 
-        try await remote.upsertItems([item])
+        let lists = try await remote.fetchLists(ids: ["list-1", "list-2"])
 
+        XCTAssertEqual(lists.map(\.id), ["list-1"])
         let request = try onlyRequest()
+        XCTAssertEqual(request.path, "/rest/v1/lists")
+        XCTAssertEqual(request.query("id"), ["in.(list-1,list-2)"])
+    }
+
+    private static func stampJSON(_ id: String) -> String {
+        #"[{"id":"\#(id)","updated_at":"2026-11-12T10:00:00.123456+00:00"}]"#
+    }
+
+    func testUpsertItemsNeverSendsPickedUpAt() async throws {
+        SharedListURLStub.enqueue(.init(status: 201, json: Self.stampJSON("item-1")))
+
+        let stamps = try await remote.upsertItems([item])
+
+        XCTAssertEqual(stamps.map(\.id), ["item-1"])
+        let request = try onlyRequest()
+        XCTAssertEqual(request.query("select"), ["id,updated_at"])
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.path, "/rest/v1/items")
         XCTAssertTrue(request.header("Prefer")?.contains("resolution=merge-duplicates") == true)
@@ -238,6 +301,17 @@ final class SharedListRemoteTests: XCTestCase {
         let listId = try await remote.joinListByCode("ZZZZZZ")
 
         XCTAssertNil(listId)
+    }
+
+    func testJoinListByCodeTellsTooManyWrongCodesApart() async throws {
+        SharedListURLStub.enqueue(.init(status: 400, json: #"{"code":"P0001","message":"too_many_attempts"}"#))
+
+        do {
+            _ = try await remote.joinListByCode("ABC234")
+            XCTFail("expected a throw")
+        } catch {
+            XCTAssertTrue(error is TooManyJoinAttempts, "\(error)")
+        }
     }
 
     func testJoinListByCodeThrowsOtherFailures() async throws {
