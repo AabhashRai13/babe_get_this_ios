@@ -251,7 +251,8 @@ final class RunningLowSchedulerTests: XCTestCase {
                                      database: database, ownership: FakeListOwnershipStore(), gotThisPrefs: prefs,
                                      featureFlags: FakeFeatureFlags(["got_this": true]), notifications: gate)
         container.start(syncEngine: engine, network: TriggerFakeNetwork(), sessionStatuses: AsyncStream { _ in })
-        await listDetailEventually("never synced") { engine.catchUpAccountCount == 1 }
+        container.scenePhaseChanged(.active)
+        await listDetailEventually("synced only for coming to the front") { engine.catchUpAccountCount == 2 }
         XCTAssertFalse(prefs.killed)
     }
 
@@ -287,9 +288,9 @@ final class RunningLowSchedulerTests: XCTestCase {
         try await database.insert(Self.eggsDueNow())
         let container = startApp()
         await listDetailEventually("never planned") { gate.scheduled != nil }
-        container.gotThisSwitches.runningLowEnabled = false
+        container.gotThis.switches.runningLowEnabled = false
         await listDetailEventually("still planned with the switch off") { gate.scheduled == nil }
-        container.gotThisSwitches.runningLowEnabled = true
+        container.gotThis.switches.runningLowEnabled = true
         await listDetailEventually("never planned again") { gate.scheduled != nil }
     }
 
@@ -298,7 +299,7 @@ final class RunningLowSchedulerTests: XCTestCase {
         let container = startApp()
         await listDetailEventually("never planned") { gate.scheduled != nil }
 
-        _ = await container.purchaseHistory.clearPurchaseHistory()
+        _ = await container.gotThis.purchaseHistory.clearPurchaseHistory()
 
         XCTAssertNil(gate.scheduled)
         XCTAssertEqual(gate.removalsOfShown, 1)

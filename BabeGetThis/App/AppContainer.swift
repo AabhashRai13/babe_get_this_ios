@@ -18,10 +18,8 @@ final class AppContainer {
     let itemRepository: ShoppingItemRepository
     /// Device-local ownership facts (adoption notice, locks, unverified claims).
     let ownership: any ListOwnershipStore
-    @ObservationIgnored let gotThisPrefs: any GotThisPrefs
-    @ObservationIgnored let gotThisSwitches: GotThisSwitches
+    @ObservationIgnored let gotThis: GotThisFeature
     @ObservationIgnored let notificationRouter: NotificationRouter
-    @ObservationIgnored private let notifications: any NotificationGate
     let lists: ListsViewModel
     /// The app's real `SyncKicking`: kicks on auth, network and foreground once `start()` ran.
     let syncTrigger: SyncTrigger
@@ -72,7 +70,6 @@ final class AppContainer {
         let safeCall = SafeCall(reporter: errorReporter)
         self.safeCall = safeCall
         self.categoryRepository = CategoryRepository(dao: database.categories, safeCall: safeCall)
-        self.notifications = notifications
         self.notificationRouter = NotificationRouter(
             database: database, ownerId: { [authState] in authState.dataOwnerId }, analytics: telemetry.analytics)
         let containerRef = WeakContainerRef()
@@ -81,7 +78,7 @@ final class AppContainer {
         let syncTrigger = SyncTrigger(engine: { [containerRef] in
             await containerRef.container?.syncTriggerEngine()
         }, afterSync: { [containerRef] in
-            await containerRef.container?.runningLow.refresh(.allowed)
+            await containerRef.container?.gotThis.runningLow.refresh(.allowed)
         })
         self.syncTrigger = syncTrigger
         // catchUp lets leaving an empty list that is on the server delete it (DATA-06). It goes
@@ -101,8 +98,11 @@ final class AppContainer {
             itemDao: database.items, categoryDao: database.categories, listDao: database.lists,
             syncKicker: syncTrigger, safeCall: safeCall)
         self.ownership = ownership
-        self.gotThisPrefs = gotThisPrefs
-        self.gotThisSwitches = GotThisSwitches(prefs: gotThisPrefs, flags: featureFlags ?? config.featureFlags)
+        self.gotThis = GotThisFeature(
+            database: database, prefs: gotThisPrefs, flags: featureFlags ?? config.featureFlags,
+            notifications: notifications, authState: authState, analytics: telemetry.analytics,
+            syncKicker: syncTrigger, safeCall: safeCall,
+            remote: { [containerRef] in await containerRef.container?.gotThisRemote })
         // Join goes through `shareRepository`, resolved on the first join so building the lists
         // opens no Supabase client.
         let joiner = DeferredListJoiner { [containerRef] in containerRef.container?.shareRepository }
@@ -121,7 +121,6 @@ final class AppContainer {
             welcome: welcome,
             disconnectApple: { [containerRef] in await containerRef.container?.appleAccess.disconnect() ?? true })
         containerRef.container = self
-        gotThisSwitches.onRunningLowChanged = { [weak self] in self?.replanRunningLow() }
     }
 
     /// The profile sheet's state (PROF-01..03). Owned here so a sign-out or deletion finishes
@@ -172,8 +171,8 @@ final class AppContainer {
             telemetryContext.onUserChanged(userId)
         }
         // Signing out must take the account's planned notification along.
-        runningLowOwner = authState.observeDataOwner { [weak self] _ in
-            Task { @MainActor in self?.replanRunningLow() }
+        runningLowOwner = authState.observeDataOwner { [runningLow = gotThis.runningLow] _ in
+            Task { await runningLow.refresh(.allowed) }
         }
         if let engine {
             startedSyncEngine = { engine }
@@ -189,9 +188,8 @@ final class AppContainer {
         } else {
             observer.observe(auth: supabaseClient.auth)
         }
-        Task { await loadFeatureFlags() }
-        Task.detached { [gotThisBackfill, safeCall] in
-            _ = try? await safeCall { try await gotThisBackfill.runOnce() }
+        Task.detached { [backfill = gotThis.backfill, safeCall] in
+            _ = try? await safeCall { try await backfill.runOnce() }
         }
     }
 
@@ -201,13 +199,13 @@ final class AppContainer {
         guard startedSyncEngine != nil else { return }
         switch phase {
         case .active: Task { await loadFeatureFlags() }
-        case .background: Task { await runningLow.refresh(.onlyWeeksAlreadyWon) }
+        case .background: Task { await gotThis.runningLow.refresh(.onlyWeeksAlreadyWon) }
         default: break
         }
     }
 
     private func loadFeatureFlags() async {
-        if await gotThisSwitches.loadFlagsIfNeeded() { syncTrigger.syncNow() }
+        if await gotThis.switches.loadFlagsIfNeeded() { syncTrigger.syncNow() }
     }
 
     fileprivate func syncTriggerEngine() -> (any SyncTriggerEngine)? {
@@ -230,18 +228,13 @@ final class AppContainer {
     /// Supabase client.
     func makeListDetailModels(forList listId: String, sharer: (any ListSharing)? = nil) -> ListDetailModels {
         let items = ListDetailViewModel(listId: listId, source: itemRepository, analytics: listAnalytics,
-                                        hintOutcomes: hintTracker)
+                                        hintOutcomes: gotThis.hintTracker)
         let shareLive = ShareLiveViewModel(
             listId: listId, authState: { [authState] in authState.authState },
             sharer: sharer ?? DeferredListSharer { [self] in self.shareRepository },
             analytics: listAnalytics, reportError: { items.errorMessage = $0 })
-        let gotThis = GotThisViewModel(
-            listId: listId, repository: gotThisRepository, switches: gotThisSwitches, tracker: hintTracker,
-            prefs: gotThisPrefs, analytics: analytics, notifications: notifications,
-            onHeadsUpAllowed: { [runningLow] in await runningLow.refresh(.allowed) },
-            addItem: { await items.addUsual($0) },
-            now: Date.nowMillis, zone: { .current })
-        return ListDetailModels(items: items, shareLive: shareLive, gotThis: gotThis)
+        return ListDetailModels(items: items, shareLive: shareLive,
+                                gotThis: gotThis.makeViewModel(forList: listId) { await items.addUsual($0) })
     }
 
     // MARK: - Supabase and sync
@@ -273,20 +266,16 @@ final class AppContainer {
     var syncEngine: SyncEngine {
         if let cachedSyncEngine { return cachedSyncEngine }
         let syncPoints = PrefsSyncPointStore()
-        let gotThis = GotThisSync(
-            database: database, remote: gotThisRemote, prefs: gotThisPrefs,
-            syncPoints: syncPoints, backfill: gotThisBackfill, now: Date.nowMillis)
         let engine = SyncEngine(
             listDao: database.lists, itemDao: database.items, remote: sharedListRemote,
-            syncPoints: syncPoints, ownership: ownership, gotThis: gotThis,
+            syncPoints: syncPoints, ownership: ownership,
+            gotThis: gotThis.makeSync(remote: gotThisRemote, syncPoints: syncPoints),
             currentUserId: { [authState] in authState.liveSessionUserId }, safeCall: safeCall)
         cachedSyncEngine = engine
         return engine
     }
 
-    private var gotThisBackfill: GotThisBackfill {
-        GotThisBackfill(database: database, prefs: gotThisPrefs, now: Date.nowMillis)
-    }
+    private var gotThisRemote: any GotThisRemote { SupabaseGotThisRemote(client: supabaseClient) }
 
     var shareRepository: ShareRepository {
         if let cachedShareRepository { return cachedShareRepository }
@@ -297,38 +286,9 @@ final class AppContainer {
         return repository
     }
 
-    // MARK: - Got This
-
-    private var gotThisRepository: GotThisRepository {
-        GotThisRepository(database: database, prefs: gotThisPrefs, syncKicker: syncTrigger, safeCall: safeCall,
-                          now: Date.nowMillis)
-    }
-
-    private var hintTracker: HintTracker {
-        HintTracker(writer: database.writer, analytics: analytics, switches: gotThisSwitches, prefs: gotThisPrefs,
-                    safeCall: safeCall, now: Date.nowMillis, zone: { .current })
-    }
-
     var settingsDependencies: SettingsDependencies {
-        SettingsDependencies(consent: telemetryConsent, gotThis: gotThisSwitches, purchaseHistory: purchaseHistory,
-                             notifications: notifications)
-    }
-
-    var purchaseHistory: any PurchaseHistoryClearing {
-        OwnPurchaseHistory(repository: gotThisRepository, ownerId: { [authState] in authState.dataOwnerId },
-                           onCleared: { [runningLow] in await runningLow.historyCleared() })
-    }
-
-    @ObservationIgnored private(set) lazy var runningLow = RunningLowScheduler(
-        repository: gotThisRepository, prefs: gotThisPrefs, switches: gotThisSwitches, notifications: notifications,
-        remote: { [weak self] in await self?.gotThisRemote },
-        ownerId: { [authState] in authState.dataOwnerId },
-        liveSessionUserId: { [authState] in authState.liveSessionUserId }, now: Date.nowMillis, zone: { .current })
-
-    private var gotThisRemote: any GotThisRemote { SupabaseGotThisRemote(client: supabaseClient) }
-
-    private func replanRunningLow() {
-        Task { await runningLow.refresh(.allowed) }
+        SettingsDependencies(consent: telemetryConsent, gotThis: gotThis.switches,
+                             purchaseHistory: gotThis.purchaseHistory, notifications: gotThis.notifications)
     }
 
     // MARK: - Auth screens

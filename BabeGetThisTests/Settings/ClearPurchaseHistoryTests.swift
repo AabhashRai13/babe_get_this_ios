@@ -21,7 +21,7 @@ final class ClearPurchaseHistoryTests: XCTestCase {
                                          ownership: FakeListOwnershipStore(), gotThisPrefs: prefs)
             try await database.insert([TestData.purchase("p1"), TestData.purchase("g", accountId: nil)])
 
-            let result = await container.purchaseHistory.clearPurchaseHistory()
+            let result = await container.gotThis.purchaseHistory.clearPurchaseHistory()
 
             if case .failure(let error) = result { XCTFail("\(error)") }
             let purchases = try await database.all(PurchaseRecord.self)
