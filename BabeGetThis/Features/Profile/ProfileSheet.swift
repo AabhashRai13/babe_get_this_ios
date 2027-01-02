@@ -88,6 +88,7 @@ private struct ProfileSheetContent: View {
             Text(ProfileCopy.deleteBody)
         }
         .unsyncedSignOutAlert(viewModel, isEnabled: true)
+        .appleStillConnectedAlert(viewModel, isEnabled: true)
     }
 
     private var nameField: some View {
@@ -201,6 +202,19 @@ extension View {
             Button(ProfileCopy.cancel, role: .cancel) { viewModel.dismissUnsyncedSignOutWarning() }
         } message: {
             Text(ProfileCopy.unsyncedBody)
+        }
+    }
+
+    /// The account was to be deleted, and the user closed Apple's sheet. The profile sheet may be closed by then.
+    func appleStillConnectedAlert(_ viewModel: ProfileViewModel, isEnabled: Bool) -> some View {
+        alert(Text(.appleDisconnectTitle), isPresented: Binding(
+            get: { isEnabled && viewModel.showAppleStillConnectedWarning },
+            set: { if !$0, isEnabled { viewModel.dismissAppleStillConnectedWarning() } }
+        )) {
+            Button(.appleDisconnectDeleteAnyway, role: .destructive) { viewModel.deleteAccountLeavingAppleConnected() }
+            Button(.appleDisconnectKeep, role: .cancel) { viewModel.dismissAppleStillConnectedWarning() }
+        } message: {
+            Text(.appleDisconnectBody)
         }
     }
 }

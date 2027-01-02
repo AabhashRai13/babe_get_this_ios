@@ -433,4 +433,42 @@ final class ProfileViewModelTests: XCTestCase {
 
         XCTAssertTrue(log.contains(inOrder: ["updateUserName", "push", "evictAccountLists", "logout"]), "\(log.calls)")
     }
+
+    // MARK: - Sign in with Apple
+
+    private func makeAppleViewModel(disconnects: Bool) -> ProfileViewModel {
+        ProfileViewModel(account: account, auth: auth, sync: sync, welcome: welcome,
+                         disconnectApple: { [log] in
+                             log?.record("disconnectApple")
+                             return disconnects
+                         })
+    }
+
+    func testAppleIsDisconnectedBeforeTheAccountGoes() async {
+        let vm = makeAppleViewModel(disconnects: true)
+
+        vm.deleteAccount()
+        await vm.inFlight?.value
+
+        XCTAssertTrue(log.contains(inOrder: ["push", "disconnectApple", "deleteAccount"]))
+    }
+
+    func testClosingApplesSheetDeletesNothingAndAsks() async {
+        let vm = makeAppleViewModel(disconnects: false)
+
+        vm.deleteAccount()
+        await vm.inFlight?.value
+
+        XCTAssertEqual(log.count("deleteAccount"), 0)
+        XCTAssertTrue(vm.showAppleStillConnectedWarning)
+        XCTAssertFalse(vm.isBusy)
+
+        vm.deleteAccountLeavingAppleConnected()
+        await vm.inFlight?.value
+
+        XCTAssertEqual(log.count("disconnectApple"), 1)
+        XCTAssertEqual(log.count("deleteAccount"), 1)
+        XCTAssertFalse(vm.showAppleStillConnectedWarning)
+    }
+
 }

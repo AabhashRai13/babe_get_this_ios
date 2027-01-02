@@ -103,7 +103,8 @@ final class AppContainer {
                 return container.authRepository
             },
             sync: DeferredProfileSync { [containerRef] in containerRef.container?.syncEngine },
-            welcome: welcome)
+            welcome: welcome,
+            disconnectApple: { [containerRef] in await containerRef.container?.appleAccess.disconnect() ?? true })
         containerRef.container = self
     }
 
@@ -179,6 +180,7 @@ final class AppContainer {
         return VoiceCaptureViewModel(
             recorder: AVVoiceRecorder(),
             transcriber: TranscribeClient(baseURL: config.apiBaseURL, auth: auth),
+            consent: VoiceSharingConsent(currentUserId: { [authState] in authState.dataOwnerId }),
             analytics: TrackingVoiceCaptureAnalytics(analytics: analytics))
     }
 
@@ -188,7 +190,6 @@ final class AppContainer {
     /// Supabase client.
     func makeListDetailModels(forList listId: String, sharer: (any ListSharing)? = nil) -> ListDetailModels {
         let items = ListDetailViewModel(listId: listId, source: itemRepository, analytics: listAnalytics)
-            consent: VoiceSharingConsent(currentUserId: { [authState] in authState.dataOwnerId }),
         let shareLive = ShareLiveViewModel(
             listId: listId, authState: { [authState] in authState.authState },
             sharer: sharer ?? DeferredListSharer { [self] in self.shareRepository },
@@ -241,15 +242,6 @@ final class AppContainer {
         return repository
     }
 
-    // MARK: - Auth screens
-
-    @ObservationIgnored private(set) lazy var accountSwitchPrompt = AccountSwitchPrompt(
-        hasUnsyncedChanges: { [weak self] accountId in
-            await DeferredProfileSync { self?.syncEngine }.hasUnsyncedChanges(accountId: accountId)
-        })
-
-    @ObservationIgnored private var cachedAuthRepository: SupabaseAuthRepository?
-
     /// Nil while nobody is signed in: a guest's ticks never leave the phone.
     var purchaseHistory: (any PurchaseHistoryClearing)? {
         guard authState.liveSessionUserId != nil else { return nil }
@@ -257,6 +249,22 @@ final class AppContainer {
             remote: SupabasePurchaseHistoryRemote(client: supabaseClient),
             pushPendingTicks: { [syncEngine] in _ = try? await syncEngine.push() }, safeCall: safeCall)
     }
+
+    // MARK: - Auth screens
+
+    private var appleAccess: AppleAccess {
+        AppleAccess(accountId: authState.dataOwnerId, remote: SupabaseAppleAccessRemote(client: supabaseClient),
+                    reauthorizer: appleReauthorizer)
+    }
+
+    @ObservationIgnored private let appleReauthorizer = SystemAppleReauthorizer()
+
+    @ObservationIgnored private(set) lazy var accountSwitchPrompt = AccountSwitchPrompt(
+        hasUnsyncedChanges: { [weak self] accountId in
+            await DeferredProfileSync { self?.syncEngine }.hasUnsyncedChanges(accountId: accountId)
+        })
+
+    @ObservationIgnored private var cachedAuthRepository: SupabaseAuthRepository?
 
     /// Email, Google and Apple sign-in, all on the one shared `SupabaseClient`.
     private var authRepository: SupabaseAuthRepository {

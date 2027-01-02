@@ -48,6 +48,7 @@ struct RootView: View {
             }
         }
         .unsyncedSignOutAlert(container.profile, isEnabled: !container.lists.isSheetPresented)
+        .appleStillConnectedAlert(container.profile, isEnabled: !container.lists.isSheetPresented)
         .animation(.easeInOut(duration: 0.2), value: container.profile.toast)
         .animation(.default, value: container.session.screen)
         // Signing out shows Welcome; the list screens it left behind must not come back.

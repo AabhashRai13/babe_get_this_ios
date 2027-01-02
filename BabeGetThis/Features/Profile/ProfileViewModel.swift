@@ -28,6 +28,8 @@ final class ProfileViewModel {
     private(set) var isDeletingAccount = false
     /// Some changes never reached the server; signing out now would lose them.
     private(set) var showUnsyncedSignOutWarning = false
+    /// The user closed Apple's sheet, so Sign in with Apple is still connected and nothing was deleted yet.
+    private(set) var showAppleStillConnectedWarning = false
     private(set) var toast: Toast?
 
     /// A save, sign-out or deletion is running. One at a time: a deletion queued behind a
@@ -48,14 +50,18 @@ final class ProfileViewModel {
     @ObservationIgnored private let auth: any ProfileAuthenticating
     @ObservationIgnored private let sync: any ProfileSyncing
     @ObservationIgnored private let welcome: any ProfileWelcomeResetting
+    /// Takes the app off the user's Apple Account; false when the user closed Apple's sheet.
+    @ObservationIgnored private let disconnectApple: @MainActor @Sendable () async -> Bool
     @ObservationIgnored private var subscription: AuthStateSubscription?
 
     init(account: any ProfileAccountSource, auth: any ProfileAuthenticating,
-         sync: any ProfileSyncing, welcome: any ProfileWelcomeResetting) {
+         sync: any ProfileSyncing, welcome: any ProfileWelcomeResetting,
+         disconnectApple: @escaping @MainActor @Sendable () async -> Bool = { true }) {
         self.account = account
         self.auth = auth
         self.sync = sync
         self.welcome = welcome
+        self.disconnectApple = disconnectApple
         // Observed, not snapshotted: this instance outlives a logout→login, and a one-time read
         // would keep showing the previous account's name and email.
         subscription = account.observeProfile { [weak self] name, email in
@@ -105,11 +111,29 @@ final class ProfileViewModel {
     /// once the account is gone: a deletion that fails (offline, server error) must leave every
     /// list and unsynced edit in place.
     func deleteAccount() {
+        startDeletingAccount(disconnectingApple: true)
+    }
+
+    func deleteAccountLeavingAppleConnected() {
+        showAppleStillConnectedWarning = false
+        startDeletingAccount(disconnectingApple: false)
+    }
+
+    func dismissAppleStillConnectedWarning() {
+        showAppleStillConnectedWarning = false
+    }
+
+    private func startDeletingAccount(disconnectingApple: Bool) {
         guard !isBusy else { return }
         isDeletingAccount = true
-        inFlight = Task { [auth, sync, welcome] in
+        inFlight = Task { [auth, sync, welcome, disconnectApple] in
             // Push while the session still exists.
             await sync.push()
+            if disconnectingApple, await !disconnectApple() {
+                isDeletingAccount = false
+                showAppleStillConnectedWarning = true
+                return
+            }
             let result: Result<Void, AppError>
             do {
                 result = try await auth.deleteAccount()
