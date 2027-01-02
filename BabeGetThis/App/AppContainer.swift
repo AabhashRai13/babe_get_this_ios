@@ -250,6 +250,14 @@ final class AppContainer {
 
     @ObservationIgnored private var cachedAuthRepository: SupabaseAuthRepository?
 
+    /// Nil while nobody is signed in: a guest's ticks never leave the phone.
+    var purchaseHistory: (any PurchaseHistoryClearing)? {
+        guard authState.liveSessionUserId != nil else { return nil }
+        return PurchaseHistoryRepository(
+            remote: SupabasePurchaseHistoryRemote(client: supabaseClient),
+            pushPendingTicks: { [syncEngine] in _ = try? await syncEngine.push() }, safeCall: safeCall)
+    }
+
     /// Email, Google and Apple sign-in, all on the one shared `SupabaseClient`.
     private var authRepository: SupabaseAuthRepository {
         if let cachedAuthRepository { return cachedAuthRepository }
