@@ -55,7 +55,7 @@ struct HintTracker: HintOutcomeRecording {
         let tickedAt = now()
         await withoutFailing {
             try await finish(itemId, .ticked) { $0.hintIgnored(at: tickedAt) }
-            if let tick, tick.recorded { try await gradePrediction(tick) }
+            if let tick, tick.changed { try await gradePrediction(tick) }
         }
     }
 

@@ -40,8 +40,8 @@ final class HintTrackerTests: XCTestCase {
         })
     }
 
-    private func tick(_ owner: String?, key: String = "milk", recorded: Bool = true) -> TickResult {
-        TickResult(listId: "list-1", ownerId: owner, itemKey: key, changed: recorded, recorded: recorded)
+    private func tick(_ owner: String?, key: String = "milk", changed: Bool = true) -> TickResult {
+        TickResult(ownerId: owner, itemKey: key, changed: changed)
     }
 
     private func impressions() async throws -> [HintImpressionRecord] { try await database.all(HintImpressionRecord.self) }
@@ -143,9 +143,9 @@ final class HintTrackerTests: XCTestCase {
         XCTAssertEqual(analytics.events, [.gotThisPredictionScored(errorDays: 3), .gotThisPredictionScored(errorDays: 0)])
     }
 
-    func testATickThatRecordedNothingIsNotGraded() async throws {
+    func testATickThatChangedNothingIsNotGraded() async throws {
         try await buy(regular, daysAgo: 28, 21, 14, 7, 0)
-        await tracker.itemTicked("i1", tick(regular, recorded: false))
+        await tracker.itemTicked("i1", tick(regular, changed: false))
         await tracker.itemTicked("i1", tick(regular, key: "bread"))
         XCTAssertEqual(analytics.events, [])
     }

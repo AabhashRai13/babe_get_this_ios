@@ -7,7 +7,7 @@ final class ListDetailHintOutcomeTests: XCTestCase {
     private let source = FakeListDetailItemsSource()
     private let outcomes = RecordingHintOutcomes()
     private let clock = ManualClock()
-    private let recorded = TickResult(listId: "L1", ownerId: "u1", itemKey: "milk", changed: true, recorded: true)
+    private let saved = TickResult(ownerId: "u1", itemKey: "milk", changed: true)
     private var model: ListDetailViewModel!
     private var observation: Task<Void, Never>?
 
@@ -29,10 +29,10 @@ final class ListDetailHintOutcomeTests: XCTestCase {
     }
 
     func testATickReportsItsOutcomeAfterItIsSaved() async {
-        source.toggleResult = .success(recorded)
+        source.toggleResult = .success(saved)
         await tick()
         XCTAssertEqual(outcomes.ticked.map(\.itemId), ["a"])
-        XCTAssertEqual(outcomes.ticked.map(\.tick), [recorded])
+        XCTAssertEqual(outcomes.ticked.map(\.tick), [saved])
     }
 
     func testAFailedTickReportsNothing() async {

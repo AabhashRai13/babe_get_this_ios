@@ -47,7 +47,7 @@ final class TickStoreTests: XCTestCase {
 
         let result = try await store.tick(itemId: "i1")
 
-        XCTAssertEqual(result, TickResult(listId: "list-1", ownerId: "u1", itemKey: "milk", changed: true, recorded: true))
+        XCTAssertEqual(result, TickResult(ownerId: "u1", itemKey: "milk", changed: true))
         let item = try await item()
         XCTAssertTrue(item.isPickedUp)
         XCTAssertEqual(item.pickedUpAt, tickedAt)
@@ -83,7 +83,7 @@ final class TickStoreTests: XCTestCase {
         _ = try await store.tick(itemId: "i1")
         clock.now += hour
         let result = try await store.tick(itemId: "i1")
-        XCTAssertEqual(result, TickResult(listId: "list-1", ownerId: "u1", itemKey: "milk", changed: false, recorded: false))
+        XCTAssertEqual(result, TickResult(ownerId: "u1", itemKey: "milk", changed: false))
         let (item, purchases, outbox) = try await (item(), purchases(), outbox())
         XCTAssertEqual(item.pickedUpAt, tickedAt)
         XCTAssertEqual(purchases.count, 1)
@@ -124,7 +124,7 @@ final class TickStoreTests: XCTestCase {
         _ = try await store.tick(itemId: "i1")
         clock.now += hour
         let result = try await store.untick(itemId: "i1")
-        XCTAssertEqual(result, TickResult(listId: "list-1", ownerId: "u1", itemKey: "milk", changed: true, recorded: false))
+        XCTAssertEqual(result, TickResult(ownerId: "u1", itemKey: "milk", changed: true))
         let (item, purchases, outbox) = try await (item(), purchases(), outbox())
         XCTAssertFalse(item.isPickedUp)
         XCTAssertEqual(item.pickedUpAt, tickedAt, "the tick time is never cleared")

@@ -269,8 +269,8 @@ final class ShoppingItemRepositoryTests: XCTestCase {
 
         let second = try data(try await repository.togglePickedUp(itemId: id, isPickedUp: true))
 
-        XCTAssertEqual(first?.recorded, true)
-        XCTAssertEqual(second?.recorded, false)
+        XCTAssertEqual(first?.changed, true)
+        XCTAssertEqual(second?.changed, false)
         XCTAssertEqual(kicks, 0)
     }
 
