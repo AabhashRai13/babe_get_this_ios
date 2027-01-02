@@ -131,7 +131,6 @@ xcodebuild -project BabeGetThis.xcodeproj -scheme BabeGetThis-Dev \
 ./scripts/check-migrations.sh   # supabase/migrations still match the Android clone, apart from the iOS-first ones (skips without it)
 ./scripts/check-android-strings.sh   # StringCatalogTests' copy of Android's strings.xml is current (skips without it)
 for test in scripts/tests/*.test.sh; do "$test"; done   # tests for the scripts, on made-up input
-node --test 'supabase/functions/**/*.test.ts'           # the server function, with a fake Apple (Node 23.6+)
 supabase start && supabase db reset --local
 ./scripts/verify.sh "iPhone 18 Pro" -testPlan Integration -only-testing:BabeGetThisIntegrationTests
 supabase stop
