@@ -179,7 +179,7 @@ final class PurchaseDaoTests: XCTestCase {
         }
     }
 
-    func testUncheckedNamesSkipsTickedDeletedAndOtherOwnersItems() throws {
+    func testUntickedNamesSkipsTickedDeletedAndOtherOwnersItems() throws {
         try insert(TestData.listEntity(id: "guest"),
                    TestData.listEntity(id: "mine").with { $0.accountId = "u1" },
                    TestData.listEntity(id: "theirs").with { $0.accountId = "u2" },

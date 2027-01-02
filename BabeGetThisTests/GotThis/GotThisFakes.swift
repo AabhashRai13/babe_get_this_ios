@@ -105,6 +105,9 @@ final class FakeNotificationGate: NotificationGate, @unchecked Sendable {
     private var _grants = true
     private var _withdrawals = 0
     private var _removalsOfShown = 0
+    private var _shown: RunningLowPlan?
+    private var _holdsNext = false
+    private var _held: CheckedContinuation<Void, Never>?
 
     var answer: NotificationPermission {
         get { lock.withLock { _answer } }
@@ -118,9 +121,31 @@ final class FakeNotificationGate: NotificationGate, @unchecked Sendable {
     var scheduled: RunningLowPlan? { lock.withLock { _scheduled } }
     var requests: Int { lock.withLock { _requests } }
     var withdrawals: Int { lock.withLock { _withdrawals } }
+    var shown: RunningLowPlan? { lock.withLock { _shown } }
     var removalsOfShown: Int { lock.withLock { _removalsOfShown } }
 
-    func permission() async -> NotificationPermission { answer }
+    func permission() async -> NotificationPermission {
+        if lock.withLock({ _holdsNext }) {
+            await withCheckedContinuation { held in
+                lock.withLock {
+                    _holdsNext = false
+                    _held = held
+                }
+            }
+        }
+        return answer
+    }
+
+    var isHolding: Bool { lock.withLock { _held != nil } }
+    /// The next question about the permission waits until `release`.
+    func holdNextPermission() { lock.withLock { _holdsNext = true } }
+    func release() {
+        let held = lock.withLock {
+            defer { _held = nil }
+            return _held
+        }
+        held?.resume()
+    }
 
     func requestPermission() async -> Bool {
         lock.withLock {
@@ -137,7 +162,21 @@ final class FakeNotificationGate: NotificationGate, @unchecked Sendable {
             _withdrawals += 1
         }
     }
-    func removeShown() async { lock.withLock { _removalsOfShown += 1 } }
+    func removeShown() async {
+        lock.withLock {
+            _shown = nil
+            _removalsOfShown += 1
+        }
+    }
+
+    /// Its evening has come.
+    func fire() {
+        lock.withLock {
+            guard let _scheduled else { return }
+            _shown = _scheduled
+            self._scheduled = nil
+        }
+    }
 }
 
 extension GotThisSync {

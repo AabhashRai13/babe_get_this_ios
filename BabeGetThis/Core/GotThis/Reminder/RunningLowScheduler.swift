@@ -49,16 +49,17 @@ actor RunningLowScheduler {
         await refresh.value
     }
 
-    /// What a notification names came from the history, so one still on screen goes with it.
+    /// What a notification names came from the history, so one still on screen goes with it. Last,
+    /// because the planned one can fire while the refresh waits its turn.
     func historyCleared() async {
-        await notifications.removeShown()
         await refresh(.allowed)
+        await notifications.removeShown()
     }
 
     private func plan(_ claiming: Claiming) async {
         let (owner, now, zone) = (ownerId(), now(), zone())
         let accountId = owner ?? GotThisIds.guestStateId
-        await removeWhatAnotherAccountWasShown(accountId)
+        await withdrawWhatNamesAnotherAccountsItems(accountId)
 
         var weeks = RunningLowWeeks(prefs: prefs, accountId: accountId, now: now, zone: zone)
         let plans = await plans(for: owner, now: now, in: zone)
@@ -71,8 +72,12 @@ actor RunningLowScheduler {
         }
     }
 
-    private func removeWhatAnotherAccountWasShown(_ accountId: String) async {
-        if let lastAccountId, lastAccountId != accountId { await notifications.removeShown() }
+    /// Before planning, which can wait on the network while the other account's notification fires.
+    private func withdrawWhatNamesAnotherAccountsItems(_ accountId: String) async {
+        if let lastAccountId, lastAccountId != accountId {
+            await notifications.cancelScheduled()
+            await notifications.removeShown()
+        }
         lastAccountId = accountId
     }
 

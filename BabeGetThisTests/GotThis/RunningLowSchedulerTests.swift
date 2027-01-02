@@ -217,6 +217,35 @@ final class RunningLowSchedulerTests: XCTestCase {
         XCTAssertEqual(gate.removalsOfShown, 2)
     }
 
+    func testAnotherAccountsNotificationCannotFireWhileAWeekIsClaimed() async throws {
+        signIn()
+        try await buyEverySaturday(as: "u1")
+        try await buyEverySaturday("Milk", as: "u2")
+        await scheduler.refresh(.allowed)
+        signIn("u2")
+        remote.claimReply = { [gate] _ in
+            gate.fire()
+            return true
+        }
+        await scheduler.refresh(.allowed)
+        XCTAssertNil(gate.shown)
+        XCTAssertEqual(gate.scheduled?.names, ["Milk"])
+    }
+
+    func testANotificationThatFiresWhileAClearWaitsIsTakenAwayToo() async throws {
+        try await scheduleForAGuest()
+        gate.holdNextPermission()
+        let earlier = Task { await scheduler.refresh(.allowed) }
+        await listDetailEventually("the earlier refresh never started") { gate.isHolding }
+        let clear = Task { await scheduler.historyCleared() }
+        try await Task.sleep(for: .milliseconds(50))
+        gate.fire()
+        gate.release()
+        await earlier.value
+        await clear.value
+        XCTAssertNil(gate.shown)
+    }
+
     // MARK: - Nobody to tell
 
     func testWithoutPermissionNothingIsClaimed() async throws {
