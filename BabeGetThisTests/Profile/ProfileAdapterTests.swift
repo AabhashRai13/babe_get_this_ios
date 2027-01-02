@@ -91,6 +91,36 @@ final class ProfileAdapterTests: XCTestCase {
         XCTAssertEqual(.network, error.kind)
     }
 
+    // With the sign-out outside the engine's gate, the waiting catch-up would land the lists again.
+    func testASyncWaitingForTheSignOutFindsNoSession() async throws {
+        let db = try AppDatabase.inMemory()
+        let remote = FakeSharedListRemote()
+        remote.listRows = [ListRow(id: "l1", name: "Groceries", createdBy: "user-1", updatedAt: "2026-08-01T10:00:00Z")]
+        let userId = SyncTestUserId("user-1")
+        let engine = SyncEngine(
+            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: FakeSyncPointStore(),
+            ownership: FakeListOwnershipStore(), currentUserId: { userId.value },
+            safeCall: SafeCall(reporter: SilentAppErrorReporter()))
+        let signOut = ParkingHook()
+
+        let signingOut = Task {
+            await DeferredProfileSync { engine }.evictAccountLists {
+                await signOut.park()
+                userId.value = nil
+                return .success(())
+            }
+        }
+        try await signOut.waitForEntries(1)
+        let catchUp = Task { try await engine.catchUpAccount() }
+        try await Task.sleep(for: .milliseconds(100))
+        signOut.release()
+        _ = await signingOut.value
+        _ = try await catchUp.value
+
+        let left = try await db.lists.listRaw(id: "l1")
+        XCTAssertNil(left)
+    }
+
     func testASuccessfulSignOutComesBackAsSuccess() async throws {
         let db = try AppDatabase.inMemory()
         try await insertAccountList(db)
