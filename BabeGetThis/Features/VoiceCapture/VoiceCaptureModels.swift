@@ -3,6 +3,8 @@ import Foundation
 /// Where the capture flow is. Mirrors Android's VoiceCaptureUiState.
 enum VoiceCaptureState: Equatable, Sendable {
     case idle
+    /// iOS only: the user has not agreed yet to where recordings are sent.
+    case needsConsent
     case needsPermission
     case recording
     case transcribing

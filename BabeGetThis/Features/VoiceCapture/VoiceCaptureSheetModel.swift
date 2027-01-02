@@ -37,6 +37,7 @@ final class SystemMicrophonePermission: MicrophonePermissionProviding {
 /// What the sheet shows. Equatable so tests can assert the exact copy.
 enum VoiceCaptureSheetContent: Equatable {
     case idle
+    case needsConsent
     case needsPermission(message: String, buttonTitle: String)
     case recording
     case transcribing
@@ -122,6 +123,7 @@ final class VoiceCaptureSheetModel {
     ) -> VoiceCaptureSheetContent {
         switch state {
         case .idle: .idle
+        case .needsConsent: .needsConsent
         case .needsPermission:
             // Once denied, iOS won't prompt again, so the button goes to Settings instead.
             .needsPermission(
@@ -140,11 +142,22 @@ final class VoiceCaptureSheetModel {
         }
     }
 
-    /// Runs once when the sheet opens: seed persist, then record or ask for the microphone.
+    /// Runs once when the sheet opens: seed persist, then record, or first ask for what is missing: the
+    /// agreement to send recordings out, then the microphone.
     func onAppear(persist: @escaping VoiceCaptureViewModel.Persist) async {
         closeHandled = false
         viewModel.onSheetOpened()
         viewModel.setPersist(persist)
+        guard viewModel.confirmConsent() else { return }
+        await startOrAskForMicrophone()
+    }
+
+    func agreeTapped() async {
+        viewModel.giveConsent()
+        await startOrAskForMicrophone()
+    }
+
+    private func startOrAskForMicrophone() async {
         permissionStatus = permission.status
         if permissionStatus == .granted {
             viewModel.startRecording()
@@ -216,6 +229,7 @@ extension VoiceCaptureSheetContent {
     var announcement: String? {
         switch self {
         case .idle: nil
+        case .needsConsent: String(localized: .voiceConsentTitle)
         case .needsPermission(let message, _): message
         case .recording: String(localized: .voiceListening)
         case .transcribing: VoiceTranscribingCopy.lines[0]

@@ -188,6 +188,7 @@ final class AppContainer {
     /// Supabase client.
     func makeListDetailModels(forList listId: String, sharer: (any ListSharing)? = nil) -> ListDetailModels {
         let items = ListDetailViewModel(listId: listId, source: itemRepository, analytics: listAnalytics)
+            consent: VoiceSharingConsent(currentUserId: { [authState] in authState.dataOwnerId }),
         let shareLive = ShareLiveViewModel(
             listId: listId, authState: { [authState] in authState.authState },
             sharer: sharer ?? DeferredListSharer { [self] in self.shareRepository },

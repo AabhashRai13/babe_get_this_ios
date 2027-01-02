@@ -4,8 +4,7 @@ import Foundation
 enum AdoptionNoticeCopy {
     static var ok: String { String(localized: .adoptionNoticeOk) }
     static var privacyPolicy: String { String(localized: .adoptionNoticePrivacy) }
-    /// Android `PRIVACY_POLICY_URL`.
-    static let privacyPolicyURL = URL(string: "https://babegetthis.com/privacy-policy.html")!
+    static let privacyPolicyURL = PrivacyPolicy.url
 
     /// Android plural `adoption_notice`: "one" for exactly 1, "other" for everything else.
     static func message(count: Int) -> String {

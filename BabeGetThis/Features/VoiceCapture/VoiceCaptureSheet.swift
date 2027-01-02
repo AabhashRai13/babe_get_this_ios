@@ -61,6 +61,9 @@ struct VoiceCaptureSheet: View {
             switch model.content {
             case .idle:
                 ProgressView().padding(.vertical, 24)
+            case .needsConsent:
+                VoiceConsentContent(onAgree: { Task { await model.agreeTapped() } },
+                                    onTypeInstead: model.typeInsteadTapped)
             case let .needsPermission(message, buttonTitle):
                 messageBlock(message)
                 Button(buttonTitle) { Task { await model.allowMicrophoneTapped() } }

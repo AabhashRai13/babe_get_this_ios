@@ -15,6 +15,7 @@ final class VoiceCaptureViewModel {
 
     @ObservationIgnored private let recorder: VoiceRecording
     @ObservationIgnored private let transcriber: VoiceTranscribing
+    @ObservationIgnored private let consent: any VoiceSharingConsenting
     @ObservationIgnored private let analytics: VoiceCaptureAnalytics
     /// Asks iOS for time to finish after the app leaves the foreground; returns the call that
     /// gives it back.
@@ -33,12 +34,14 @@ final class VoiceCaptureViewModel {
     init(
         recorder: VoiceRecording,
         transcriber: VoiceTranscribing,
+        consent: any VoiceSharingConsenting,
         analytics: VoiceCaptureAnalytics,
         beginBackgroundTime: @escaping @MainActor (String) -> @MainActor () -> Void = SystemBackgroundTime.begin,
         deleteFile: @escaping @MainActor (URL) -> Void = { try? FileManager.default.removeItem(at: $0) }
     ) {
         self.recorder = recorder
         self.transcriber = transcriber
+        self.consent = consent
         self.analytics = analytics
         self.beginBackgroundTime = beginBackgroundTime
         self.deleteFile = deleteFile
@@ -53,12 +56,25 @@ final class VoiceCaptureViewModel {
         analytics.track(.sheetOpened)
     }
 
+    /// Whether recording may start; asks for the user's agreement when it may not.
+    func confirmConsent() -> Bool {
+        if consent.isGiven { return true }
+        state = .needsConsent
+        return false
+    }
+
+    func giveConsent() {
+        consent.give()
+        state = .idle
+    }
+
     func onPermissionResult(granted: Bool) {
         state = granted ? .idle : .needsPermission
     }
 
     @discardableResult
     func startRecording() -> Task<Void, Never> {
+        guard confirmConsent() else { return Task {} }
         let task = Task { [weak self] in
             guard let self else { return }
             do {
