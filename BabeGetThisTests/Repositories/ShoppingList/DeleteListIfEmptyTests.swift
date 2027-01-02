@@ -245,4 +245,19 @@ final class DeleteListIfEmptyTests: XCTestCase {
         XCTAssertNil(row.deletedAt)
         XCTAssertEqual(0, kicks)
     }
+
+    // Another phone of this account shares the list; the catch-up below is how this one finds out.
+    func testAnEmptyListThatTurnsOutToBeSharedIsKept() async throws {
+        try await seedOnServer("solo")
+        remote.listRows = [
+            ListRow(id: "solo", name: "Groceries", shareCode: "ABC234", createdBy: "u1", updatedAt: "2026-08-01T10:00:00Z"),
+        ]
+
+        let deleted = try data(await repositoryAs(authStateFor("u1")).deleteListIfEmpty(listId: "solo"))
+
+        XCTAssertFalse(deleted)
+        let row = try await storedList("solo")
+        XCTAssertNil(row.deletedAt)
+        XCTAssertEqual(row.shareCode, "ABC234")
+    }
 }

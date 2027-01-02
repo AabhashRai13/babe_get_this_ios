@@ -110,7 +110,8 @@ struct ShoppingListDao: Sendable {
 
     // MARK: - Sync primitives (account lists)
 
-    /// Tombstone variant of `deleteListIfEmpty` for account lists; counts live items only.
+    /// Tombstone variant of `deleteListIfEmpty` for account lists; counts live items only. Never a shared
+    /// list: the catch-up just before it can be what brings in the share code.
     @discardableResult
     func softDeleteListIfEmpty(id: String, now: Int64) async throws -> Int {
         try await executeCountingChanges("""
@@ -118,6 +119,7 @@ struct ShoppingListDao: Sendable {
             SET deletedAt = :now, updatedAt = :now, pendingSync = 1
             WHERE id = :listId
               AND deletedAt IS NULL
+              AND shareCode IS NULL
               AND NOT EXISTS (SELECT 1 FROM shopping_items WHERE listId = :listId AND deletedAt IS NULL)
             """, ["listId": id, "now": now])
     }
