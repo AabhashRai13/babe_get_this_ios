@@ -247,6 +247,64 @@ final class AuthRepositoryTests: XCTestCase {
         XCTAssertEqual(authState.authState, .unauthenticated)
     }
 
+    func testTheSamePasswordIsExplained() async throws {
+        remote.failure = AuthRepositoryProviderFailure(message: "New password should be different from the old password.")
+
+        let result = try await repository.setNewPassword("secret2", email: "ann@example.com")
+
+        XCTAssertEqual(result.failure, .auth("That's the password you already have. Choose a different one."))
+    }
+
+    // MARK: - Another account after a lost session (ACCT-03)
+
+    private func makeRepository(mayReplaceLists: Bool) -> (SupabaseAuthRepository, FixedAccountSwitch) {
+        let accountSwitch = FixedAccountSwitch(mayReplaceLists: mayReplaceLists)
+        let repository = SupabaseAuthRepository(
+            remote: remote, authStateManager: authState, networkMonitor: NetworkMonitor(source: path),
+            accountSwitch: accountSwitch)
+        return (repository, accountSwitch)
+    }
+
+    private func loseTheSession() {
+        signIn()
+        authState.expireSession()
+        remote.storedSession = nil
+    }
+
+    func testAnotherAccountSignsInOnceTheUserAgreesToLoseTheLists() async throws {
+        loseTheSession()
+        remote.signInResult = .success(AuthRepositoryFakeRemote.session(user: AuthRepositoryFakeRemote.user(id: "user-2")))
+        let (repository, accountSwitch) = makeRepository(mayReplaceLists: true)
+
+        _ = try await repository.login(email: "bob@example.com", password: "secret1").get()
+
+        XCTAssertEqual(accountSwitch.asked, ["user-1"])
+        XCTAssertEqual(authState.authState, .authenticated(userId: "user-2"))
+    }
+
+    func testDecliningKeepsTheFirstAccountsListsAndLeavesNoSession() async throws {
+        loseTheSession()
+        remote.signInResult = .success(AuthRepositoryFakeRemote.session(user: AuthRepositoryFakeRemote.user(id: "user-2")))
+        let (repository, _) = makeRepository(mayReplaceLists: false)
+
+        let result = try await repository.login(email: "bob@example.com", password: "secret1")
+
+        XCTAssertEqual(result.failure, .unauthorized("Your lists are still here. Sign in with your last account to save them."))
+        XCTAssertEqual(authState.authState, .sessionExpired(userId: "user-1"))
+        XCTAssertNil(remote.storedSession)
+    }
+
+    func testTheSameAccountAndAFreshSignInAreNotAsked() async throws {
+        let (repository, accountSwitch) = makeRepository(mayReplaceLists: false)
+        _ = try await repository.login(email: "ann@example.com", password: "secret1").get()
+        authState.expireSession()
+
+        _ = try await repository.login(email: "ann@example.com", password: "secret1").get()
+
+        XCTAssertEqual(accountSwitch.asked, [])
+        XCTAssertEqual(authState.authState, .authenticated(userId: "user-1"))
+    }
+
     // MARK: - Delete account
 
     func testDeleteAccountCallsDeleteUserThenClearsEverythingLocally() async throws {
@@ -294,6 +352,21 @@ final class AuthRepositoryTests: XCTestCase {
 private extension Result {
     var failure: Failure? {
         if case .failure(let error) = self { error } else { nil }
+    }
+}
+
+private final class FixedAccountSwitch: AccountSwitchConfirming, @unchecked Sendable {
+    private let lock = NSLock()
+    private let mayReplaceLists: Bool
+    private var _asked: [String] = []
+
+    init(mayReplaceLists: Bool) { self.mayReplaceLists = mayReplaceLists }
+
+    var asked: [String] { lock.withLock { _asked } }
+
+    func mayReplaceLists(of accountId: String) async -> Bool {
+        lock.withLock { _asked.append(accountId) }
+        return mayReplaceLists
     }
 }
 

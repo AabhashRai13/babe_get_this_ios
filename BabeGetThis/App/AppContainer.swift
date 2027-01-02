@@ -242,6 +242,11 @@ final class AppContainer {
 
     // MARK: - Auth screens
 
+    @ObservationIgnored private(set) lazy var accountSwitchPrompt = AccountSwitchPrompt(
+        hasUnsyncedChanges: { [weak self] accountId in
+            await DeferredProfileSync { self?.syncEngine }.hasUnsyncedChanges(accountId: accountId)
+        })
+
     @ObservationIgnored private var cachedAuthRepository: SupabaseAuthRepository?
 
     /// Email, Google and Apple sign-in, all on the one shared `SupabaseClient`.
@@ -249,7 +254,7 @@ final class AppContainer {
         if let cachedAuthRepository { return cachedAuthRepository }
         let repository = SupabaseAuthRepository(
             remote: SupabaseAuthRemote(client: supabaseClient), authStateManager: authState,
-            networkMonitor: NetworkMonitor())
+            networkMonitor: NetworkMonitor(), accountSwitch: accountSwitchPrompt)
         cachedAuthRepository = repository
         return repository
     }
