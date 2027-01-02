@@ -40,9 +40,9 @@ protocol SharedListRemote: Sendable {
 
     func upsertItems(_ rows: [ItemRow]) async throws -> [ServerStamp]
 
-    /// When the server last wrote these lists. `insertList` can't return it: a new list is readable only
-    /// after the trigger has made its creator a member.
-    func fetchListStamps(ids: [String]) async throws -> [ServerStamp]
+    /// These lists as they are now. For what `insertList` can't return: a new list is readable only after
+    /// the trigger has made its creator a member.
+    func fetchLists(ids: [String]) async throws -> [ListRow]
 
     /// `sinceIso` nil = full pull (first join). Otherwise rows with updated_at >= since — gte, not gt:
     /// re-fetching the newest already-seen row is harmless (apply is idempotent) and closes the

@@ -345,6 +345,19 @@ final class SyncEnginePushTests: XCTestCase {
         XCTAssertEqual(item?.name, "Oat milk")
     }
 
+    func testARenameOnAnotherPhoneRightAfterTheFirstPushIsNotMissed() async throws {
+        try await listDao.insertList(listEntity(id: "new", shareCode: nil, updatedAt: 1_000, pendingSync: true, onServer: false))
+        remote.serverNow = "2026-08-01T10:00:00Z"
+        remote.renamedRightAfterInsert = "Renamed"
+        assertSuccess(try await engine.push())
+
+        remote.listRows = [ListRow(id: "new", name: "Renamed", updatedAt: "2026-08-01T10:00:00Z")]
+        assertSuccess(try await engine.catchUpAccount())
+
+        let list = try await listRaw("new")
+        XCTAssertEqual(list?.name, "Renamed")
+    }
+
     func testARowEditedDuringThePushKeepsItsOwnTimeAndStaysQueued() async throws {
         try await listDao.insertList(listEntity())
         try await itemDao.insertItem(itemEntity(updatedAt: 1_000, pendingSync: true))

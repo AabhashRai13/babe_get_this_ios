@@ -109,10 +109,10 @@ actor SyncEngine {
         let neverSentTombstones = Set(lists.filter { !$0.onServer && $0.deletedAt != nil }.map(\.id))
         let sendable = lists.filter { !neverSentTombstones.contains($0.id) }
         var upserts = sendable.filter(\.onServer)
-        var inserted: [String] = []
+        var inserted: [ShoppingListRecord] = []
         for list in sendable where !list.onServer {
             if try await remote.insertList(list.syncLocal.toRow(createdBy: userId)) {
-                inserted.append(list.id)
+                inserted.append(list)
             } else {
                 upserts.append(list)
             }
@@ -123,7 +123,7 @@ actor SyncEngine {
             listStamps += try await remote.upsertLists(upserts.map { $0.syncLocal.toRow(createdBy: userId) })
         }
         if !inserted.isEmpty {
-            listStamps += try await remote.fetchListStamps(ids: inserted)
+            listStamps += try await stamps(ofInserted: inserted)
         }
         // Guarded per-row clear: a row edited again mid-push keeps its
         // flag (updatedAt no longer matches) and re-pushes next kick. The
@@ -145,6 +145,17 @@ actor SyncEngine {
                 try await itemDao.markItemSynced(
                     id: item.id, updatedAt: item.updatedAt, serverUpdatedAt: itemStampMillis[item.id])
             }
+        }
+    }
+
+    // Only of the lists that still are what this phone sent. The account's other
+    // phone may have changed one since its INSERT, and that change must not
+    // look already applied here.
+    private func stamps(ofInserted lists: [ShoppingListRecord]) async throws -> [ServerStamp] {
+        let sentNames = Dictionary(lists.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        return try await remote.fetchLists(ids: lists.map(\.id)).compactMap { row in
+            guard let updatedAt = row.updatedAt, row.name == sentNames[row.id], row.deletedAt == nil else { return nil }
+            return ServerStamp(id: row.id, updatedAt: updatedAt)
         }
     }
 

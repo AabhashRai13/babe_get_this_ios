@@ -35,7 +35,7 @@ final class SharedListRemoteTests: XCTestCase {
             ("setShareCode", { _ = try await $0.setShareCode(listId: "list-1", code: "ABC234") }),
             ("upsertLists", { [list] in try await $0.upsertLists([list]) }),
             ("upsertItems", { [item] in try await $0.upsertItems([item]) }),
-            ("fetchListStamps", { _ = try await $0.fetchListStamps(ids: ["list-1"]) }),
+            ("fetchLists", { _ = try await $0.fetchLists(ids: ["list-1"]) }),
             ("fetchList", { _ = try await $0.fetchList(listId: "list-1", sinceIso: nil) }),
             ("fetchItems", { _ = try await $0.fetchItems(listId: "list-1", sinceIso: nil) }),
             ("fetchAccountItems", { _ = try await $0.fetchAccountItems(sinceIso: nil) }),
@@ -171,15 +171,14 @@ final class SharedListRemoteTests: XCTestCase {
         XCTAssertEqual(body.map { $0["id"] as? String }, ["list-1", "list-2"])
     }
 
-    func testFetchListStampsReadsOnlyTheStampsOfThoseLists() async throws {
-        SharedListURLStub.enqueue(.init(json: Self.stampJSON("list-1")))
+    func testFetchListsAsksForThoseListsOnly() async throws {
+        SharedListURLStub.enqueue(.init(json: #"[{"id":"list-1","name":"Groceries"}]"#))
 
-        let stamps = try await remote.fetchListStamps(ids: ["list-1", "list-2"])
+        let lists = try await remote.fetchLists(ids: ["list-1", "list-2"])
 
-        XCTAssertEqual(stamps.map(\.id), ["list-1"])
+        XCTAssertEqual(lists.map(\.id), ["list-1"])
         let request = try onlyRequest()
         XCTAssertEqual(request.path, "/rest/v1/lists")
-        XCTAssertEqual(request.query("select"), ["id,updated_at"])
         XCTAssertEqual(request.query("id"), ["in.(list-1,list-2)"])
     }
 

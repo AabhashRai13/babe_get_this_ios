@@ -45,8 +45,8 @@ final class SupabaseSharedListRemote: SharedListRemote {
         try await client.withLiveSession.from("items").upsert(rows).select(Self.stampColumns).execute().value
     }
 
-    func fetchListStamps(ids: [String]) async throws -> [ServerStamp] {
-        try await client.withLiveSession.from("lists").select(Self.stampColumns).in("id", values: ids).execute().value
+    func fetchLists(ids: [String]) async throws -> [ListRow] {
+        try await client.withLiveSession.from("lists").select().in("id", values: ids).execute().value
     }
 
     /// One row by primary key: never more than a page.

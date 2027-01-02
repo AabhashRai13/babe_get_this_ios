@@ -52,7 +52,7 @@ final class ShareTestRemote: SharedListRemote, @unchecked Sendable {
     func insertList(_ row: ListRow) async throws -> Bool { try await inner.insertList(row) }
     func upsertLists(_ rows: [ListRow]) async throws -> [ServerStamp] { try await inner.upsertLists(rows) }
     func upsertItems(_ rows: [ItemRow]) async throws -> [ServerStamp] { try await inner.upsertItems(rows) }
-    func fetchListStamps(ids: [String]) async throws -> [ServerStamp] { try await inner.fetchListStamps(ids: ids) }
+    func fetchLists(ids: [String]) async throws -> [ListRow] { try await inner.fetchLists(ids: ids) }
     func fetchList(listId: String, sinceIso: String?) async throws -> [ListRow] {
         try await inner.fetchList(listId: listId, sinceIso: sinceIso)
     }
