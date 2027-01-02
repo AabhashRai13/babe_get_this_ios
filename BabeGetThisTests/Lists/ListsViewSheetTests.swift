@@ -91,7 +91,7 @@ final class ListsViewSheetTests: XCTestCase {
 
     private var listsScreen: some View {
         NavigationStack {
-            ListsView(viewModel: viewModel, telemetryConsent: InMemoryTelemetryConsentStore(),
+            ListsView(viewModel: viewModel, settings: .forTests(consent: InMemoryTelemetryConsentStore()),
                       onOpenList: { [weak self] list in self?.recordOpening(list) })
         }
         .environment(AppContainer.preview)

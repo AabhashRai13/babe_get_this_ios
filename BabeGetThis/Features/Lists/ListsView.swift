@@ -4,9 +4,7 @@ import SwiftUI
 /// (Active only) and the lists grouped into date buckets.
 struct ListsView: View {
     @Bindable var viewModel: ListsViewModel
-    /// Handed to Settings: the container's `TelemetryConsent`, so a toggle applies at once (TEL-02).
-    let telemetryConsent: any TelemetryConsentStore
-    var purchaseHistory: () -> (any PurchaseHistoryClearing)? = { nil }
+    let settings: SettingsDependencies
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Builds the voice sheet's view model; nil where voice isn't wired (previews).
@@ -84,7 +82,7 @@ struct ListsView: View {
             }
         }
         .navigationDestination(isPresented: $viewModel.isSettingsPresented) {
-            SettingsView(consent: telemetryConsent, purchaseHistory: purchaseHistory())
+            SettingsView(dependencies: settings)
         }
         .overlay(alignment: .bottomTrailing) {
             // Android: the FAB shows on the Active tab only, and not over the empty state.
@@ -627,10 +625,10 @@ private struct EmptyListsView: View {
 #Preview("Lists") {
     NavigationStack {
         ListsView(viewModel: ListsViewModel(lists: ShoppingListSummary.samples),
-                  telemetryConsent: UserDefaultsTelemetryConsentStore())
+                  settings: AppContainer.preview.settingsDependencies)
     }
 }
 
 #Preview("Empty") {
-    NavigationStack { ListsView(viewModel: ListsViewModel(), telemetryConsent: UserDefaultsTelemetryConsentStore()) }
+    NavigationStack { ListsView(viewModel: ListsViewModel(), settings: AppContainer.preview.settingsDependencies) }
 }

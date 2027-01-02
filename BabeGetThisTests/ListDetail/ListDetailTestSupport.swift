@@ -125,3 +125,10 @@ func listDetailEventually(
         try? await Task.sleep(for: .milliseconds(10))
     }
 }
+
+extension ListDetailModels {
+    /// The container's models, with the one a test wants to control swapped in.
+    func with(items: ListDetailViewModel? = nil, shareLive: ShareLiveViewModel? = nil) -> ListDetailModels {
+        ListDetailModels(items: items ?? self.items, shareLive: shareLive ?? self.shareLive, gotThis: gotThis)
+    }
+}

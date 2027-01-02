@@ -81,6 +81,12 @@ struct ShoppingItemDao: Sendable {
         try db.execute(sql: "UPDATE shopping_items SET pickedUpAt = ? WHERE id = ?", arguments: [millis, itemId])
     }
 
+    static func untickedItems(_ db: Database, listId: String) throws -> [ListedItem] {
+        try Row.fetchAll(db, sql: """
+            SELECT id, name FROM shopping_items WHERE listId = ? AND isPickedUp = 0 AND deletedAt IS NULL
+            """, arguments: [listId]).map { ListedItem(id: $0["id"], name: $0["name"]) }
+    }
+
     /// The names still to be bought on one owner's lists (nil is the guest).
     static func uncheckedNames(_ db: Database, accountId: String?) throws -> [String] {
         try String.fetchAll(db, sql: """

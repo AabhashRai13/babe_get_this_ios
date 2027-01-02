@@ -21,8 +21,7 @@ struct RootView: View {
                 NavigationStack { WelcomeView() }
             case .lists:
                 NavigationStack(path: $navigation.path) {
-                    ListsView(viewModel: container.lists, telemetryConsent: container.telemetryConsent,
-                              purchaseHistory: { container.purchaseHistory },
+                    ListsView(viewModel: container.lists, settings: container.settingsDependencies,
                               makeVoiceViewModel: { container.makeVoiceCaptureViewModel() },
                               onOpenList: { navigation.open($0) })
                 }

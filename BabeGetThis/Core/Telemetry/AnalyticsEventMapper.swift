@@ -94,6 +94,21 @@ enum AnalyticsEventMapper {
         case .categoryCorrected(let fromCategoryId, let toCategoryId):
             ev("category_corrected",
                text: ["from_category": categoryLabel(fromCategoryId), "to_category": categoryLabel(toCategoryId)])
+
+        // Got This
+        case .gotThisHintShown(let source, let daysAgo, let holdout):
+            ev("got_this_hint_shown",
+               text: ["source": source.rawValue, "days_ago": Buckets.daysAgo(daysAgo), "holdout": String(holdout)])
+        case .gotThisHintOutcome(let outcome, let holdout):
+            ev("got_this_hint_outcome", text: ["outcome": outcome.rawValue, "holdout": String(holdout)])
+        case .gotThisUsualsShown(let count, let holdout):
+            ev("got_this_usuals_shown", text: ["count": Buckets.count(count), "holdout": String(holdout)])
+        case .gotThisUsualAdded:
+            ev("got_this_usual_added")
+        case .gotThisPredictionScored(let errorDays):
+            ev("got_this_prediction_scored", text: ["error_days": Buckets.errorDays(errorDays)])
+        case .gotThisReminderOpened:
+            ev("got_this_reminder_opened")
         }
     }
 

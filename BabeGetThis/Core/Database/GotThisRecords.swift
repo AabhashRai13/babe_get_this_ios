@@ -59,3 +59,10 @@ struct HintImpressionRecord: Codable, Equatable, Sendable, FetchableRecord, Pers
     var shownAt: Int64
     var holdout: Bool
 }
+
+extension HistoryPurchase {
+    init(_ purchase: PurchaseRecord) {
+        self.init(name: purchase.name, itemKey: purchase.itemKey, categoryId: purchase.categoryId,
+                  boughtAt: purchase.boughtAt)
+    }
+}

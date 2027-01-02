@@ -15,7 +15,7 @@ struct BabeGetThisApp: App {
         }
         // Coming back to the foreground kicks a push + catch-up (TRIG-02).
         .onChange(of: scenePhase, initial: true) { _, phase in
-            container.syncTrigger.scenePhaseChanged(phase)
+            container.scenePhaseChanged(phase)
         }
     }
 }

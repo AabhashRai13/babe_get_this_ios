@@ -25,6 +25,28 @@ enum SampleListSeeder {
         }
     }
 
+    /// Past purchases that give Sunday Roast a hint and every list a full row of suggestions.
+    static func seedPurchases(_ database: AppDatabase) throws {
+        let now = Int64((Date().timeIntervalSince1970 * 1000).rounded())
+        try database.writer.write { db in
+            for purchase in purchases(now: now) { try purchase.insert(db) }
+        }
+    }
+
+    private static func purchases(now: Int64) -> [PurchaseRecord] {
+        let boughtThreeDaysAgo = [(name: "Double cream", categoryId: "cat-dairy-eggs", daysAgo: [3])]
+        let boughtWeekly = ["Eggs", "Milk", "Bananas", "Yoghurt", "Coffee beans", "Dishwasher tablets", "Rice", "Butter"]
+            .map { (name: $0, categoryId: "cat-other", daysAgo: [22, 15, 8]) }
+        return (boughtThreeDaysAgo + boughtWeekly).flatMap { item in
+            item.daysAgo.map { daysAgo in
+                let id = "sample-\(item.name)-\(daysAgo)"
+                return PurchaseRecord(
+                    id: id, tickId: id, accountId: nil, sourceItemId: id, name: item.name, itemKey: ItemKey.of(item.name),
+                    categoryId: item.categoryId, boughtAt: now - Int64(daysAgo) * GotThisDays.dayMillis)
+            }
+        }
+    }
+
     private static func items(for list: ShoppingListSummary) -> [ShoppingItem] {
         if list.id == ShoppingItem.sundayRoastListId { return ShoppingItem.sundayRoast }
         return (0..<list.totalItems).map { index in

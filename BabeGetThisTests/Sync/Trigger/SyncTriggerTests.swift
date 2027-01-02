@@ -106,6 +106,20 @@ final class SyncTriggerTests: XCTestCase {
         XCTAssertEqual(engine.catchUpAccountCount, 2)
     }
 
+    func testAfterSyncRunsOnceTheCatchUpIsDone() async {
+        let engine = engine!
+        let catchUpsSeen = TriggerResolveCounter()
+        let trigger = SyncTrigger(engine: { engine }, launcher: tasks, afterSync: {
+            if engine.catchUpAccountCount == 1 { catchUpsSeen.hit() }
+        })
+        trigger.pushSoon()
+        await tasks.drain()
+        XCTAssertEqual(catchUpsSeen.count, 0, "a push alone is not a sync")
+        trigger.syncNow()
+        await tasks.drain()
+        XCTAssertEqual(catchUpsSeen.count, 1)
+    }
+
     func testNoEngineMeansNoKickReachesAnything() async {
         // Test containers and -sampleData: sync is off, so a kick has nowhere to go and
         // never builds the engine.

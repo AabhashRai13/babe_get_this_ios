@@ -17,7 +17,8 @@ extension ShoppingItemRepository: ListDetailItemsSource {}
 
 /// State of the list detail screen (Android `ShoppingItemsViewModel`): the list's items,
 /// observed live from the database, and the writes that go through the item repository.
-/// iOS v1 leaves out Android's lock, reminder and Got This parts; sharing lives in `ShareLiveViewModel`.
+/// iOS leaves out Android's lock and reminder parts; sharing lives in `ShareLiveViewModel`, and what Got This
+/// shows in `GotThisViewModel`.
 @MainActor
 @Observable
 final class ListDetailViewModel {
@@ -30,6 +31,7 @@ final class ListDetailViewModel {
     private let haptics: any HapticPlaying
     private let analytics: any ListDetailAnalytics
     private let clock: any Clock<Duration>
+    private let hintOutcomes: any HintOutcomeRecording
     @ObservationIgnored private(set) lazy var ticks = makeTicks()
 
     /// The latest rows from the database, and the screen state derived from them once per emission.
@@ -49,12 +51,14 @@ final class ListDetailViewModel {
     @ObservationIgnored private var wasAllDone: Bool?
 
     init(listId: String, source: any ListDetailItemsSource, analytics: any ListDetailAnalytics,
-         haptics: any HapticPlaying = SystemHapticPlayer(), clock: any Clock<Duration> = ContinuousClock()) {
+         haptics: any HapticPlaying = SystemHapticPlayer(), clock: any Clock<Duration> = ContinuousClock(),
+         hintOutcomes: any HintOutcomeRecording = NoHintOutcomes()) {
         self.listId = listId
         self.source = source
         self.analytics = analytics
         self.haptics = haptics
         self.clock = clock
+        self.hintOutcomes = hintOutcomes
     }
 
     // MARK: Derived state
@@ -149,12 +153,16 @@ final class ListDetailViewModel {
     private func makeTicks() -> TickWrites {
         TickWrites(
             clock: clock,
-            write: { [weak self, source, analytics, listId] itemId, isPickedUp in
+            write: { [weak self, source, analytics, hintOutcomes, listId] itemId, isPickedUp in
+                var tick: TickResult?
                 let saved = await Self.attempt(
                     { try await source.togglePickedUp(itemId: itemId, isPickedUp: isPickedUp) },
+                    onSuccess: { tick = $0 },
                     onFailure: { self?.errorMessage = $0 })
-                if saved { analytics.itemToggled(inList: listId, isPickedUp: isPickedUp) }
-                return saved
+                guard saved else { return false }
+                analytics.itemToggled(inList: listId, isPickedUp: isPickedUp)
+                if isPickedUp { await hintOutcomes.itemTicked(itemId, tick) }
+                return true
             },
             onMomentEnded: { [weak self] _ in self?.rebuildContent() })
     }
@@ -172,6 +180,7 @@ final class ListDetailViewModel {
         let item = storedItems.first { $0.id == id }
         dropTick(of: id)
         guard await run({ try await source.deleteItem(itemId: id) }) else { return }
+        await hintOutcomes.itemDeleted(id)
         // Only offer Undo when there is something to restore.
         guard let item else { return }
         pendingUndo = item
@@ -208,6 +217,16 @@ final class ListDetailViewModel {
                 note: note.isEmpty ? nil : note)
         }
         if saved { analytics.itemAdded(toList: listId, categoryId: draft.categoryId) }
+        return saved
+    }
+
+    /// Adds something usually bought, as it was last bought.
+    func addUsual(_ item: UsualItem) async -> Bool {
+        let saved = await run {
+            try await source.addItem(listId: listId, name: item.name, quantity: "1", categoryId: item.categoryId,
+                                     shop: nil, note: nil)
+        }
+        if saved { analytics.itemAdded(toList: listId, categoryId: item.categoryId) }
         return saved
     }
 
@@ -251,10 +270,13 @@ final class ListDetailViewModel {
     }
 
     private static func attempt<T>(_ write: () async throws -> Result<T, AppError>,
+                                   onSuccess: (T) -> Void = { _ in },
                                    onFailure: (String) -> Void) async -> Bool {
         do {
             switch try await write() {
-            case .success: return true
+            case .success(let value):
+                onSuccess(value)
+                return true
             case .failure(let error):
                 onFailure(error.message)
                 return false

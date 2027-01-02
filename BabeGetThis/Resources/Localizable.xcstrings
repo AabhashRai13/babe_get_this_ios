@@ -1146,6 +1146,196 @@
         }
       }
     },
+    "got_this_bought_days_ago" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bought %lld day ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Bought %lld days ago"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "got_this_bought_today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bought today"
+          }
+        }
+      }
+    },
+    "got_this_bought_yesterday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bought yesterday"
+          }
+        }
+      }
+    },
+    "got_this_heads_up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get a weekly heads-up"
+          }
+        }
+      }
+    },
+    "got_this_hint_mute" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don't remind me about this"
+          }
+        }
+      }
+    },
+    "got_this_hint_remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove from list"
+          }
+        }
+      }
+    },
+    "got_this_notification_more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@, %3$@ and %4$lld more are usually bought around now."
+          }
+        }
+      }
+    },
+    "got_this_notification_one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is usually bought around now."
+          }
+        }
+      }
+    },
+    "got_this_notification_three" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@ and %3$@ are usually bought around now."
+          }
+        }
+      }
+    },
+    "got_this_notification_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running low?"
+          }
+        }
+      }
+    },
+    "got_this_notification_two" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$@ are usually bought around now."
+          }
+        }
+      }
+    },
+    "got_this_usual_add" : {
+      "comment" : "iOS only. What VoiceOver reads for a suggestion chip, \"+ Eggs\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %1$@"
+          }
+        }
+      }
+    },
+    "got_this_usuals_more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "+%lld"
+          }
+        }
+      }
+    },
+    "got_this_usuals_not_now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "got_this_usuals_show_more" : {
+      "comment" : "iOS only. What VoiceOver reads for got_this_usuals_more.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show %1$lld more"
+          }
+        }
+      }
+    },
+    "got_this_usuals_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usually bought around now"
+          }
+        }
+      }
+    },
     "greeting_afternoon" : {
       "comment" : "Greeting card title from noon to 5 pm.",
       "extractionState" : "manual",
@@ -1686,7 +1876,7 @@
       }
     },
     "settings_clear_history_title" : {
-      "comment" : "iOS only key; Android's settings_got_this_clear_title is in a group iOS leaves out.",
+      "comment" : "iOS has this text under a key of its own; Android's is settings_got_this_clear_title.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -1715,6 +1905,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crash reports"
+          }
+        }
+      }
+    },
+    "settings_got_this_hints_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show when an item on your list was bought recently"
+          }
+        }
+      }
+    },
+    "settings_got_this_hints_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bought-recently hints"
+          }
+        }
+      }
+    },
+    "settings_got_this_running_low_blocked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off for this app"
+          }
+        }
+      }
+    },
+    "settings_got_this_running_low_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suggest things you usually buy, with one heads-up a week"
+          }
+        }
+      }
+    },
+    "settings_got_this_running_low_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running-low reminders"
+          }
+        }
+      }
+    },
+    "settings_got_this_section" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got This"
           }
         }
       }

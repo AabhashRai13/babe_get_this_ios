@@ -32,7 +32,26 @@ final class AnalyticsEventMapperTests: XCTestCase {
         .listCompleted(itemCount: 7),
         .categoryAutoAssigned(categoryId: "cat-dairy-eggs"),
         .categoryCorrected(fromCategoryId: "cat-dairy-eggs", toCategoryId: "cat-frozen-foods"),
+        .gotThisHintShown(source: .regular, daysAgo: 2, holdout: false),
+        .gotThisHintOutcome(.removed, holdout: false),
+        .gotThisUsualsShown(count: 3, holdout: true),
+        .gotThisUsualAdded,
+        .gotThisPredictionScored(errorDays: 0),
+        .gotThisReminderOpened,
     ]
+
+    func testGotThisEventsCarryBucketsAndTheHoldout() {
+        XCTAssertEqual(AnalyticsEventMapper.map(.gotThisHintShown(source: .category, daysAgo: 3, holdout: true)),
+                       MappedEvent(name: "got_this_hint_shown", text: ["source": "category", "days_ago": "2-3", "holdout": "true"]))
+        XCTAssertEqual(AnalyticsEventMapper.map(.gotThisHintOutcome(.ticked, holdout: false)),
+                       MappedEvent(name: "got_this_hint_outcome", text: ["outcome": "ticked", "holdout": "false"]))
+        XCTAssertEqual(AnalyticsEventMapper.map(.gotThisUsualsShown(count: 4, holdout: true)),
+                       MappedEvent(name: "got_this_usuals_shown", text: ["count": "2-5", "holdout": "true"]))
+        XCTAssertEqual(AnalyticsEventMapper.map(.gotThisPredictionScored(errorDays: -4)),
+                       MappedEvent(name: "got_this_prediction_scored", text: ["error_days": "-7..-3"]))
+        XCTAssertEqual(AnalyticsEventMapper.map(.gotThisUsualAdded), MappedEvent(name: "got_this_usual_added"))
+        XCTAssertEqual(AnalyticsEventMapper.map(.gotThisReminderOpened), MappedEvent(name: "got_this_reminder_opened"))
+    }
 
     func testTheSampleCoversEveryEventInTheCatalog() {
         XCTAssertEqual(
