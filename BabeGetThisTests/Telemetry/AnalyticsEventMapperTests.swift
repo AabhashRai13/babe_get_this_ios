@@ -1,8 +1,8 @@
 import XCTest
 @testable import BabeGetThis
 
-/// Port of Android's AnalyticsEventMapperTest, minus the 2 reminder and 4 Got This cases
-/// (both features are out of iOS v1, and so are their events). Mostly whole-catalog checks:
+/// Port of Android's AnalyticsEventMapperTest, minus the shopping-reminder events and the Got This
+/// events of Android's daily job, which iOS does not have. Mostly whole-catalog checks:
 /// a wrong mapping uploads fine and is only noticed weeks later.
 final class AnalyticsEventMapperTests: XCTestCase {
 
