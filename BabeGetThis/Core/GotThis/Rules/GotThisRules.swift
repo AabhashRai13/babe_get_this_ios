@@ -1,9 +1,7 @@
 /// Every threshold of Got This, with Android's values (`GotThisRules.kt`). Tuned from telemetry.
 enum GotThisRules {
-    private static let hourMillis: Int64 = 3_600_000
-
     // MARK: Ticks
-    static let undoWindowMillis = 2 * hourMillis
+    static let undoWindowMillis = 2 * GotThisDays.hourMillis
     private static let maxNameLength = 500
 
     /// The server turns down longer names, counted in code points.
@@ -30,7 +28,7 @@ enum GotThisRules {
     static let muteDays = 60
     static let muteAfterKept = 2
     static let maxChips = 6
-    static let notNowMillis = 24 * hourMillis
+    static let notNowMillis = 24 * GotThisDays.hourMillis
     static let impressionLifetimeMillis = 30 * GotThisDays.dayMillis
     static let holdoutPercent = 10
 

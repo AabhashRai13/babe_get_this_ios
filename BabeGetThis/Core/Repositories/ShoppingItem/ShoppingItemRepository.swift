@@ -27,7 +27,7 @@ struct ShoppingItemRepository: Sendable {
         self.listDao = listDao
         self.syncKicker = syncKicker
         self.safeCall = safeCall
-        ticks = TickStore(writer: itemDao.writer, now: Self.nowMillis)
+        ticks = TickStore(writer: itemDao.writer, now: Date.nowMillis)
     }
 
     private func isSynced(_ listId: String) async throws -> Bool {
@@ -119,7 +119,7 @@ struct ShoppingItemRepository: Sendable {
         note: String? = nil
     ) async throws -> Result<String, AppError> {
         try await safeCall {
-            let now = Self.nowMillis()
+            let now = Date.nowMillis()
             let id = UUID().uuidString.lowercased()
             // Validated here, not only in the dialog: this is the trust boundary, and
             // voice-transcribed drafts reach the same table without a dialog.
@@ -140,7 +140,7 @@ struct ShoppingItemRepository: Sendable {
     func updateItem(_ item: StoredShoppingItem) async throws -> Result<Void, AppError> {
         try await safeCall {
             var updated = item
-            updated.updatedAt = Self.nowMillis()
+            updated.updatedAt = Date.nowMillis()
             let synced = try await isSynced(item.listId)
             var record = updated.toRecord()
             record.pendingSync = synced
@@ -163,7 +163,7 @@ struct ShoppingItemRepository: Sendable {
             let listId = try await itemDao.itemRaw(id: itemId)?.listId
             if let listId, try await isSynced(listId) {
                 // Tombstone, not DELETE: the deletion itself must sync.
-                try await itemDao.softDeleteItem(id: itemId, now: Self.nowMillis())
+                try await itemDao.softDeleteItem(id: itemId, now: Date.nowMillis())
                 syncKicker.pushSoon()
             } else {
                 try await itemDao.deleteItem(id: itemId)
@@ -193,9 +193,5 @@ struct ShoppingItemRepository: Sendable {
             throw AppErrorException(.validation(String(localized: .errorItemNameEmpty)))
         }
         return trimmed
-    }
-
-    @Sendable private static func nowMillis() -> Int64 {
-        Int64((Date().timeIntervalSince1970 * 1000).rounded())
     }
 }

@@ -25,7 +25,7 @@ final class GotThisScreenTests: XCTestCase {
     }
 
     private func bought(_ name: String, daysAgo: Int...) -> [PurchaseRecord] {
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        let now = Date.nowMillis()
         return daysAgo.map {
             TestData.purchase("\(name)-\($0)", accountId: nil, itemKey: ItemKey.of(name), name: name,
                               categoryId: "cat-dairy-eggs", boughtAt: now - Int64($0) * GotThisTestTime.day)

@@ -240,7 +240,7 @@ final class AppContainer {
             prefs: gotThisPrefs, analytics: analytics, notifications: notifications,
             onHeadsUpAllowed: { [runningLow] in await runningLow.refresh(.allowed) },
             addItem: { await items.addUsual($0) },
-            now: Self.nowMillis, zone: { .current })
+            now: Date.nowMillis, zone: { .current })
         return ListDetailModels(items: items, shareLive: shareLive, gotThis: gotThis)
     }
 
@@ -275,7 +275,7 @@ final class AppContainer {
         let syncPoints = PrefsSyncPointStore()
         let gotThis = GotThisSync(
             database: database, remote: gotThisRemote, prefs: gotThisPrefs,
-            syncPoints: syncPoints, backfill: gotThisBackfill, now: Self.nowMillis)
+            syncPoints: syncPoints, backfill: gotThisBackfill, now: Date.nowMillis)
         let engine = SyncEngine(
             listDao: database.lists, itemDao: database.items, remote: sharedListRemote,
             syncPoints: syncPoints, ownership: ownership, gotThis: gotThis,
@@ -285,11 +285,7 @@ final class AppContainer {
     }
 
     private var gotThisBackfill: GotThisBackfill {
-        GotThisBackfill(database: database, prefs: gotThisPrefs, now: Self.nowMillis)
-    }
-
-    @Sendable nonisolated private static func nowMillis() -> Int64 {
-        Int64((Date().timeIntervalSince1970 * 1000).rounded())
+        GotThisBackfill(database: database, prefs: gotThisPrefs, now: Date.nowMillis)
     }
 
     var shareRepository: ShareRepository {
@@ -305,12 +301,12 @@ final class AppContainer {
 
     private var gotThisRepository: GotThisRepository {
         GotThisRepository(database: database, prefs: gotThisPrefs, syncKicker: syncTrigger, safeCall: safeCall,
-                          now: Self.nowMillis)
+                          now: Date.nowMillis)
     }
 
     private var hintTracker: HintTracker {
         HintTracker(writer: database.writer, analytics: analytics, switches: gotThisSwitches, prefs: gotThisPrefs,
-                    safeCall: safeCall, now: Self.nowMillis, zone: { .current })
+                    safeCall: safeCall, now: Date.nowMillis, zone: { .current })
     }
 
     var settingsDependencies: SettingsDependencies {
@@ -327,7 +323,7 @@ final class AppContainer {
         repository: gotThisRepository, prefs: gotThisPrefs, switches: gotThisSwitches, notifications: notifications,
         remote: { [weak self] in await self?.gotThisRemote },
         ownerId: { [authState] in authState.dataOwnerId },
-        liveSessionUserId: { [authState] in authState.liveSessionUserId }, now: Self.nowMillis, zone: { .current })
+        liveSessionUserId: { [authState] in authState.liveSessionUserId }, now: Date.nowMillis, zone: { .current })
 
     private var gotThisRemote: any GotThisRemote { SupabaseGotThisRemote(client: supabaseClient) }
 

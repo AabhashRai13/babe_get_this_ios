@@ -7,7 +7,7 @@ import GRDB
 /// placeholder items, the first `pickedUpItems` of them picked up.
 enum SampleListSeeder {
     static func seed(_ database: AppDatabase, lists: [ShoppingListSummary] = ShoppingListSummary.samples) throws {
-        let now = Int64((Date().timeIntervalSince1970 * 1000).rounded())
+        let now = Date.nowMillis()
         try database.writer.write { db in
             for (offset, list) in lists.enumerated() {
                 // A millisecond apart, so `createdAt DESC` keeps the samples' order.
@@ -27,7 +27,7 @@ enum SampleListSeeder {
 
     /// Past purchases that give Sunday Roast a hint and every list a full row of suggestions.
     static func seedPurchases(_ database: AppDatabase) throws {
-        let now = Int64((Date().timeIntervalSince1970 * 1000).rounded())
+        let now = Date.nowMillis()
         try database.writer.write { db in
             for purchase in purchases(now: now) { try purchase.insert(db) }
         }

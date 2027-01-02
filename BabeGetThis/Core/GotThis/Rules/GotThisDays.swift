@@ -3,7 +3,7 @@ import Foundation
 /// Calendar-day arithmetic on epoch days (days since 1970-01-01 in a time zone).
 enum GotThisDays {
     static let dayMillis: Int64 = 86_400_000
-    private static let hourMillis: Int64 = 3_600_000
+    static let hourMillis: Int64 = 3_600_000
     private static let thursday = 4
 
     static func epochDay(_ millis: Int64, in zone: TimeZone) -> Int {
