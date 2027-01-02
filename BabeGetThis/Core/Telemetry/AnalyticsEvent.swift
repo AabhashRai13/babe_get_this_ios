@@ -6,7 +6,8 @@ import Foundation
 /// compile error, the mapper's `switch` is exhaustive, and this file answers "what does the app
 /// track?". GA4's name-and-params shape lives only in `AnalyticsEventMapper`.
 ///
-/// iOS v1 leaves out Android's reminder and Got This events (both features are out of v1).
+/// Android's shopping-reminder events are left out with that feature, and so are the Got This events that
+/// come from its daily job.
 ///
 /// PRIVACY: parameters are bounded enums, bucketed numbers and ids from our own fixed taxonomy.
 /// There is no untyped map, so free text has no way in.
@@ -53,6 +54,15 @@ enum AnalyticsEvent: Equatable, Sendable {
     case categoryAutoAssigned(categoryId: String?)
     case categoryCorrected(fromCategoryId: String?, toCategoryId: String?)
 
+    // MARK: Got This. `holdout`: the person is in the comparison group and saw nothing.
+    case gotThisHintShown(source: HintSource, daysAgo: Int, holdout: Bool)
+    case gotThisHintOutcome(HintOutcome, holdout: Bool)
+    case gotThisUsualsShown(count: Int, holdout: Bool)
+    case gotThisUsualAdded
+    /// Days between the day an item was expected to be bought again and the day it was; positive is late.
+    case gotThisPredictionScored(errorDays: Int)
+    case gotThisReminderOpened
+
     /// One value per case, so tests can check that a sample covers the whole catalog
     /// (Android uses `sealedSubclasses`). The switch is exhaustive, so a new case won't build
     /// until it is added here.
@@ -62,7 +72,9 @@ enum AnalyticsEvent: Equatable, Sendable {
              voiceItemsSaved, shareCodeCreated, shareCodeShared, shareJoinAttempted,
              shareJoinSucceeded, shareJoinFailed, sharedListFirstEditByJoiner, welcomeChoiceMade,
              accountRegistered, accountLoggedIn, firstItemAdded, firstListCompleted, itemAdded,
-             itemCheckedOff, listCompleted, categoryAutoAssigned, categoryCorrected
+             itemCheckedOff, listCompleted, categoryAutoAssigned, categoryCorrected,
+             gotThisHintShown, gotThisHintOutcome, gotThisUsualsShown, gotThisUsualAdded,
+             gotThisPredictionScored, gotThisReminderOpened
     }
 
     var kind: Kind {
@@ -91,8 +103,21 @@ enum AnalyticsEvent: Equatable, Sendable {
         case .listCompleted: .listCompleted
         case .categoryAutoAssigned: .categoryAutoAssigned
         case .categoryCorrected: .categoryCorrected
+        case .gotThisHintShown: .gotThisHintShown
+        case .gotThisHintOutcome: .gotThisHintOutcome
+        case .gotThisUsualsShown: .gotThisUsualsShown
+        case .gotThisUsualAdded: .gotThisUsualAdded
+        case .gotThisPredictionScored: .gotThisPredictionScored
+        case .gotThisReminderOpened: .gotThisReminderOpened
         }
     }
+}
+
+/// What the person did with an item that had a "Bought 3 days ago" hint.
+enum HintOutcome: String, CaseIterable, Sendable {
+    case removed
+    case ticked
+    case muted
 }
 
 /// How an item got into the list. The voice bet is measured by the ratio between these two.

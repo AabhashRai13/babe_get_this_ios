@@ -139,7 +139,7 @@ final class ListDetailHeaderTests: XCTestCase {
         let summary = ShoppingListSummary(id: "unread", name: listName, totalItems: 0, pickedUpItems: 0, createdAt: .now)
         let screen = ListDetailScreen(
             list: summary,
-            models: ListDetailModels(items: items, shareLive: container.makeListDetailModels(forList: "unread").shareLive),
+            models: container.makeListDetailModels(forList: "unread").with(items: items),
             authState: { .loading }, makeVoiceViewModel: { container.makeVoiceCaptureViewModel() },
             leaveCleaner: container.listRepository)
         app = try await AppHost(hosting: NavigationStack { screen }.environment(container))

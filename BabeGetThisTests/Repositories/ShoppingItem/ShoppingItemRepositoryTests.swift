@@ -1,8 +1,7 @@
 import XCTest
 @testable import BabeGetThis
 
-/// Port of Android's ShoppingItemRepositorySharedTest minus the Got This cases (tick time,
-/// TickResult, purchase records) and reminder assertions, which are out of iOS v1.
+/// Port of Android's ShoppingItemRepositorySharedTest minus the reminder assertions, which are out of iOS v1.
 /// Item writes on account lists: dirty flags, soft delete, undo revival, push kicks.
 final class ShoppingItemRepositoryTests: XCTestCase {
     private var db: AppDatabase!
@@ -231,6 +230,48 @@ final class ShoppingItemRepositoryTests: XCTestCase {
         let stored = try await row(id)
         XCTAssertEqual(stored.quantity, "2")
         XCTAssertTrue(stored.isPickedUp)
+    }
+
+    func testEditingATickedItemKeepsItsTickTime() async throws {
+        try await seedList()
+        let id = try await addMilk()
+        _ = try await repository.togglePickedUp(itemId: id, isPickedUp: true)
+        let tickedAt = try await row(id).pickedUpAt
+
+        let item = try await domainItem()
+        _ = try await repository.updateItem(item.with { $0.quantity = "2" })
+
+        let stored = try await row(id)
+        XCTAssertNotNil(tickedAt)
+        XCTAssertEqual(stored.pickedUpAt, tickedAt)
+    }
+
+    func testUndoingADeleteKeepsTheTickTime() async throws {
+        try await seedList()
+        let id = try await addMilk()
+        _ = try await repository.togglePickedUp(itemId: id, isPickedUp: true)
+        let tickedAt = try await row(id).pickedUpAt
+        let item = try await domainItem()
+        _ = try await repository.deleteItem(itemId: id)
+
+        _ = try await repository.restoreItem(item)
+
+        let stored = try await row(id)
+        XCTAssertNotNil(tickedAt)
+        XCTAssertEqual(stored.pickedUpAt, tickedAt)
+    }
+
+    func testARepeatedTickDoesNotKickASync() async throws {
+        try await seedList()
+        let id = try await addMilk()
+        let first = try data(try await repository.togglePickedUp(itemId: id, isPickedUp: true))
+        kicks = 0
+
+        let second = try data(try await repository.togglePickedUp(itemId: id, isPickedUp: true))
+
+        XCTAssertEqual(first?.changed, true)
+        XCTAssertEqual(second?.changed, false)
+        XCTAssertEqual(kicks, 0)
     }
 
     func testItemsStreamResolvesCategoryNames() async throws {

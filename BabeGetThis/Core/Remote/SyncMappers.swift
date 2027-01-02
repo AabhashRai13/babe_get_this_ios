@@ -188,7 +188,6 @@ extension LocalListRecord {
 }
 
 extension LocalItemRecord {
-    /// Never carries `picked_up_at`: iOS v1 acts as a pre-Got-This client.
     func toRow() -> ItemRow {
         ItemRow(
             id: id,
@@ -199,7 +198,8 @@ extension LocalItemRecord {
             categoryId: categoryId,
             shop: shop,
             note: note,
-            deletedAt: deletedAt?.millisToIso()
+            deletedAt: deletedAt?.millisToIso(),
+            pickedUpAt: pickedUpAt?.millisToIso()
         )
     }
 }
@@ -249,7 +249,14 @@ extension ItemRow {
             createdAt: local?.createdAt ?? serverMs,
             updatedAt: serverMs,
             deletedAt: try deletedAt?.isoToMillis(),
-            pendingSync: false
+            pendingSync: false,
+            pickedUpAt: try ownTickTime(local) ?? pickedUpAt?.isoToMillis()
         )
+    }
+
+    /// The server keeps the later of two members' ticks. An untick here must undo this phone's own.
+    private func ownTickTime(_ local: LocalItemRecord?) -> Int64? {
+        guard isPickedUp, let local, local.isPickedUp else { return nil }
+        return local.pickedUpAt
     }
 }

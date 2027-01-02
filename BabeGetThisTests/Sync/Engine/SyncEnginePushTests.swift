@@ -36,8 +36,8 @@ final class SyncEnginePushTests: XCTestCase {
         ownership = FakeListOwnershipStore()
         userId = SyncTestUserId("user-1")
         let userId = userId!
-        engine = SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: syncPoints, ownership: ownership,
+        engine = SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: syncPoints, ownership: ownership,
             currentUserId: { userId.value }, safeCall: SafeCall(reporter: SilentAppErrorReporter()))
     }
 
@@ -363,7 +363,10 @@ final class SyncEnginePushTests: XCTestCase {
         try await itemDao.insertItem(itemEntity(updatedAt: 1_000, pendingSync: true))
         remote.serverNow = "2026-08-01T10:00:00Z"
         remote.onUpsertItems = { [itemDao] in
-            try await itemDao.setPickedUp(itemId: "item-1", isPickedUp: true, updatedAt: 2_000, pendingSync: true)
+            try await itemDao.writer.write { db in
+                try ShoppingItemDao.setPickedUp(
+                    db, itemId: "item-1", isPickedUp: true, pickedUpAt: 2_000, updatedAt: 2_000, pendingSync: true)
+            }
         }
 
         assertSuccess(try await engine.push())

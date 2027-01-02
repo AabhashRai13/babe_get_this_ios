@@ -23,7 +23,7 @@ extension ShoppingItemRecord {
         LocalItemRecord(
             id: id, listId: listId, name: name, quantity: quantity, isPickedUp: isPickedUp,
             categoryId: categoryId, shop: shop, note: note, createdAt: createdAt, updatedAt: updatedAt,
-            deletedAt: deletedAt, pendingSync: pendingSync)
+            deletedAt: deletedAt, pendingSync: pendingSync, pickedUpAt: pickedUpAt)
     }
 
     init(syncLocal local: LocalItemRecord) {
@@ -31,6 +31,6 @@ extension ShoppingItemRecord {
             id: local.id, listId: local.listId, name: local.name, quantity: local.quantity,
             isPickedUp: local.isPickedUp, categoryId: local.categoryId, shop: local.shop, note: local.note,
             createdAt: local.createdAt, updatedAt: local.updatedAt, deletedAt: local.deletedAt,
-            pendingSync: local.pendingSync)
+            pendingSync: local.pendingSync, pickedUpAt: local.pickedUpAt)
     }
 }

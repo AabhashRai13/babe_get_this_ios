@@ -38,8 +38,8 @@ final class SyncEngineEvictionTests: XCTestCase {
         ownership = FakeListOwnershipStore()
         userId = SyncTestUserId("user-1")
         let userId = userId!
-        engine = SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: syncPoints, ownership: ownership,
+        engine = SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: syncPoints, ownership: ownership,
             currentUserId: { userId.value }, safeCall: SafeCall(reporter: SilentAppErrorReporter()))
     }
 

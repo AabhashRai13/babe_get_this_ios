@@ -36,4 +36,5 @@ struct LocalItemRecord: Equatable, Sendable {
     var updatedAt: Int64
     var deletedAt: Int64? = nil
     var pendingSync: Bool = false
+    var pickedUpAt: Int64? = nil
 }

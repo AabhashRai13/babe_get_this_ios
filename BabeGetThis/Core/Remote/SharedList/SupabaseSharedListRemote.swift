@@ -57,7 +57,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
     }
 
     func fetchItems(listId: String, sinceIso: String?) async throws -> [ItemRow] {
-        try await fetchAllPaged("items", cursorOf: Self.cursor) { query in
+        try await client.fetchAllPaged("items", cursorOf: Self.cursor) { query in
             let query = query.eq("list_id", value: listId)
             guard let sinceIso else { return query }
             return query.gte("updated_at", value: sinceIso)
@@ -65,14 +65,14 @@ final class SupabaseSharedListRemote: SharedListRemote {
     }
 
     func fetchAccountItems(sinceIso: String?) async throws -> [ItemRow] {
-        try await fetchAllPaged("items", cursorOf: Self.cursor) { query in
+        try await client.fetchAllPaged("items", cursorOf: Self.cursor) { query in
             guard let sinceIso else { return query }
             return query.gte("updated_at", value: sinceIso)
         }
     }
 
     func fetchAllLists() async throws -> [ListRow] {
-        try await fetchAllPaged("lists", cursorOf: Self.cursor) { $0 }
+        try await client.fetchAllPaged("lists", cursorOf: Self.cursor) { $0 }
     }
 
     func joinListByCode(_ code: String) async throws -> String? {
@@ -202,22 +202,5 @@ final class SupabaseSharedListRemote: SharedListRemote {
 
     private static func cursor(_ row: ItemRow) -> SharedListPageCursor {
         SharedListPageCursor(updatedAt: row.updatedAt, id: row.id)
-    }
-
-    private func fetchAllPaged<Row: Decodable & Sendable>(
-        _ table: String,
-        cursorOf: (Row) -> SharedListPageCursor,
-        where filter: (PostgrestFilterBuilder) -> PostgrestFilterBuilder
-    ) async throws -> [Row] {
-        try await SharedListPaging.fetchAll(cursorOf: cursorOf) { cursor in
-            var query = filter(try await client.withLiveSession.from(table).select())
-            if let cursor { query = query.or(SharedListPaging.afterFilter(cursor)) }
-            return try await query
-                .order("updated_at", ascending: true)
-                .order("id", ascending: true)
-                .limit(SharedListPaging.pageSize)
-                .execute()
-                .value
-        }
     }
 }

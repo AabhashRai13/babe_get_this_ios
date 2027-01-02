@@ -64,8 +64,8 @@ final class ProfileAdapterTests: XCTestCase {
 
     private func makeEngine(db: AppDatabase, remote: FakeSharedListRemote = FakeSharedListRemote()) -> SyncEngine {
         let userId = SyncTestUserId("user-1")
-        return SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: FakeSyncPointStore(),
+        return SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: FakeSyncPointStore(),
             ownership: FakeListOwnershipStore(), currentUserId: { userId.value },
             safeCall: SafeCall(reporter: SilentAppErrorReporter()))
     }
@@ -99,8 +99,8 @@ final class ProfileAdapterTests: XCTestCase {
         let remote = FakeSharedListRemote()
         remote.listRows = [ListRow(id: "l1", name: "Groceries", createdBy: "user-1", updatedAt: "2026-08-01T10:00:00Z")]
         let userId = SyncTestUserId("user-1")
-        let engine = SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: FakeSyncPointStore(),
+        let engine = SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: FakeSyncPointStore(),
             ownership: FakeListOwnershipStore(), currentUserId: { userId.value },
             safeCall: SafeCall(reporter: SilentAppErrorReporter()))
         let signOut = ParkingHook()

@@ -61,7 +61,8 @@ final class SyncRowsTests: XCTestCase {
         let item = try object(ItemRow(id: "i", listId: "l", name: "n", quantity: "1"))
         XCTAssertEqual(
             Set(item.keys),
-            ["id", "list_id", "name", "quantity", "is_picked_up", "category_id", "shop", "note", "updated_at", "deleted_at"]
+            ["id", "list_id", "name", "quantity", "is_picked_up", "category_id", "shop", "note", "updated_at", "deleted_at",
+             "picked_up_at"]
         )
         XCTAssertTrue(item["updated_at"] is NSNull)
     }

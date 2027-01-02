@@ -294,6 +294,16 @@ final class ListsViewModel {
 
     func didOpenRequestedList() { openListRequest = nil }
 
+    /// From outside the lists: leaves whatever is open over them first.
+    func go(to destination: RunningLowDestination) {
+        isSettingsPresented = false
+        sheets.dismiss()
+        switch destination {
+        case .list(let list): openListRequest = list
+        case .newList: isNamingList = true
+        }
+    }
+
     // MARK: - Sheets
 
     private(set) var sheets = SheetHandoff<ListsSheet>()

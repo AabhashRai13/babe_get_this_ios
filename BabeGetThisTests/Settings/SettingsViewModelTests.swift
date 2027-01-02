@@ -24,7 +24,7 @@ final class SettingsViewModelTests: XCTestCase {
         appStoreID: String = "123456789"
     ) -> SettingsViewModel {
         SettingsViewModel(
-            consent: UserDefaultsTelemetryConsentStore(defaults: defaults),
+            dependencies: .forTests(consent: UserDefaultsTelemetryConsentStore(defaults: defaults)),
             infoDictionary: [
                 "CFBundleShortVersionString": versionName,
                 "CFBundleVersion": build,
@@ -33,8 +33,9 @@ final class SettingsViewModelTests: XCTestCase {
         )
     }
 
-    func testSectionsArePrivacyThenAbout() {
-        XCTAssertEqual(makeViewModel().sections, [.privacy, .about])
+    func testSectionsArePrivacyGotThisThenAbout() {
+        XCTAssertEqual(makeViewModel().sections, [.privacy, .gotThis, .about])
+        XCTAssertEqual(SettingsSection.gotThis.title, "Got This")
         XCTAssertEqual(SettingsSection.privacy.title, "Privacy")
         XCTAssertEqual(SettingsSection.about.title, "About")
     }
@@ -46,7 +47,7 @@ final class SettingsViewModelTests: XCTestCase {
     func testVersionFooterReadsBundleKeys() {
         // The name and the build come from their own keys, not each other's.
         let viewModel = SettingsViewModel(
-            consent: UserDefaultsTelemetryConsentStore(defaults: defaults),
+            dependencies: .forTests(consent: UserDefaultsTelemetryConsentStore(defaults: defaults)),
             infoDictionary: ["CFBundleShortVersionString": "2.0", "CFBundleVersion": "7", "CFBundleName": "x"]
         )
         XCTAssertEqual(viewModel.versionFooter, "Version 2.0 (7)")
@@ -57,7 +58,7 @@ final class SettingsViewModelTests: XCTestCase {
         let name = try XCTUnwrap(info["CFBundleShortVersionString"] as? String)
         let build = try XCTUnwrap(info["CFBundleVersion"] as? String)
 
-        let viewModel = SettingsViewModel(consent: UserDefaultsTelemetryConsentStore(defaults: defaults))
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: UserDefaultsTelemetryConsentStore(defaults: defaults)))
 
         XCTAssertEqual(viewModel.versionFooter, "Version \(name) (\(build))")
     }
@@ -101,7 +102,7 @@ final class SettingsViewModelTests: XCTestCase {
             database: try AppDatabase.inMemory(), ownership: FakeListOwnershipStore(),
             telemetry: TelemetryVendors(analytics: analytics, crashReporter: crashReporter),
             telemetryConsentStore: UserDefaultsTelemetryConsentStore(defaults: defaults))
-        let viewModel = SettingsViewModel(consent: container.telemetryConsent, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: container.settingsDependencies, infoDictionary: [:])
 
         viewModel.setAnalyticsEnabled(false)
         XCTAssertEqual([false], analytics.collection)
@@ -118,7 +119,7 @@ final class SettingsViewModelTests: XCTestCase {
         let crashReporter = RecordingCrashReporter()
         let consent = TelemetryConsent(store: UserDefaultsTelemetryConsentStore(defaults: defaults),
                                        analytics: analytics, crashReporter: crashReporter)
-        let viewModel = SettingsViewModel(consent: consent, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: consent), infoDictionary: [:])
 
         viewModel.setAnalyticsEnabled(false)
         viewModel.setAnalyticsEnabled(true)

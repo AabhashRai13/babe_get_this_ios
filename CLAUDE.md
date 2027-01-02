@@ -17,7 +17,7 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
   runs `scripts/release/setup-signing-secrets.sh` (once a year) or rehearses `build-ipa.sh` on the Mac.
 
 ## Reference
-- Android reference branch: `feat/got-this` (PR 39) until it merges into `main`.
+- Android reference branch: `feat/got-this` (PR 39); for Got This itself `main`, which fixed several things after it.
 - Read: `docs/technical-decisions/*`, `docs/product-decisions/*`, `docs/superpowers/specs/*`,
   `supabase/migrations/001-006`, `REALTIME_TEST_FINDINGS.md` (all under the Android folder).
 - Parity spec for this app: `docs/PARITY.md` (once written).
@@ -36,7 +36,9 @@ The Android app and its docs ARE the spec. Extract decisions from them; don't re
 - Offline-first, exactly like Android: port `core/sync/SyncEngine.kt` (+ ShareRepository, paging, SyncTrigger)
   method by method into a Swift `actor`. Lists push before items; a list's first push is a plain INSERT.
   Always UPDATE existing local rows, never INSERT OR REPLACE.
-- iOS v1 must NOT send `picked_up_at` (acts as a pre-Got-This client).
+- Got This: a tick goes through `TickStore`, which writes the item (with `pickedUpAt`), its purchase and its outbox
+  row in one transaction. Never set `isPickedUp` any other way: a tick without an outbox row records no purchase
+  on the server. Design: `docs/superpowers/specs/2027-01-02-ios-got-this-design.md`.
 - Realtime: one channel `list-<id>` only while a list screen is open; every event or (re)subscribe → `catchUp(listId)`.
 
 ## Layout

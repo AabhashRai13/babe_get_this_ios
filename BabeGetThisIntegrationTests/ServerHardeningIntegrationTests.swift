@@ -158,7 +158,7 @@ final class ServerHardeningIntegrationTests: LocalSupabaseTestCase {
         let before = try await purchases(of: owner)
         XCTAssertEqual(before, ["Milk"])
 
-        try await SupabasePurchaseHistoryRemote(client: owner.client).clearPurchaseHistory()
+        _ = try await owner.gotThisRemote.clearHistory(clearedAt: "infinity")
 
         let ownersLeft = try await purchases(of: owner)
         let partnersLeft = try await purchases(of: partner)

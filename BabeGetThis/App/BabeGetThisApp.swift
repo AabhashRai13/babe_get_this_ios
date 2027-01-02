@@ -1,10 +1,18 @@
 import GoogleSignIn
 import SwiftUI
+import UserNotifications
 
 @main
 struct BabeGetThisApp: App {
-    @State private var container = AppContainer.live()
+    @State private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let container = AppContainer.live()
+        _container = State(initialValue: container)
+        // Before the app has finished launching, or the tap that started it is lost.
+        UNUserNotificationCenter.current().delegate = container.notificationRouter
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -15,7 +23,7 @@ struct BabeGetThisApp: App {
         }
         // Coming back to the foreground kicks a push + catch-up (TRIG-02).
         .onChange(of: scenePhase, initial: true) { _, phase in
-            container.syncTrigger.scenePhaseChanged(phase)
+            container.scenePhaseChanged(phase)
         }
     }
 }

@@ -6,11 +6,17 @@ import XCTest
 /// `app/src/main/res/values/strings.xml` on `origin/feat/got-this` (38eec7c). `scripts/check-android-strings.sh`
 /// fails when Android's file has moved on, and prints the command that re-copies it.
 final class StringCatalogTests: XCTestCase {
-    /// String groups that are not in iOS v1: STR-12 (PIN and lock), STR-13 (reminders), STR-15 (Got This).
+    /// String groups of features iOS does not have: STR-12 (PIN and lock), STR-13 (shopping reminders).
     static let excludedPrefixes = [
         "settings_pin_", "pin_", "recovery_", "lock_", "unlock_list",
         "reminder_", "settings_reminders_",
-        "settings_got_this_", "got_this_",
+    ]
+
+    /// Got This strings that Android alone needs: its notification channel, its own sheet before the permission
+    /// prompt, and the clear dialog, which iOS has as `settings_clear_history_*`.
+    static let androidOnlyKeys: Set = [
+        "got_this_channel_name", "got_this_prompt_title", "got_this_prompt_body",
+        "settings_got_this_clear_title", "settings_got_this_clear_message", "settings_got_this_clear_confirm",
     ]
 
     /// Where iOS says something else on purpose (STR-11: the App Store, not Google Play).
@@ -55,7 +61,7 @@ final class StringCatalogTests: XCTestCase {
     }
 
     static func isExcluded(_ key: String) -> Bool {
-        excludedPrefixes.contains { key.hasPrefix($0) }
+        androidOnlyKeys.contains(key) || excludedPrefixes.contains { key.hasPrefix($0) }
     }
 }
 

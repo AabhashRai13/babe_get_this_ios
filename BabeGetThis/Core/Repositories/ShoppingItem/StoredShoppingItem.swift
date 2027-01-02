@@ -13,6 +13,7 @@ struct StoredShoppingItem: Equatable, Sendable, Identifiable {
     var note: String? = nil
     var createdAt: Int64
     var updatedAt: Int64
+    var pickedUpAt: Int64? = nil
 }
 
 extension ShoppingItemRecord {
@@ -20,7 +21,7 @@ extension ShoppingItemRecord {
         StoredShoppingItem(
             id: id, listId: listId, name: name, quantity: quantity, isPickedUp: isPickedUp,
             categoryId: categoryId, categoryName: categoryName, shop: shop, note: note,
-            createdAt: createdAt, updatedAt: updatedAt)
+            createdAt: createdAt, updatedAt: updatedAt, pickedUpAt: pickedUpAt)
     }
 }
 
@@ -29,6 +30,7 @@ extension StoredShoppingItem {
     func toRecord() -> ShoppingItemRecord {
         ShoppingItemRecord(
             id: id, listId: listId, name: name, quantity: quantity, isPickedUp: isPickedUp,
-            categoryId: categoryId, shop: shop, note: note, createdAt: createdAt, updatedAt: updatedAt)
+            categoryId: categoryId, shop: shop, note: note, createdAt: createdAt, updatedAt: updatedAt,
+            pickedUpAt: pickedUpAt)
     }
 }

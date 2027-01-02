@@ -1,6 +1,7 @@
 # Parity spec: Babe, Get This iOS v1 ↔ Android
 
-Source of truth: the Android app on branch `origin/feat/got-this` (PR 39) of `../android/Babe-get-this`.
+Source of truth: the Android app on branch `origin/feat/got-this` (PR 39) of `../android/Babe-get-this`. For Got This
+itself it is `main`, which fixed several things after that branch.
 This file lists every v1 screen, behaviour, user-facing string group and sync/sharing/realtime rule
 the iOS app must match. Each item has an ID, a status and the Android file it comes from.
 
@@ -17,7 +18,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - Path prefixes: `K/` = `app/src/main/java/com/babegetthis/android/`, `T/` = `app/src/test/java/com/babegetthis/android/`,
   `D/` = `docs/`. The other paths are relative to the Android repo root.
 - Ported Android tests are the acceptance bar. A behaviour is at parity when the matching Android test cases
-  (minus the Got This ones and those of other excluded features) are ported to XCTest and pass.
+  (minus those of excluded features) are ported to XCTest and pass.
   Each task's acceptance runs its own test classes with `./scripts/verify.sh <sim> -only-testing:BabeGetThisTests/<Class>`
   and checks `executed` in `build/results/latest.json` against the case count named here, so an empty class can't pass.
 - `OPEN DECISION (owner)` marks a point where the sources disagree and the owner has to choose. Don't build it until decided.
@@ -32,13 +33,14 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Voice-to-list for signed-in users (`D/product-decisions/002-*.md`, `003-*.md`).
   - Share as text, profile, settings, and telemetry with consent (no App Tracking Transparency prompt, TEL-05).
 - **Not in v1 (owner's v1 scope):**
-  - Reminders and push notifications, PIN list lock, feature flags and in-app review. Android ships all four;
-    the owner ruled them out of iOS v1, so their items below are `[excluded]`.
+  - Shopping reminders, push notifications, PIN list lock and in-app review. Android ships them all (its push is
+    local, as the running-low notification is here); the owner ruled them out of iOS v1, so their items below are `[excluded]`.
   - Deep links.
-  - Got This: Android TODO.md marks it v2, and CLAUDE.md says iOS v1 acts as a pre-Got-This client that never sends `picked_up_at`.
   - Home widget, Plus tier, camera autofill, pantry, leaving a shared list (none exist on Android either).
   - The Play in-app update flow.
   - The debug-only settings section.
+- **Added after v1:** Got This (owner, 2027-01-02). How iOS differs from Android is in
+  `docs/superpowers/specs/2027-01-02-ios-got-this-design.md` (IOS-1 to IOS-9).
 - **Docs vs code conflicts (code wins, except where the owner has decided):**
   - The reset code is 8 digits, as in Android's code. The owner decided this on 2026-11-12, over the handoff's "6-digit" (see AUTH-04).
   - Voice has no review step and does have a mic inside lists (technical decision 002 predates this).
@@ -297,10 +299,10 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 
 ## Settings
 
-- **SET-01** [done] (K/feature/settings/ui/SettingsScreen.kt) Settings screen (small app bar, back). Sections in order: Privacy, About. Footer "Version <name> (<build>)". (Android's List lock and Reminders sections are out of v1.)
+- **SET-01** [done] (K/feature/settings/ui/SettingsScreen.kt) Settings screen (small app bar, back). Sections in order: Privacy, Got This, About. Footer "Version <name> (<build>)". (Android's List lock and Reminders sections are out of v1.)
 - **SET-02** [done] (K/core/ui/Links.kt) About section: "Rate the app" opens the App Store review page (Android opens the Google Play listing). "Privacy policy" opens https://babegetthis.com/privacy-policy.html.
   - iOS deviation: "Rate the app" opens `https://apps.apple.com/app/id<BGTAppStoreID>?action=write-review`, and the row is hidden while `BGTAppStoreID` is empty or not all digits (no App Store listing yet). Android always shows the row.
-- **SET-04** [done] (K/feature/settings/ui/SettingsScreen.kt) iOS: "Clear purchase history" in the Privacy section while signed in, with Android's wording. iOS v1 leaves out Got This, but the server turns its ticks into purchases too (SYNC-18), so people must be able to delete them. It pushes queued ticks, then calls `clear_purchase_history`.
+- **SET-04** [done] (K/feature/settings/ui/SettingsScreen.kt) "Clear purchase history" in the Got This section, for guests too, with Android's wording. The phone forgets at once and the server hears of it with the next push, even while the `got_this` flag is off (IOS-5).
 - **SET-03** [done] (T/feature/settings/ui/SettingsTest.kt) Port the remaining SettingsTest cases: 5 privacy-toggle (consent) cases and the privacy-policy row (6). Of the 75, 32 are Got This, 12 PIN/list lock and 21 reminders (not ported); the 4 SettingsRow cases go with UI-05.
 
 ## Categories
@@ -392,7 +394,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - Page size 1000, which is PostgREST's max_rows; never set it higher.
   - Keyset paging on `(updated_at, id)`, ascending: next page is `updated_at > s OR (updated_at = s AND id > last)`.
   - Stop at the first short page.
-- **SYNC-13** [done] (K/core/sync/data/repository/SyncEngine.kt) hasUnsyncedChanges(account) is true when pending account lists plus pending items is greater than 0.
+- **SYNC-13** [done] (K/core/sync/data/repository/SyncEngine.kt) hasUnsyncedChanges(account) is true when pending account lists, pending items and the purchase history's waiting work (GOT-06) together are more than 0.
 - **SYNC-14** [done] (K/core/sync/data/local/PrefsSyncPointStore.kt) Sync point store: a UserDefaults suite `sync_points` keyed by list id or `"account"`, holding raw ISO strings, with get/set/remove/clear. Port PrefsSyncPointStoreTest (4).
 - **SYNC-15** [done] (K/core/sync/data/remote/SharedListRemote.kt) Remote protocol and its Supabase implementation: insertList, upsertLists, upsertItems, fetchList, fetchItems, fetchAccountItems, fetchAllLists, setShareCode, joinByCode, listChanges.
   - iOS: every call first makes sure of a live session (`SupabaseClient.withLiveSession`) and fails without one. supabase-swift 2.55.6 ignores a failed token refresh and sends the public key, which the server answers with "nothing here", not an error.
@@ -400,7 +402,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **SYNC-19** [done] (T/core/sync/data/repository/SyncEngineTest.kt) SyncEngineTest, catch-up part: the 13 catchUp / apply / fullCatchUp cases.
 - **SYNC-20** [done] (T/core/sync/data/repository/SyncEngineTest.kt) SyncEngineTest, eviction part: the 5 non-Got-This eviction cases (6 minus the purchase-history one).
 - **SYNC-17** [done] (T/core/sync/data/repository/SyncEngineAccountCatchUpTest.kt) Port the SyncEngineAccountCatchUpTest cases minus 3 Got This and 1 list-lock case (14).
-- **SYNC-18** [done] (supabase/migrations/006_got_this.sql) Because iOS v1 never sends `picked_up_at`, migration 006's `items_track_picked_up_at` trigger records iOS ticks as 'legacy'. This is accepted; prove it in an integration test, with no client code.
+- **SYNC-18** [done] (supabase/migrations/006_got_this.sql) App versions from before Got This, iOS 1.0 among them, never send `picked_up_at`. Migration 006's `items_track_picked_up_at` trigger records their ticks as 'legacy', which is how a person who updates already has a history.
   - iOS: `LegacyTickIntegrationTests`. Clients can't read `ticks`, so the tests check what only the legacy branch
     produces: a server-stamped `picked_up_at` and purchases whose tick id is md5("<item id>:<that time in ms>").
     No test calls `record_ticks`, the only 'app' writer.
@@ -529,7 +531,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
   - iOS: Settings runs on the container's `TelemetryConsent`, so turning a toggle off stops Analytics or Crashlytics collection in the same call, as Android's `SettingsViewModel` does.
   - iOS: Analytics starts with collection off (`FIREBASE_ANALYTICS_COLLECTION_ENABLED = NO` in Info.plist) and `applyPersisted()` at app start turns it on when "Usage analytics" is on, so nothing is collected before consent is applied. Android leaves collection on in the manifest and relies on the SDK's persisted flag.
   - iOS: turning "Crash reports" off also calls Crashlytics `deleteUnsentReports()`, so reports written while opted out are never sent if the user opts back in. Android only flips the flag.
-- **TEL-03** [done] (K/core/telemetry/data/AnalyticsEventMapper.kt) The non-Got-This events, with params limited to enums, buckets and ids (never item names, emails or codes):
+- **TEL-03** [done] (K/core/telemetry/data/AnalyticsEventMapper.kt) The events, minus reminder_* and the three Got This events of Android's daily job (IOS-7), with params limited to enums, buckets and ids (never item names, emails or codes):
   - `screen_view`.
   - Voice: sheet opened, recording started/failed/cancelled, transcription completed/failed, items saved.
   - Sharing: share_code_created/shared, join attempted/succeeded/failed, shared_list_first_edit.
@@ -545,7 +547,7 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 
 ## Feature flags, review (out of v1: owner's v1 scope)
 
-- **FLAG-01** [excluded] (K/core/featureflags/FeatureFlagCache.kt) Feature flags. Port FeatureFlagCacheTest (5).
+- **FLAG-01** [excluded] (K/core/featureflags/FeatureFlagCache.kt) The general flag cache. Port FeatureFlagCacheTest (5). iOS reads only the two Got This flags (GOT-05).
   - `feature_flags(key, enabled)` is fetched once per cold start into an in-memory cache and never blocks launch.
   - `isEnabled` defaults to false.
   - `isKnownOff` is true only when the flags loaded and the key isn't true.
@@ -609,16 +611,19 @@ the iOS app must match. Each item has an ID, a status and the Android file it co
 - **STR-12** [excluded] (app/src/main/res/values/strings.xml) PIN and lock: settings_pin_*, pin_* (pin_wrong plural, pin_locked_out), recovery_*, lock_list, unlock_list, lock_locked, lock_delete_cancelled, lock_remove_pin_warning (plural).
 - **STR-13** [excluded] (app/src/main/res/values/strings.xml) Reminders: reminder_title, reminder_body_one/two/more, reminder_body_locked (plural), reminder_prompt_*, settings_reminders_*. reminder_channel_name is Android-only.
 - **STR-14** [done] (K/core/error/AppError.kt) Error copy that lives in Kotlin (AppError, AuthErrorMapper, the repositories, the voice view model) also goes into the catalog.
-- **STR-15** [excluded] (app/src/main/res/values/strings.xml) Got This strings: settings_got_this_*, got_this_*.
+- **STR-15** [done] (app/src/main/res/values/strings.xml) Got This strings: settings_got_this_*, got_this_*, minus the six Android alone needs (`StringCatalogTests.androidOnlyKeys`).
+
+## Got This
+
+- **GOT-01** [done] (K/feature/gotthis/ui/BoughtHintLine.kt) "Bought today / yesterday / N days ago" under an unticked item, with Remove from list and Don't remind me (a 60-day mute). Two hints ignored in a row mute the item too.
+- **GOT-02** [done] (K/feature/gotthis/ui/UsualsRow.kt) The "Usually bought around now" row, on full and empty lists, and "Get a weekly heads-up" until iOS has asked for permission (IOS-4).
+- **GOT-03** [done] (K/feature/gotthis/reminder/RunningLowWorker.kt) The weekly running-low notification. iOS plans it up to 7 days ahead and claims the week then (IOS-1 to IOS-3); a tap opens the list edited last (IOS-9).
+- **GOT-04** [done] (supabase/migrations/006_got_this.sql) Purchase history, the tick outbox, `picked_up_at`, and the RPCs `record_ticks`, `upload_own_purchases`, `clear_purchase_history` and `claim_running_low_week`. `GotThisIntegrationTests` runs them between two phones.
+- **GOT-05** [done] (K/feature/settings/ui/SettingsScreen.kt) The Settings "Got This" section (hints, running low, clear history) and the `got_this` / `got_this_holdout` flags (IOS-6).
+- **GOT-06** [done] (K/feature/gotthis/data/GotThisSync.kt) The Got This hooks in SyncEngine (push, pull, prepareClaim, claimGuestHistory, evict, unsyncedCount) and the Got This cases of the sync tests, in `SyncEngineGotThisTests`. A failure there never fails the list sync.
 
 ## Excluded from iOS v1
 
-- **GOT-01** [excluded] (K/feature/gotthis/ui/BoughtHintLine.kt) "Bought today / yesterday / N days ago" hint line, with Remove and Don't remind me (a 60-day mute).
-- **GOT-02** [excluded] (K/feature/gotthis/ui/UsualsRow.kt) "Usually bought around now" usuals chip row and the weekly heads-up CTA.
-- **GOT-03** [excluded] (K/feature/gotthis/reminder/RunningLowScheduler.kt) Weekly running-low notification.
-- **GOT-04** [excluded] (supabase/migrations/006_got_this.sql) Purchase history, the tick outbox, `picked_up_at`, and the RPCs `record_ticks`, `upload_own_purchases`, `clear_purchase_history` and `claim_running_low_week`.
-- **GOT-05** [excluded] (K/feature/settings/ui/SettingsScreen.kt) The Settings "Got This" section (hints, running low, clear history) and the `got_this` / `got_this_holdout` flags.
-- **GOT-06** [excluded] (K/feature/gotthis/data/GotThisSync.kt) The Got This hooks in SyncEngine (push, pull, prepareClaim, claimGuestHistory, evict, unsyncedCount) and the Got This cases in the sync tests.
 - **X-01** [excluded] (K/core/update/InAppUpdateManager.kt) Play in-app update (immediate/flexible, "Restart" snackbar). iOS has no equivalent API.
 - **X-02** [excluded] (D/product-decisions/002-voice-to-list-replaces-widget-for-v1.md) Home-screen widget, persistent shopping notification, share-intent receiver, app shortcuts.
 - **X-03** [excluded] (TODO.md) Plus paid tier, camera/gallery autofill, pantry, leaving a shared list (`left_at`).

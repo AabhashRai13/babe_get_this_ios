@@ -5,8 +5,8 @@ import XCTest
 /// Port of the remaining Android `SettingsTest.kt` cases (SET-03): the five telemetry-consent cases
 /// from `SettingsViewModelTest` and the privacy-policy row from `SettingsScreenTest`.
 ///
-/// Not ported: the Got This, PIN/list lock and reminders cases (those features are out of v1), and
-/// the four `SettingsRowTest` cases, which live in `SettingsRowTests` (UI-05).
+/// The Got This cases are in `GotThisSettingsTests`. Not ported: the PIN/list lock and reminders cases (iOS has
+/// neither feature), and the four `SettingsRowTest` cases, which live in `SettingsRowTests` (UI-05).
 @MainActor
 final class SettingsTests: XCTestCase {
 
@@ -15,7 +15,7 @@ final class SettingsTests: XCTestCase {
     func testTheSwitchesStartFromTheStoredChoiceNotFromADefault() {
         let consent = RecordingConsentStore(analyticsEnabled: false, crashReportingEnabled: true)
 
-        let viewModel = SettingsViewModel(consent: consent, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: consent), infoDictionary: [:])
 
         XCTAssertFalse(viewModel.analyticsEnabled)
         XCTAssertTrue(viewModel.crashReportingEnabled)
@@ -23,7 +23,7 @@ final class SettingsTests: XCTestCase {
 
     func testOptingOutOfAnalyticsReachesTheConsentStore() {
         let consent = RecordingConsentStore()
-        let viewModel = SettingsViewModel(consent: consent, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: consent), infoDictionary: [:])
 
         viewModel.setAnalyticsEnabled(false)
 
@@ -33,7 +33,7 @@ final class SettingsTests: XCTestCase {
 
     func testOptingOutOfCrashReportingReachesTheConsentStore() {
         let consent = RecordingConsentStore()
-        let viewModel = SettingsViewModel(consent: consent, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: consent), infoDictionary: [:])
 
         viewModel.setCrashReportingEnabled(false)
 
@@ -45,7 +45,7 @@ final class SettingsTests: XCTestCase {
         // Crash reporting stands on different footing to product analytics, so dropping one must
         // never drop the other.
         let consent = RecordingConsentStore()
-        let viewModel = SettingsViewModel(consent: consent, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: consent), infoDictionary: [:])
 
         viewModel.setAnalyticsEnabled(false)
 
@@ -55,7 +55,7 @@ final class SettingsTests: XCTestCase {
 
     func testOptingBackInReachesTheConsentStoreToo() {
         let consent = RecordingConsentStore()
-        let viewModel = SettingsViewModel(consent: consent, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: consent), infoDictionary: [:])
 
         viewModel.setAnalyticsEnabled(false)
         viewModel.setAnalyticsEnabled(true)
@@ -67,7 +67,7 @@ final class SettingsTests: XCTestCase {
     // -- Screen --
 
     func testASectionsHeaderLinesUpWithItsRowsContent() throws {
-        let hosted = HostedView(SettingsView(consent: RecordingConsentStore()))
+        let hosted = HostedView(SettingsView(dependencies: .forTests(consent: RecordingConsentStore())))
         let header = try XCTUnwrap(hosted.element(labelled: SettingsStrings.aboutSection), "labels: \(hosted.labels)")
         let row = try XCTUnwrap(hosted.element(labelled: "Privacy policy"))
         XCTAssertEqual(header.accessibilityFrame.minX, row.accessibilityFrame.minX + AppMetrics.settingsRowPadding,
@@ -79,7 +79,7 @@ final class SettingsTests: XCTestCase {
     func testThePrivacyPolicyRowOpensThePublishedPolicy() throws {
         var opened: [URL] = []
         let hosted = HostedView(
-            SettingsView(consent: RecordingConsentStore())
+            SettingsView(dependencies: .forTests(consent: RecordingConsentStore()))
                 .environment(\.openURL, OpenURLAction { url in
                     opened.append(url)
                     return .handled

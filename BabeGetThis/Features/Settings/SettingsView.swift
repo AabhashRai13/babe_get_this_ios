@@ -1,17 +1,17 @@
 import SwiftUI
 
-/// Settings, pushed from the lists in every auth state (NAV-05). SET-01: Privacy, then About, then the version footer.
+/// Settings, pushed from the lists in every auth state (NAV-05). SET-01: Privacy, Got This, About, then the
+/// version footer.
 struct SettingsView: View {
     static let title = SettingsStrings.title            // settings
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var viewModel: SettingsViewModel
     @State private var isConfirmingClearHistory = false
 
-    /// `consent` is the container's `TelemetryConsent` in the app, so a toggle reaches Analytics
-    /// and Crashlytics at once, not at the next launch (TEL-02).
-    init(consent: any TelemetryConsentStore, purchaseHistory: (any PurchaseHistoryClearing)? = nil) {
-        _viewModel = State(initialValue: SettingsViewModel(consent: consent, purchaseHistory: purchaseHistory))
+    init(dependencies: SettingsDependencies) {
+        _viewModel = State(initialValue: SettingsViewModel(dependencies: dependencies))
     }
 
     var body: some View {
@@ -34,6 +34,8 @@ struct SettingsView: View {
         .navigationTitle(Self.title)
         .navigationBarTitleDisplayMode(.inline)
         .reportsScreen(.settings)
+        // Again on each return: the answer may have changed in the system settings.
+        .task(id: scenePhase) { await viewModel.refreshNotificationPermission() }
         .alert(Text(.settingsClearHistoryTitle), isPresented: $isConfirmingClearHistory) {
             Button(.settingsClearHistoryConfirm, role: .destructive) { Task { await viewModel.clearPurchaseHistory() } }
             Button(.cancel, role: .cancel) {}
@@ -72,6 +74,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             switch section {
             case .privacy: privacyRows
+            case .gotThis: gotThisRows
             case .about: aboutRows
             }
         }
@@ -92,15 +95,31 @@ struct SettingsView: View {
                   icon: "chart.bar", isOn: analyticsBinding)
         toggleRow(title: SettingsStrings.crashTitle, subtitle: SettingsStrings.crashSubtitle,
                   icon: "ladybug", isOn: crashReportingBinding)
-        if viewModel.showsClearHistoryRow {
-            SettingsRow(
-                title: String(localized: .settingsClearHistoryTitle),
-                subtitle: String(localized: .settingsClearHistorySubtitle),
-                icon: "trash",
-                onTap: { isConfirmingClearHistory = true }
-            )
-            .disabled(viewModel.isClearingHistory)
+    }
+
+    @ViewBuilder private var gotThisRows: some View {
+        toggleRow(title: String(localized: .settingsGotThisHintsTitle),
+                  subtitle: String(localized: .settingsGotThisHintsSubtitle),
+                  icon: "clock.arrow.circlepath", isOn: $viewModel.hintsEnabled)
+        toggleRow(title: String(localized: .settingsGotThisRunningLowTitle),
+                  subtitle: String(localized: .settingsGotThisRunningLowSubtitle),
+                  icon: "cart.badge.plus", isOn: $viewModel.runningLowEnabled)
+        if viewModel.showsNotificationsBlocked {
+            SettingsRow(title: String(localized: .settingsGotThisRunningLowBlocked), icon: "bell.slash",
+                        onTap: openNotificationSettings)
         }
+        SettingsRow(
+            title: String(localized: .settingsClearHistoryTitle),
+            subtitle: String(localized: .settingsClearHistorySubtitle),
+            icon: "trash",
+            onTap: { isConfirmingClearHistory = true }
+        )
+        .disabled(viewModel.isClearingHistory)
+    }
+
+    private func openNotificationSettings() {
+        guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
+        openURL(url)
     }
 
     /// A row with a switch. Tapping the label flips it too. VoiceOver reads the row as one switch
@@ -140,5 +159,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    NavigationStack { SettingsView(consent: UserDefaultsTelemetryConsentStore()) }
+    NavigationStack { SettingsView(dependencies: AppContainer.preview.settingsDependencies) }
 }

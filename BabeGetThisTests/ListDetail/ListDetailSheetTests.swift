@@ -104,7 +104,7 @@ final class ListDetailSheetTests: XCTestCase {
                                            analytics: NoopListDetailAnalytics(), reportError: { _ in },
                                            copyToClipboard: { _ in })
         try await host(ListDetailScreen(
-            list: Self.emptyList(id: "empty"), models: ListDetailModels(items: models.items, shareLive: shareLive),
+            list: Self.emptyList(id: "empty"), models: models.with(shareLive: shareLive),
             authState: { signedIn }, makeVoiceViewModel: { container.makeVoiceCaptureViewModel() },
             leaveCleaner: container.listRepository), in: container)
         return shareLive

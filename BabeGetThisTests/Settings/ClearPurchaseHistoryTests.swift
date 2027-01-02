@@ -12,23 +12,27 @@ final class ClearPurchaseHistoryTests: XCTestCase {
         app = nil
     }
 
-    func testAGuestHasNoHistoryToClear() {
-        XCTAssertFalse(SettingsViewModel(consent: consent, purchaseHistory: nil, infoDictionary: [:]).showsClearHistoryRow)
-    }
+    /// Offline too: the phone forgets at once, and the server hears of it with the next sync.
+    func testClearingDeletesWhatThisPersonBoughtWhoeverTheyAre() async throws {
+        for (signedInAs, left) in [(nil, ["p1"]), ("u1", ["g"])] as [(String?, [String])] {
+            let database = try AppDatabase.inMemory()
+            let prefs = FakeGotThisPrefs()
+            let container = AppContainer(config: .preview, authState: authStateFor(signedInAs), database: database,
+                                         ownership: FakeListOwnershipStore(), gotThisPrefs: prefs)
+            try await database.insert([TestData.purchase("p1"), TestData.purchase("g", accountId: nil)])
 
-    func testTheContainerOffersItOnlyToASignedInAccount() throws {
-        func container(_ authState: AuthStateManager) throws -> AppContainer {
-            AppContainer(config: .preview, authState: authState, database: try AppDatabase.inMemory(),
-                         ownership: FakeListOwnershipStore())
+            let result = await container.gotThis.purchaseHistory.clearPurchaseHistory()
+
+            if case .failure(let error) = result { XCTFail("\(error)") }
+            let purchases = try await database.all(PurchaseRecord.self)
+            XCTAssertEqual(purchases.map(\.id), left)
+            XCTAssertEqual(prefs.pendingClear("u1") != nil, signedInAs != nil)
         }
-        XCTAssertNil(try container(authStateFor(nil)).purchaseHistory)
-        XCTAssertNil(try container(authStateFor("u1", expired: true)).purchaseHistory)
-        XCTAssertNotNil(try container(authStateFor("u1")).purchaseHistory)
     }
 
     func testTheResultIsShown() async {
         let history = FakePurchaseHistory()
-        let viewModel = SettingsViewModel(consent: consent, purchaseHistory: history, infoDictionary: [:])
+        let viewModel = SettingsViewModel(dependencies: .forTests(consent: consent, purchaseHistory: history), infoDictionary: [:])
 
         await viewModel.clearPurchaseHistory()
         XCTAssertEqual(viewModel.clearHistoryMessage, "Purchase history cleared")
@@ -41,7 +45,7 @@ final class ClearPurchaseHistoryTests: XCTestCase {
 
     func testTheRowAsksFirst() async throws {
         let history = FakePurchaseHistory()
-        app = try await AppHost(hosting: NavigationStack { SettingsView(consent: consent, purchaseHistory: history) })
+        app = try await AppHost(hosting: NavigationStack { SettingsView(dependencies: .forTests(consent: consent, purchaseHistory: history)) })
 
         let row = "\(String(localized: .settingsClearHistoryTitle)), \(String(localized: .settingsClearHistorySubtitle))"
         try await app.tap(row)
@@ -59,7 +63,7 @@ final class ClearPurchaseHistoryTests: XCTestCase {
     }
 }
 
-private final class FakePurchaseHistory: PurchaseHistoryClearing, @unchecked Sendable {
+final class FakePurchaseHistory: PurchaseHistoryClearing, @unchecked Sendable {
     var result: Result<Void, AppError> = .success(())
     private(set) var clears = 0
 

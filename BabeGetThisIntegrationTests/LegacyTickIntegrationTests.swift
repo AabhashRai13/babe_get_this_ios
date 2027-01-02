@@ -3,9 +3,9 @@ import Supabase
 import XCTest
 @testable import BabeGetThis
 
-/// SYNC-18: iOS v1 never sends `picked_up_at` (it acts as a pre-Got-This client), so migration 006's
-/// `items_track_picked_up_at` trigger records each iOS tick as a 'legacy' tick: it stamps the item with
-/// the server time and writes the tick, which credits a purchase to everyone on the list. No client code.
+/// SYNC-18: app versions from before Got This (iOS 1.0 among them) send ticks without a tick time. Migration
+/// 006's `items_track_picked_up_at` trigger then stamps the item with the server's time and records a 'legacy'
+/// tick, which credits a purchase to everyone on the list.
 ///
 /// `ticks` has no client policy, so its `source` column can't be read with a user's key. These tests prove
 /// the source instead: they never call `record_ticks` (the only 'app' writer) and there is no backfill, so
@@ -42,12 +42,8 @@ final class LegacyTickIntegrationTests: LocalSupabaseTestCase {
         let noPurchases = try await purchases(of: milk, as: owner)
         XCTAssertEqual(noPurchases.count, 0)
 
-        // The iOS tick: the app's own row, which has no picked_up_at key at all.
         milk.isPickedUp = true
-        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(milk)) as? [String: Any]
-        XCTAssertNotNil(body?["is_picked_up"])
-        XCTAssertNil(body?["picked_up_at"], "iOS v1 must not send picked_up_at")
-        try await owner.remote.upsertItems([milk])
+        try await push(milk, asOldAppOf: owner)
 
         let ticked = try await tickState(of: milk, as: owner)
         XCTAssertTrue(ticked.is_picked_up)
@@ -73,7 +69,7 @@ final class LegacyTickIntegrationTests: LocalSupabaseTestCase {
 
         // The next push of the same, still ticked row is not another tick.
         milk.note = "semi-skimmed"
-        try await owner.remote.upsertItems([milk])
+        try await push(milk, asOldAppOf: owner)
         let after = try await tickState(of: milk, as: owner)
         let restamped = try XCTUnwrap(after.picked_up_at)
         XCTAssertEqual(try restamped.isoToMillis(), try stamped.isoToMillis(), "the tick time only moves on a new tick")
@@ -87,7 +83,7 @@ final class LegacyTickIntegrationTests: LocalSupabaseTestCase {
         let list = try await create(newList("Solo", by: owner), by: owner)
         let bread = newItem("Bread", in: list, isPickedUp: true)
 
-        try await owner.remote.upsertItems([bread])
+        try await push(bread, asOldAppOf: owner)
 
         let state = try await tickState(of: bread, as: owner)
         let stamped = try XCTUnwrap(state.picked_up_at)
@@ -97,6 +93,18 @@ final class LegacyTickIntegrationTests: LocalSupabaseTestCase {
     }
 
     // MARK: - Helpers
+
+    /// The row as those versions send it: without a `picked_up_at` key.
+    private func push(_ item: ItemRow, asOldAppOf user: TestUser) async throws {
+        struct OldRow: Encodable {
+            let id, list_id, name, quantity: String
+            let is_picked_up: Bool
+            let note: String?
+        }
+        try await user.client.from("items").upsert(OldRow(
+            id: item.id, list_id: item.listId, name: item.name, quantity: item.quantity,
+            is_picked_up: item.isPickedUp, note: item.note)).execute()
+    }
 
     private func tickState(of item: ItemRow, as user: TestUser) async throws -> ItemTickState {
         let rows: [ItemTickState] = try await user.client.from("items")

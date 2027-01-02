@@ -39,6 +39,7 @@ private struct ActivityShareSheet: UIViewControllerRepresentable {
 struct ListDetailScreen: View {
     let list: ShoppingListSummary
     @State private var model: ListDetailViewModel
+    @State private var gotThis: GotThisViewModel
     @Environment(AppContainer.self) private var container
     @State private var undoTask: Task<Void, Never>?
     @State private var errorTask: Task<Void, Never>?
@@ -49,6 +50,7 @@ struct ListDetailScreen: View {
     @State private var barMaxY: CGFloat = 0
     @Environment(\.leaveAuthFromList) private var leaveAuthFromList
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     private let makeVoiceViewModel: () -> VoiceCaptureViewModel
 
     private static let snackbarMotion = Animation.easeOut(duration: 0.25)
@@ -62,6 +64,7 @@ struct ListDetailScreen: View {
         self.makeVoiceViewModel = makeVoiceViewModel
         let viewModel = models.items
         _model = State(initialValue: viewModel)
+        _gotThis = State(initialValue: models.gotThis)
         _chrome = State(initialValue: ListDetailChromeModel(
             listName: list.name, authState: authState, items: { viewModel.items },
             shareLive: models.shareLive))
@@ -165,11 +168,16 @@ struct ListDetailScreen: View {
             .padding(.bottom, AppMetrics.buttonHeight + AppMetrics.screenPadding * 2)
         }
         .animation(ListDetailMotion.rowMove(reduceMotion: reduceMotion), value: model.items)
+        .animation(ListDetailMotion.rowMove(reduceMotion: reduceMotion), value: gotThis.usuals)
         .animation(Self.snackbarMotion, value: model.undoMessage)
         .animation(Self.snackbarMotion, value: model.errorMessage)
         .navigationTitle(list.name)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.observeItems() }
+        .task { await gotThis.observe() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await gotThis.resumed() } }
+        }
         // Live sync while open (RT-03); SwiftUI cancels it, closing any channel, when the screen goes.
         .task(id: list.id) {
             await ListRealtimeLifecycle(
@@ -284,6 +292,7 @@ struct ListDetailScreen: View {
             ScrollView {
                 VStack(spacing: 0) {
                     header.padding(.horizontal, AppMetrics.screenPadding)
+                    usualsRow.padding(.horizontal, AppMetrics.screenPadding)
                     if model.hasLoaded {
                         FirstItemPromptView { chrome.addItemTapped() }
                     }
@@ -302,6 +311,10 @@ struct ListDetailScreen: View {
 
             ProgressCardView(total: model.totalCount, pickedUp: model.pickedUpCount)
                 .plainRow(top: 8, bottom: 16)
+
+            if gotThis.usuals != nil {
+                usualsRow.plainRow(bottom: 16)
+            }
 
             if !model.activeItems.isEmpty {
                 SectionHeaderView(title: String(localized: .shoppingItemsActive), count: model.activeItems.count)
@@ -334,6 +347,28 @@ struct ListDetailScreen: View {
         .scrollContentBackground(.hidden)
     }
 
+    @ViewBuilder
+    private var usualsRow: some View {
+        if let usuals = gotThis.usuals {
+            UsualsRow(
+                state: usuals,
+                onAdd: { item in
+                    SystemHapticPlayer().play(.light)
+                    Task { await gotThis.addUsual(item) }
+                },
+                onExpand: { gotThis.expandUsuals() },
+                onNotNow: { gotThis.hideUsualsForNow() },
+                onHeadsUp: gotThis.offersWeeklyHeadsUp ? { Task { await gotThis.askForWeeklyHeadsUp() } } : nil)
+        }
+    }
+
+    private func boughtHint(for item: ShoppingItem, onRemove: @escaping () -> Void) -> BoughtHintMenu? {
+        gotThis.hintsByItemId[item.id].map { hint in
+            BoughtHintMenu(daysAgo: hint.daysAgo, onRemove: onRemove,
+                           onMute: { Task { await gotThis.muteHint(itemId: item.id) } })
+        }
+    }
+
     private func itemRow(_ item: ShoppingItem) -> some View {
         let actions = ItemCardActions.forItem(
             item, in: model,
@@ -349,7 +384,7 @@ struct ListDetailScreen: View {
             ItemCardView(item: item, isPickedUp: isPickedUp, onTick: {
                 SystemHapticPlayer().play(.light)
                 model.tick(item.id)
-            }, onEdit: actions.onEdit)
+            }, onEdit: actions.onEdit, boughtHint: boughtHint(for: item, onRemove: actions.onDelete))
         }
         .plainRow(bottom: 8)
     }

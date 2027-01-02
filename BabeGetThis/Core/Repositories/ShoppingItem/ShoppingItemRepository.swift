@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// Port of Android `ShoppingItemRepository` minus Got This (`TickStore`, `pickedUpAt`)
-/// and reminders, which are out of iOS v1. Writes go through `safeCall`.
+/// Port of Android `ShoppingItemRepository` minus reminders, which are out of iOS v1.
+/// Writes go through `safeCall`.
 ///
 /// One raw lookup decides every write's sync behaviour: items of account lists (shared
 /// or not, Android docs/technical-decisions/008) are marked pendingSync and kick a push;
@@ -13,6 +13,7 @@ struct ShoppingItemRepository: Sendable {
     private let listDao: ShoppingListDao
     private let syncKicker: any SyncKicking
     private let safeCall: SafeCall
+    private let ticks: TickStore
 
     init(
         itemDao: ShoppingItemDao,
@@ -26,6 +27,7 @@ struct ShoppingItemRepository: Sendable {
         self.listDao = listDao
         self.syncKicker = syncKicker
         self.safeCall = safeCall
+        ticks = TickStore(writer: itemDao.writer, now: Date.nowMillis)
     }
 
     private func isSynced(_ listId: String) async throws -> Bool {
@@ -117,7 +119,7 @@ struct ShoppingItemRepository: Sendable {
         note: String? = nil
     ) async throws -> Result<String, AppError> {
         try await safeCall {
-            let now = Self.nowMillis()
+            let now = Date.nowMillis()
             let id = UUID().uuidString.lowercased()
             // Validated here, not only in the dialog: this is the trust boundary, and
             // voice-transcribed drafts reach the same table without a dialog.
@@ -138,7 +140,7 @@ struct ShoppingItemRepository: Sendable {
     func updateItem(_ item: StoredShoppingItem) async throws -> Result<Void, AppError> {
         try await safeCall {
             var updated = item
-            updated.updatedAt = Self.nowMillis()
+            updated.updatedAt = Date.nowMillis()
             let synced = try await isSynced(item.listId)
             var record = updated.toRecord()
             record.pendingSync = synced
@@ -147,14 +149,12 @@ struct ShoppingItemRepository: Sendable {
         }
     }
 
-    /// A missing item is a quiet no-op. iOS v1 never writes `picked_up_at`.
-    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<Void, AppError> {
+    /// A missing item is a quiet no-op, answered with nil.
+    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<TickResult?, AppError> {
         try await safeCall {
-            guard let row = try await itemDao.itemRaw(id: itemId) else { return }
-            let synced = try await isSynced(row.listId)
-            try await itemDao.setPickedUp(
-                itemId: itemId, isPickedUp: isPickedUp, updatedAt: Self.nowMillis(), pendingSync: synced)
-            if synced { syncKicker.pushSoon() }
+            let result = isPickedUp ? try await ticks.tick(itemId: itemId) : try await ticks.untick(itemId: itemId)
+            if let result, result.changed, result.synced { syncKicker.pushSoon() }
+            return result
         }
     }
 
@@ -163,7 +163,7 @@ struct ShoppingItemRepository: Sendable {
             let listId = try await itemDao.itemRaw(id: itemId)?.listId
             if let listId, try await isSynced(listId) {
                 // Tombstone, not DELETE: the deletion itself must sync.
-                try await itemDao.softDeleteItem(id: itemId, now: Self.nowMillis())
+                try await itemDao.softDeleteItem(id: itemId, now: Date.nowMillis())
                 syncKicker.pushSoon()
             } else {
                 try await itemDao.deleteItem(id: itemId)
@@ -193,9 +193,5 @@ struct ShoppingItemRepository: Sendable {
             throw AppErrorException(.validation(String(localized: .errorItemNameEmpty)))
         }
         return trimmed
-    }
-
-    private static func nowMillis() -> Int64 {
-        Int64((Date().timeIntervalSince1970 * 1000).rounded())
     }
 }

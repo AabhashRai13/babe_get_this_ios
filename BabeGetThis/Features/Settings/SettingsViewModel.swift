@@ -5,6 +5,7 @@ import Observation
 enum SettingsStrings {
     static var title: String { String(localized: .settingsTitle) }
     static var privacySection: String { String(localized: .settingsPrivacySection) }
+    static var gotThisSection: String { String(localized: .settingsGotThisSection) }
     static var aboutSection: String { String(localized: .settingsAboutSection) }
     static var analyticsTitle: String { String(localized: .settingsAnalyticsTitle) }
     static var analyticsSubtitle: String { String(localized: .settingsAnalyticsSubtitle) }
@@ -16,23 +17,34 @@ enum SettingsStrings {
     static var privacyPolicySubtitle: String { String(localized: .settingsPrivacyPolicySubtitle) }
 }
 
-/// Settings sections, in display order. Android's List lock and Reminders sections are out of v1.
+/// Settings sections, in display order. iOS has no list lock or shopping reminders, so neither section.
 enum SettingsSection: Equatable {
     case privacy
+    case gotThis
     case about
 
     var title: String {
         switch self {
         case .privacy: SettingsStrings.privacySection
+        case .gotThis: SettingsStrings.gotThisSection
         case .about: SettingsStrings.aboutSection
         }
     }
 }
 
+/// What Settings changes. `consent` is the container's `TelemetryConsent` in the app, so a toggle reaches
+/// Analytics and Crashlytics at once, not at the next launch (TEL-02).
+struct SettingsDependencies {
+    let consent: any TelemetryConsentStore
+    let gotThis: GotThisSwitches
+    let purchaseHistory: any PurchaseHistoryClearing
+    let notifications: any NotificationGate
+}
+
 @MainActor
 @Observable
 final class SettingsViewModel {
-    let sections: [SettingsSection] = [.privacy, .about]
+    let sections: [SettingsSection] = [.privacy, .gotThis, .about]
     let versionFooter: String
     let privacyPolicyURL = PrivacyPolicy.url
     /// The App Store review page, or nil while the app has no listing (empty `BGTAppStoreID`).
@@ -45,22 +57,22 @@ final class SettingsViewModel {
     private(set) var clearHistoryMessage: String?
     private(set) var isClearingHistory = false
 
-    private let consent: TelemetryConsentStore
-    private let purchaseHistory: (any PurchaseHistoryClearing)?
-
-    var showsClearHistoryRow: Bool { purchaseHistory != nil }
+    private let consent: any TelemetryConsentStore
+    private let gotThis: GotThisSwitches
+    private let purchaseHistory: any PurchaseHistoryClearing
+    private let notifications: any NotificationGate
+    private var notificationsAreRefused = false
 
     var showsRateRow: Bool { rateURL != nil }
 
-    /// `consent` is the container's `TelemetryConsent` in the app (it applies each change at the
-    /// vendor); there is deliberately no default, so a screen can't fall back to a store that only
-    /// writes UserDefaults. `purchaseHistory` is nil while nobody is signed in. `infoDictionary` is the
-    /// app's Info.plist, injectable for tests.
-    init(consent: TelemetryConsentStore, purchaseHistory: (any PurchaseHistoryClearing)? = nil,
+    /// `infoDictionary` is the app's Info.plist, injectable for tests.
+    init(dependencies: SettingsDependencies,
          infoDictionary info: [String: Any] = Bundle.main.infoDictionary ?? [:]) {
         func string(_ key: String) -> String { info[key] as? String ?? "" }
-        self.consent = consent
-        self.purchaseHistory = purchaseHistory
+        consent = dependencies.consent
+        gotThis = dependencies.gotThis
+        purchaseHistory = dependencies.purchaseHistory
+        notifications = dependencies.notifications
         analyticsEnabled = consent.analyticsEnabled
         crashReportingEnabled = consent.crashReportingEnabled
         versionFooter = Self.versionFooter(name: string("CFBundleShortVersionString"), build: string("CFBundleVersion"))
@@ -68,7 +80,7 @@ final class SettingsViewModel {
     }
 
     func clearPurchaseHistory() async {
-        guard let purchaseHistory, !isClearingHistory else { return }
+        guard !isClearingHistory else { return }
         isClearingHistory = true
         defer { isClearingHistory = false }
         clearHistoryMessage = switch await purchaseHistory.clearPurchaseHistory() {
@@ -79,6 +91,23 @@ final class SettingsViewModel {
 
     func dismissClearHistoryMessage() {
         clearHistoryMessage = nil
+    }
+
+    var hintsEnabled: Bool {
+        get { gotThis.hintsEnabled }
+        set { gotThis.hintsEnabled = newValue }
+    }
+
+    var runningLowEnabled: Bool {
+        get { gotThis.runningLowEnabled }
+        set { gotThis.runningLowEnabled = newValue }
+    }
+
+    /// The suggestions on a list work without notifications, so the switch stays on beside it.
+    var showsNotificationsBlocked: Bool { runningLowEnabled && notificationsAreRefused }
+
+    func refreshNotificationPermission() async {
+        notificationsAreRefused = await notifications.permission() == .refused
     }
 
     func setAnalyticsEnabled(_ enabled: Bool) {

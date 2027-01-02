@@ -42,7 +42,7 @@ final class CategoryDaoTests: XCTestCase {
         let applied = try await db.writer.read { try AppDatabase.migrator.appliedIdentifiers($0) }
         XCTAssertEqual(ids.count, 47)
         XCTAssertFalse(ids.contains("cat-other"))
-        XCTAssertEqual(applied, ["v1"])
+        XCTAssertEqual(Set(applied), ["v1", "v2"])
     }
 
     func testInsertCategoryIgnoresAnExistingId() async throws {
@@ -69,8 +69,7 @@ final class CategoryDaoTests: XCTestCase {
         XCTAssertTrue(ids.contains("cat-dairy-eggs"))
     }
 
-    // Schema checks for migration v1.
-    func testSchemaHasTheOutboxColumnsAndNoPickedUpAt() async throws {
+    func testSchemaHasTheOutboxColumnsAndTheTickTime() async throws {
         try await db.writer.read { db in
             let lists = try db.columns(in: "shopping_lists").map(\.name)
             let items = try db.columns(in: "shopping_items").map(\.name)
@@ -79,7 +78,7 @@ final class CategoryDaoTests: XCTestCase {
             }
             XCTAssertTrue(items.contains("pendingSync"))
             XCTAssertTrue(items.contains("deletedAt"))
-            XCTAssertFalse(items.contains("pickedUpAt"))
+            XCTAssertTrue(items.contains("pickedUpAt"))
 
             let foreignKeys = try db.foreignKeys(on: "shopping_items")
             XCTAssertEqual(foreignKeys.first?.destinationTable, "shopping_lists")

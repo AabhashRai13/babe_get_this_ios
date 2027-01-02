@@ -4,27 +4,6 @@ import XCTest
 
 /// The whole SyncEngine against the real server: two phones, each with its own database and account.
 final class SyncEngineIntegrationTests: LocalSupabaseTestCase {
-    private struct Phone {
-        let database: AppDatabase
-        let engine: SyncEngine
-        let share: ShareRepository
-    }
-
-    private func makePhone(for user: TestUser) throws -> Phone {
-        let database = try AppDatabase.inMemory()
-        let safeCall = SafeCall(reporter: SilentAppErrorReporter())
-        let suite = "sync-it-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { UserDefaults().removePersistentDomain(forName: suite) }
-        let engine = SyncEngine(
-            listDao: database.lists, itemDao: database.items, remote: user.remote,
-            syncPoints: PrefsSyncPointStore(defaults: defaults), ownership: PrefsListOwnershipStore(defaults: defaults),
-            currentUserId: { user.id }, safeCall: safeCall)
-        let share = ShareRepository(lists: database.lists, remote: user.remote, syncEngine: engine,
-                                    currentUserId: { user.id }, safeCall: safeCall)
-        return Phone(database: database, engine: engine, share: share)
-    }
-
     private func millis(_ date: Date) -> Int64 { Int64(date.timeIntervalSince1970 * 1000) }
 
     private func newList(ownedBy user: TestUser, at now: Int64) -> ShoppingListRecord {

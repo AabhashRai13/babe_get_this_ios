@@ -27,8 +27,8 @@ final class ShareRepositoryTests: XCTestCase {
         let userId = userId!
         let random = random!
         let safeCall = SafeCall(reporter: SilentAppErrorReporter())
-        let engine = SyncEngine(
-            listDao: db.lists, itemDao: db.items, remote: remote, syncPoints: syncPoints,
+        let engine = SyncEngine.forTests(
+            database: db, remote: remote, syncPoints: syncPoints,
             ownership: FakeListOwnershipStore(), currentUserId: { userId.value }, safeCall: safeCall)
         repository = ShareRepository(
             lists: db.lists, remote: remote, syncEngine: engine, currentUserId: { userId.value },

@@ -253,6 +253,7 @@ struct ItemCardView: View {
     let isPickedUp: Bool
     let onTick: () -> Void
     var onEdit: () -> Void = {}
+    var boughtHint: BoughtHintMenu?
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -276,6 +277,7 @@ struct ItemCardView: View {
                     .strikethrough(isPickedUp)
                     .foregroundStyle(AppColors.textPrimary.opacity(isPickedUp ? 0.45 : 1))
                     .lineLimit(typeSize.nameLineLimit)
+                if !isPickedUp { boughtHint }
                 if let note = item.note, !note.isEmpty {
                     Text(note)
                         .font(.footnote.italic())

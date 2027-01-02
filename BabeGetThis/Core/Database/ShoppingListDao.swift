@@ -145,12 +145,12 @@ struct ShoppingListDao: Sendable {
     }
 
     /// Lists deleted before they ever reached the server: nothing to deliver, so drop them.
-    func deleteNeverSentDeletedLists() async throws {
-        try await execute("DELETE FROM shopping_lists WHERE onServer = 0 AND deletedAt IS NOT NULL")
+    static func deleteNeverSentDeletedLists(_ db: Database) throws {
+        try db.execute(sql: "DELETE FROM shopping_lists WHERE onServer = 0 AND deletedAt IS NOT NULL")
     }
 
-    func neverSentDeletedListIds() async throws -> [String] {
-        try await fetchIds("SELECT id FROM shopping_lists WHERE onServer = 0 AND deletedAt IS NOT NULL")
+    static func neverSentDeletedListIds(_ db: Database) throws -> [String] {
+        try String.fetchAll(db, sql: "SELECT id FROM shopping_lists WHERE onServer = 0 AND deletedAt IS NOT NULL")
     }
 
     func setShareCode(id: String, code: String) async throws {

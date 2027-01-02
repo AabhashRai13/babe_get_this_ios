@@ -9,6 +9,12 @@ final class TriggerFakeEngine: SyncTriggerEngine, @unchecked Sendable {
     private var listCatchUps: [String] = []
     private var states: [AuthState] = []
     private var live: (AuthState) -> Bool = { _ in false }
+    private var _onCatchUpAccount: @Sendable () async throws -> Void = {}
+
+    var onCatchUpAccount: @Sendable () async throws -> Void {
+        get { lock.withLock { _onCatchUpAccount } }
+        set { lock.withLock { _onCatchUpAccount = newValue } }
+    }
 
     var pushCount: Int { lock.withLock { pushes } }
     var catchUpAccountCount: Int { lock.withLock { catchUps } }
@@ -26,6 +32,7 @@ final class TriggerFakeEngine: SyncTriggerEngine, @unchecked Sendable {
 
     func catchUpAccount() async throws -> Result<Void, AppError> {
         lock.withLock { catchUps += 1 }
+        try await onCatchUpAccount()
         return .success(())
     }
 

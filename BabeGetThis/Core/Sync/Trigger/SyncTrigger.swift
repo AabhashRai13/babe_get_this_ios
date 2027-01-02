@@ -41,6 +41,7 @@ final class SyncTrigger: SyncKicking, @unchecked Sendable {
     /// so nothing builds a Supabase client or reaches the network.
     private let engine: @Sendable () async -> (any SyncTriggerEngine)?
     private let launcher: any SyncTaskLaunching
+    private let afterSync: @Sendable () async -> Void
     private let lock = NSLock()
     private var authSubscription: AuthStateSubscription?
     private var network: (any NetworkAvailabilitySource)?
@@ -49,9 +50,11 @@ final class SyncTrigger: SyncKicking, @unchecked Sendable {
     private var isForeground = false
 
     init(engine: @escaping @Sendable () async -> (any SyncTriggerEngine)?,
-         launcher: any SyncTaskLaunching = DetachedSyncTaskLauncher()) {
+         launcher: any SyncTaskLaunching = DetachedSyncTaskLauncher(),
+         afterSync: @escaping @Sendable () async -> Void = {}) {
         self.engine = engine
         self.launcher = launcher
+        self.afterSync = afterSync
     }
 
     // Push-only: repositories kick this after local edits. Catch-up isn't
@@ -109,13 +112,17 @@ final class SyncTrigger: SyncKicking, @unchecked Sendable {
         }
     }
 
+    /// For a reason of the app's own, such as a feature that has just been switched on.
+    func syncNow() { kick() }
+
     private func kick() {
-        launcher.launch { [engine] in
+        launcher.launch { [engine, afterSync] in
             // Results intentionally dropped: failures stay queued (pendingSync
             // flags / sync points untouched) and the next kick retries.
             guard let engine = await engine() else { return }
             _ = try? await engine.push()
             _ = try? await engine.catchUpAccount()
+            await afterSync()
         }
     }
 }

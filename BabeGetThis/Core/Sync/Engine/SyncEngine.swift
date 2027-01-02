@@ -1,8 +1,7 @@
 import Foundation
 import GRDB
 
-// Port of Android `core/sync/data/repository/SyncEngine.kt`, minus the Got This
-// hooks (out of iOS v1).
+// Port of Android `core/sync/data/repository/SyncEngine.kt`.
 //
 // The sync side-process: pushes dirty GRDB rows up, applies server rows down.
 // Nothing in the UI layer knows this type exists: remote changes land as
@@ -19,6 +18,7 @@ actor SyncEngine {
     private let remote: any SharedListRemote
     private let syncPoints: any SyncPointStore
     private let ownership: any ListOwnershipStore
+    private let gotThis: GotThisSync
     private let currentUserId: @Sendable () -> String?
     private let safeCall: SafeCall
 
@@ -28,6 +28,7 @@ actor SyncEngine {
         remote: any SharedListRemote,
         syncPoints: any SyncPointStore,
         ownership: any ListOwnershipStore,
+        gotThis: GotThisSync,
         currentUserId: @escaping @Sendable () -> String?,
         safeCall: SafeCall
     ) {
@@ -36,6 +37,7 @@ actor SyncEngine {
         self.remote = remote
         self.syncPoints = syncPoints
         self.ownership = ownership
+        self.gotThis = gotThis
         self.currentUserId = currentUserId
         self.safeCall = safeCall
     }
@@ -91,7 +93,7 @@ actor SyncEngine {
         // can't race the INSERT that would have put it on the server. Needs no
         // session: it is outbox housekeeping, and it keeps the sign-out
         // warning honest for a session that has expired.
-        try await listDao.deleteNeverSentDeletedLists()
+        try await gotThis.dropNeverSentLists()
         guard let userId = currentUserId() else { return }
         let lists = try await listDao.pendingAccountLists(accountId: userId)
         // A brand-new row must be a plain INSERT — an upsert of it fails RLS
@@ -138,7 +140,6 @@ actor SyncEngine {
         let items = try await itemDao.pendingSyncItemsForAccount(userId)
             .filter { !neverSentTombstones.contains($0.listId) }
         if !items.isEmpty {
-            // Never carries picked_up_at: iOS v1 acts as a pre-Got-This client.
             let itemStamps = try await remote.upsertItems(items.map { $0.syncLocal.toRow() })
             let itemStampMillis = try Self.millisById(itemStamps)
             for item in items {
@@ -146,6 +147,13 @@ actor SyncEngine {
                     id: item.id, updatedAt: item.updatedAt, serverUpdatedAt: itemStampMillis[item.id])
             }
         }
+        // After the items: the server only takes ticks of items it has.
+        try await keepingListsSynced { try await gotThis.push(userId: userId) }
+    }
+
+    /// The lists must sync even when the purchase history cannot. What it had to send stays queued.
+    private func keepingListsSynced(_ syncHistory: () async throws -> Void) async throws {
+        _ = try await safeCall { try await syncHistory() }
     }
 
     // Only of the lists that still are what this phone sent. The account's other
@@ -177,6 +185,7 @@ actor SyncEngine {
     }
 
     private func claimDeviceListsLocked(userId: String) async throws -> Int {
+        try await gotThis.prepareClaim()
         for id in try await listDao.otherAccountListIds(userId: userId) {
             syncPoints.remove(listId: id)
         }
@@ -193,6 +202,7 @@ actor SyncEngine {
         }
         let claimed = try await listDao.claimDeviceLists(userId: userId, includeOwnerlessShared: firstClaim)
         finishFirstRun()
+        try await gotThis.claimGuestHistory(userId: userId)
         if claimed > 0 { ownership.setAdoptionNotice(ownership.adoptionNotice + claimed) }
         return claimed
     }
@@ -245,6 +255,7 @@ actor SyncEngine {
                 _ = try await safeCall { try await pushLocked() }
                 // Hard local delete, not tombstones: this is eviction, not a
                 // deletion to sync. CASCADE clears the items.
+                try await gotThis.evict()
                 try await listDao.deleteAccountLists()
                 syncPoints.clear()
                 try await andThen()
@@ -359,6 +370,7 @@ actor SyncEngine {
             let items = try await remote.fetchItems(listId: list.id, sinceIso: nil)
             try await apply(userId: userId, listRows: [list], itemRows: items)
         }
+        try await keepingListsSynced { try await gotThis.pull(userId: userId) }
     }
 
     // The server has answered: first-run claims it didn't return aren't this
@@ -460,6 +472,7 @@ actor SyncEngine {
     func hasUnsyncedChanges(accountId: String) async throws -> Bool {
         let lists = try await listDao.countPendingAccountLists(accountId: accountId)
         let items = try await itemDao.countPendingSyncItemsForAccount(accountId)
-        return lists + items > 0
+        let history = try await gotThis.unsyncedCount(accountId: accountId)
+        return lists + items + history > 0
     }
 }
