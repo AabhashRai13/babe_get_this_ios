@@ -20,7 +20,7 @@ final class ProfileViewModelTests: XCTestCase {
     }
 
     private func buildViewModel() -> ProfileViewModel {
-        ProfileViewModel(account: account, auth: auth, sync: sync, welcome: welcome)
+        ProfileViewModel(account: account, auth: auth, sync: sync, welcome: welcome, disconnectApple: { true })
     }
 
     // The shared fixture seeds a null name/email (logged out), which the existing tests depend

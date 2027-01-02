@@ -28,7 +28,8 @@ final class ProfileAdapterTests: XCTestCase {
         authState.initialize()
         authState.login(token: "t1", userId: "alice-id", userName: "Alice", userEmail: "alice@x.com")
         let vm = ProfileViewModel(account: authState, auth: FakeProfileAuth(log: log),
-                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log))
+                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log),
+                                  disconnectApple: { true })
         XCTAssertEqual(vm.userName, "Alice")
         XCTAssertEqual(vm.userEmail, "alice@x.com")
 
@@ -46,7 +47,8 @@ final class ProfileAdapterTests: XCTestCase {
         authState.initialize()
         authState.login(token: "t1", userId: "u1", userName: "Dev User", userEmail: "first@x.com")
         let vm = ProfileViewModel(account: authState, auth: FakeProfileAuth(log: log),
-                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log))
+                                  sync: FakeProfileSync(log: log), welcome: FakeProfileWelcome(log: log),
+                                  disconnectApple: { true })
 
         authState.updateName("Renamed")
         await waitUntil { vm.userName == "Renamed" }
@@ -161,7 +163,7 @@ final class ProfileAdapterTests: XCTestCase {
         authState.login(token: "t", userId: "user-1", userName: "Alice", userEmail: "alice@x.com")
         let auth = SigningOutProfileAuth(authState: authState, db: db)
         let vm = ProfileViewModel(account: authState, auth: auth, sync: DeferredProfileSync { engine },
-                                  welcome: FakeProfileWelcome(log: log))
+                                  welcome: FakeProfileWelcome(log: log), disconnectApple: { true })
 
         vm.logout()
         await vm.inFlight?.value

@@ -56,7 +56,7 @@ final class ProfileViewModel {
 
     init(account: any ProfileAccountSource, auth: any ProfileAuthenticating,
          sync: any ProfileSyncing, welcome: any ProfileWelcomeResetting,
-         disconnectApple: @escaping @MainActor @Sendable () async -> Bool = { true }) {
+         disconnectApple: @escaping @MainActor @Sendable () async -> Bool) {
         self.account = account
         self.auth = auth
         self.sync = sync
