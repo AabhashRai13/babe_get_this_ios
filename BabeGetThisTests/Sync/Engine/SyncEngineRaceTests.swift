@@ -169,7 +169,10 @@ final class SyncEngineRaceTests: XCTestCase {
         remote.itemRows = [ItemRow(id: "item-1", listId: "list-1", name: "Oat milk", quantity: "1", updatedAt: t11, deletedAt: nil)]
         let items = db.items
         remote.onFetchItems = {
-            try await items.setPickedUp(itemId: "item-1", isPickedUp: true, updatedAt: 5_000, pendingSync: true)
+            try await items.writer.write { db in
+                try ShoppingItemDao.setPickedUp(
+                    db, itemId: "item-1", isPickedUp: true, pickedUpAt: 5_000, updatedAt: 5_000, pendingSync: true)
+            }
         }
 
         assertSuccess(try await engine.catchUp(listId: "list-1"))

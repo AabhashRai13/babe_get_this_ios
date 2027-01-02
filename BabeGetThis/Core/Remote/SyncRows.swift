@@ -8,8 +8,6 @@ import Foundation
 // overwritten anyway — phones never own the LWW clock. It is always present on rows read back from the server.
 //
 // Like Android (`encodeDefaults = true, explicitNulls = true`), nil fields encode as JSON null.
-// `picked_up_at` (migration 006) is deliberately absent: iOS v1 acts as a pre-Got-This client, so it never
-// sends the key and ignores it on rows it reads.
 
 struct ListRow: Equatable, Sendable {
     var id: String
@@ -69,6 +67,8 @@ struct ItemRow: Equatable, Sendable {
     var note: String? = nil
     var updatedAt: String? = nil
     var deletedAt: String? = nil
+    /// The latest tick, whoever made it (migration 006).
+    var pickedUpAt: String? = nil
 }
 
 extension ItemRow: Codable {
@@ -81,6 +81,7 @@ extension ItemRow: Codable {
         case shop, note
         case updatedAt = "updated_at"
         case deletedAt = "deleted_at"
+        case pickedUpAt = "picked_up_at"
     }
 
     init(from decoder: any Decoder) throws {
@@ -95,6 +96,7 @@ extension ItemRow: Codable {
         note = try c.decodeIfPresent(String.self, forKey: .note)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
         deletedAt = try c.decodeIfPresent(String.self, forKey: .deletedAt)
+        pickedUpAt = try c.decodeIfPresent(String.self, forKey: .pickedUpAt)
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -109,5 +111,6 @@ extension ItemRow: Codable {
         try c.encode(note, forKey: .note)
         try c.encode(updatedAt, forKey: .updatedAt)
         try c.encode(deletedAt, forKey: .deletedAt)
+        try c.encode(pickedUpAt, forKey: .pickedUpAt)
     }
 }

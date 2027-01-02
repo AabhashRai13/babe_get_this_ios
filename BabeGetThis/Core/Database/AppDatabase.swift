@@ -31,7 +31,7 @@ struct AppDatabase: Sendable {
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
 
-        // v1 = the Android schema at DB v6 minus pickedUpAt and the Got This tables.
+        // v1 = the Android schema at DB v6 minus pickedUpAt and the Got This tables, which v2 adds.
         migrator.registerMigration("v1") { db in
             try db.create(table: "shopping_lists") { t in
                 t.primaryKey("id", .text)
@@ -73,6 +73,48 @@ struct AppDatabase: Sendable {
                 try db.execute(
                     sql: "INSERT OR IGNORE INTO categories (id, name, isDefault) VALUES (?, ?, 1)",
                     arguments: [id, name])
+            }
+        }
+
+        migrator.registerMigration("v2") { db in
+            try db.alter(table: "shopping_items") { t in t.add(column: "pickedUpAt", .integer) }
+            try db.create(table: "purchases") { t in
+                t.primaryKey("id", .text)
+                t.column("tickId", .text).notNull().indexed()
+                t.column("accountId", .text)
+                t.column("sourceItemId", .text).notNull()
+                t.column("name", .text).notNull()
+                t.column("itemKey", .text).notNull()
+                t.column("categoryId", .text)
+                t.column("boughtAt", .integer).notNull()
+                t.column("deletedAt", .integer)
+                t.column("pendingUpload", .boolean).notNull()
+            }
+            try db.create(index: "index_purchases_accountId_itemKey", on: "purchases", columns: ["accountId", "itemKey"])
+            try db.create(table: "tick_outbox") { t in
+                t.primaryKey("tickId", .text)
+                t.column("accountId", .text).notNull()
+                t.column("itemId", .text).notNull()
+                t.column("listId", .text).notNull()
+                t.column("tickedAt", .integer).notNull()
+                t.column("name", .text).notNull()
+                t.column("categoryId", .text)
+                t.column("undoneAt", .integer)
+                t.column("revision", .integer).notNull()
+            }
+            try db.create(table: "item_mutes") { t in
+                t.column("accountId", .text).notNull()
+                t.column("itemKey", .text).notNull()
+                t.column("keptInARow", .integer).notNull()
+                t.column("mutedUntil", .integer)
+                t.primaryKey(["accountId", "itemKey"])
+            }
+            try db.create(table: "hint_impressions") { t in
+                t.primaryKey("itemId", .text)
+                t.column("accountId", .text).notNull()
+                t.column("canonicalKey", .text).notNull()
+                t.column("shownAt", .integer).notNull()
+                t.column("holdout", .boolean).notNull()
             }
         }
 

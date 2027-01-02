@@ -1,7 +1,6 @@
 import GRDB
 
-// Port of Android `ShoppingItemDao`, minus the Got This queries (pickedUpAt,
-// locked item ids, names for hints): Got This is out of iOS v1.
+// Port of Android `ShoppingItemDao`.
 struct ShoppingItemDao: Sendable {
     let writer: any DatabaseWriter
 
@@ -60,11 +59,21 @@ struct ShoppingItemDao: Sendable {
         try await execute("DELETE FROM shopping_items WHERE id = ?", [id])
     }
 
-    /// A tick or untick.
-    func setPickedUp(itemId: String, isPickedUp: Bool, updatedAt: Int64, pendingSync: Bool) async throws {
-        try await execute(
-            "UPDATE shopping_items SET isPickedUp = ?, updatedAt = ?, pendingSync = ? WHERE id = ?",
-            [isPickedUp, updatedAt, pendingSync, itemId])
+    /// A tick or untick, inside a caller's transaction (`TickStore`).
+    static func setPickedUp(_ db: Database, itemId: String, isPickedUp: Bool, pickedUpAt: Int64?, updatedAt: Int64,
+                            pendingSync: Bool) throws {
+        try db.execute(
+            sql: "UPDATE shopping_items SET isPickedUp = ?, pickedUpAt = ?, updatedAt = ?, pendingSync = ? WHERE id = ?",
+            arguments: [isPickedUp, pickedUpAt, updatedAt, pendingSync, itemId])
+    }
+
+    /// The names still to be bought on one owner's lists (nil is the guest).
+    static func uncheckedNames(_ db: Database, accountId: String?) throws -> [String] {
+        try String.fetchAll(db, sql: """
+            SELECT i.name FROM shopping_items i
+            JOIN shopping_lists l ON l.id = i.listId
+            WHERE i.isPickedUp = 0 AND i.deletedAt IS NULL AND l.deletedAt IS NULL AND l.accountId IS ?
+            """, arguments: [accountId])
     }
 
     // MARK: - Sync primitives

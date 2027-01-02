@@ -4,7 +4,12 @@ enum GotThisRules {
 
     // MARK: Ticks
     static let undoWindowMillis = 2 * hourMillis
-    static let maxNameLength = 500
+    private static let maxNameLength = 500
+
+    /// The server turns down longer names, counted in code points.
+    static func storedName(_ name: String) -> String {
+        String(name.unicodeScalars.prefix(maxNameLength))
+    }
 
     // MARK: Regulars
     static let shopJoinDays = 2

@@ -31,7 +31,6 @@ struct ShoppingListRecord: Codable, Equatable, Sendable, FetchableRecord, Persis
     var onServer: Bool = false
 }
 
-// iOS v1 has no `pickedUpAt`: Got This is out of v1 (see CLAUDE.md).
 struct ShoppingItemRecord: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "shopping_items"
 
@@ -48,6 +47,8 @@ struct ShoppingItemRecord: Codable, Equatable, Sendable, FetchableRecord, Persis
     var updatedAt: Int64
     var deletedAt: Int64? = nil
     var pendingSync: Bool = false
+    /// The latest tick, kept after an untick. Nil for an item ticked before this was recorded.
+    var pickedUpAt: Int64? = nil
 }
 
 struct CategoryRecord: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {

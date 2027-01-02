@@ -7,7 +7,7 @@ protocol ListDetailItemsSource: Sendable {
     func itemsByListId(_ listId: String) -> AsyncThrowingStream<[StoredShoppingItem], any Error>
     func addItem(listId: String, name: String, quantity: String, categoryId: String?, shop: String?,
                  note: String?) async throws -> Result<String, AppError>
-    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<Void, AppError>
+    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<TickResult?, AppError>
     func updateItem(_ item: StoredShoppingItem) async throws -> Result<Void, AppError>
     func deleteItem(itemId: String) async throws -> Result<Void, AppError>
     func restoreItem(_ item: StoredShoppingItem) async throws -> Result<Void, AppError>

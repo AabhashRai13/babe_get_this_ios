@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// Port of Android `ShoppingItemRepository` minus Got This (`TickStore`, `pickedUpAt`)
-/// and reminders, which are out of iOS v1. Writes go through `safeCall`.
+/// Port of Android `ShoppingItemRepository` minus reminders, which are out of iOS v1.
+/// Writes go through `safeCall`.
 ///
 /// One raw lookup decides every write's sync behaviour: items of account lists (shared
 /// or not, Android docs/technical-decisions/008) are marked pendingSync and kick a push;
@@ -13,6 +13,7 @@ struct ShoppingItemRepository: Sendable {
     private let listDao: ShoppingListDao
     private let syncKicker: any SyncKicking
     private let safeCall: SafeCall
+    private let ticks: TickStore
 
     init(
         itemDao: ShoppingItemDao,
@@ -26,6 +27,7 @@ struct ShoppingItemRepository: Sendable {
         self.listDao = listDao
         self.syncKicker = syncKicker
         self.safeCall = safeCall
+        ticks = TickStore(writer: itemDao.writer, now: Self.nowMillis)
     }
 
     private func isSynced(_ listId: String) async throws -> Bool {
@@ -147,14 +149,12 @@ struct ShoppingItemRepository: Sendable {
         }
     }
 
-    /// A missing item is a quiet no-op. iOS v1 never writes `picked_up_at`.
-    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<Void, AppError> {
+    /// A missing item is a quiet no-op, answered with nil.
+    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<TickResult?, AppError> {
         try await safeCall {
-            guard let row = try await itemDao.itemRaw(id: itemId) else { return }
-            let synced = try await isSynced(row.listId)
-            try await itemDao.setPickedUp(
-                itemId: itemId, isPickedUp: isPickedUp, updatedAt: Self.nowMillis(), pendingSync: synced)
-            if synced { syncKicker.pushSoon() }
+            let result = isPickedUp ? try await ticks.tick(itemId: itemId) : try await ticks.untick(itemId: itemId)
+            if let result, result.changed, result.synced { syncKicker.pushSoon() }
+            return result
         }
     }
 
@@ -195,7 +195,7 @@ struct ShoppingItemRepository: Sendable {
         return trimmed
     }
 
-    private static func nowMillis() -> Int64 {
+    @Sendable private static func nowMillis() -> Int64 {
         Int64((Date().timeIntervalSince1970 * 1000).rounded())
     }
 }

@@ -1,9 +1,7 @@
 import XCTest
 @testable import BabeGetThis
 
-/// Port of Android `SyncMappersTest` (origin/feat/got-this). The two `picked_up_at` round-trip cases are
-/// replaced by `testEncodedItemRowNeverContainsPickedUpAt` and `testDecodingIgnoresPickedUpAt`:
-/// iOS v1 acts as a pre-Got-This client and must never send `picked_up_at`.
+/// Port of Android `SyncMappersTest`.
 final class SyncMappersTests: XCTestCase {
     private let iso = "2026-08-01T10:00:00Z"
     private let ms: Int64 = 1_785_578_400_000 // == iso
@@ -21,11 +19,11 @@ final class SyncMappersTests: XCTestCase {
         )
     }
 
-    private func itemRecord(deletedAt: Int64? = nil) -> LocalItemRecord {
+    private func itemRecord(isPickedUp: Bool = true, pickedUpAt: Int64? = nil, deletedAt: Int64? = nil) -> LocalItemRecord {
         LocalItemRecord(
             id: "item-1", listId: "list-1", name: "Milk", quantity: "2 bags",
-            isPickedUp: true, categoryId: "cat-1", shop: "Costco", note: "the blue one",
-            createdAt: 1, updatedAt: 2, deletedAt: deletedAt, pendingSync: true
+            isPickedUp: isPickedUp, categoryId: "cat-1", shop: "Costco", note: "the blue one",
+            createdAt: 1, updatedAt: 2, deletedAt: deletedAt, pendingSync: true, pickedUpAt: pickedUpAt
         )
     }
 
@@ -81,24 +79,38 @@ final class SyncMappersTests: XCTestCase {
         )
     }
 
-    // MARK: - picked_up_at (replaces the two Android round-trip cases)
+    // MARK: - picked_up_at
 
-    func testEncodedItemRowNeverContainsPickedUpAt() throws {
-        let object = try json(itemRecord().toRow())
-
-        XCTAssertFalse(object.keys.contains("picked_up_at"), "iOS v1 must not send picked_up_at, not even as null")
-        XCTAssertEqual(object["is_picked_up"] as? Bool, true)
+    func testTheTickTimeTravelsAsIsoAndNullStaysNull() throws {
+        XCTAssertEqual(try json(itemRecord(pickedUpAt: ms).toRow())["picked_up_at"] as? String, iso)
+        XCTAssertTrue(try json(itemRecord().toRow())["picked_up_at"] is NSNull)
     }
 
-    func testDecodingIgnoresPickedUpAt() throws {
+    func testTheServersTickTimeLandsAsMillisAndNullStaysNull() throws {
         let data = Data("""
         {"id":"i","list_id":"l","name":"n","quantity":"1","is_picked_up":true,
          "updated_at":"\(iso)","deleted_at":null,"picked_up_at":"\(iso)"}
         """.utf8)
+        var row = try JSONDecoder().decode(ItemRow.self, from: data)
+        XCTAssertEqual(try row.toRecord(local: nil).pickedUpAt, ms)
+        row.pickedUpAt = nil
+        XCTAssertNil(try row.toRecord(local: nil).pickedUpAt)
+    }
 
-        let row = try JSONDecoder().decode(ItemRow.self, from: data)
-        XCTAssertEqual(row, ItemRow(id: "i", listId: "l", name: "n", quantity: "1", isPickedUp: true, updatedAt: iso))
-        XCTAssertFalse(try json(row).keys.contains("picked_up_at"))
+    /// The server holds the later of two members' ticks; an untick here must undo this phone's own.
+    func testATickedItemKeepsThisPhonesTickTime() throws {
+        let row = ItemRow(id: "item-1", listId: "list-1", name: "Milk", quantity: "1", isPickedUp: true,
+                          updatedAt: iso, pickedUpAt: iso)
+        XCTAssertEqual(try row.toRecord(local: itemRecord(pickedUpAt: ms - 5_000)).pickedUpAt, ms - 5_000)
+    }
+
+    func testAnItemNotTickedHereTakesTheServersTickTime() throws {
+        var row = ItemRow(id: "item-1", listId: "list-1", name: "Milk", quantity: "1", isPickedUp: true,
+                          updatedAt: iso, pickedUpAt: iso)
+        XCTAssertEqual(try row.toRecord(local: itemRecord(isPickedUp: false, pickedUpAt: ms - 5_000)).pickedUpAt, ms)
+        XCTAssertEqual(try row.toRecord(local: itemRecord()).pickedUpAt, ms)
+        row.isPickedUp = false
+        XCTAssertEqual(try row.toRecord(local: itemRecord(pickedUpAt: ms - 5_000)).pickedUpAt, ms)
     }
 
     // MARK: - row → record (apply direction)

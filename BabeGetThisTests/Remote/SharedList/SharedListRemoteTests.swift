@@ -186,7 +186,7 @@ final class SharedListRemoteTests: XCTestCase {
         #"[{"id":"\#(id)","updated_at":"2026-11-12T10:00:00.123456+00:00"}]"#
     }
 
-    func testUpsertItemsNeverSendsPickedUpAt() async throws {
+    func testUpsertItemsSendsWhetherAndWhenEachWasTicked() async throws {
         SharedListURLStub.enqueue(.init(status: 201, json: Self.stampJSON("item-1")))
 
         let stamps = try await remote.upsertItems([item])
@@ -197,10 +197,10 @@ final class SharedListRemoteTests: XCTestCase {
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.path, "/rest/v1/items")
         XCTAssertTrue(request.header("Prefer")?.contains("resolution=merge-duplicates") == true)
-        XCTAssertFalse(request.bodyString.contains("picked_up_at"), "iOS v1 acts as a pre-Got-This client")
         let body = try XCTUnwrap(try jsonObject(request.body) as? [[String: Any]])
         XCTAssertEqual(body.first?["list_id"] as? String, "list-1")
         XCTAssertEqual(body.first?["is_picked_up"] as? Bool, true)
+        XCTAssertEqual(body.first?.keys.contains("picked_up_at"), true)
     }
 
     // MARK: - fetches
@@ -237,7 +237,7 @@ final class SharedListRemoteTests: XCTestCase {
 
         let rows = try await remote.fetchItems(listId: "list-1", sinceIso: "2026-11-12T09:00:00+00:00")
 
-        XCTAssertEqual(rows.map(\.id), ["item-1"], "picked_up_at on a read row is ignored")
+        XCTAssertEqual(rows.map(\.pickedUpAt), ["2026-11-12T10:00:00+00:00"])
         let request = try onlyRequest()
         XCTAssertEqual(request.path, "/rest/v1/items")
         XCTAssertEqual(request.query("list_id"), ["eq.list-1"])

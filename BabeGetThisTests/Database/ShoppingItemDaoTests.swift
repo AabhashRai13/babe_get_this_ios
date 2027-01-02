@@ -51,10 +51,14 @@ final class ShoppingItemDaoTests: XCTestCase {
         try await listDao.insertList(TestData.listEntity(id: "l1"))
         try await itemDao.insertItem(TestData.itemEntity(id: "i1", listId: "l1"))
 
-        try await itemDao.setPickedUp(itemId: "i1", isPickedUp: true, updatedAt: 99, pendingSync: true)
+        try await itemDao.writer.write { db in
+            try ShoppingItemDao.setPickedUp(
+                db, itemId: "i1", isPickedUp: true, pickedUpAt: 99, updatedAt: 99, pendingSync: true)
+        }
 
         let item = try await itemDao.itemRaw(id: "i1")
         XCTAssertEqual(item?.isPickedUp, true)
+        XCTAssertEqual(item?.pickedUpAt, 99)
         XCTAssertEqual(item?.updatedAt, 99)
         XCTAssertEqual(item?.pendingSync, true)
     }

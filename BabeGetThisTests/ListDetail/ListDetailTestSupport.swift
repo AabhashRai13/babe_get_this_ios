@@ -13,14 +13,14 @@ final class FakeListDetailItemsSource: ListDetailItemsSource, @unchecked Sendabl
     /// Set, reading the items throws it instead of emitting any.
     var readError: AppError?
     var addResult: Result<String, AppError> = .success("new-id")
-    var toggleResult: Result<Void, AppError> = .success(())
+    var toggleResult: Result<TickResult?, AppError> = .success(nil)
     var updateResult: Result<Void, AppError> = .success(())
     var deleteResult: Result<Void, AppError> = .success(())
     var restoreResult: Result<Void, AppError> = .success(())
 
     /// While on, every toggle suspends until `releaseToggle` gives it a result.
     var holdsToggles = false
-    private var heldToggles: [CheckedContinuation<Result<Void, AppError>, Never>] = []
+    private var heldToggles: [CheckedContinuation<Result<TickResult?, AppError>, Never>] = []
     var heldToggleCount: Int { locked { heldToggles.count } }
 
     private(set) var added: [(name: String, quantity: String, categoryId: String?, shop: String?, note: String?)] = []
@@ -57,7 +57,7 @@ final class FakeListDetailItemsSource: ListDetailItemsSource, @unchecked Sendabl
         }
     }
 
-    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<Void, AppError> {
+    func togglePickedUp(itemId: String, isPickedUp: Bool) async throws -> Result<TickResult?, AppError> {
         locked { toggled.append((itemId, isPickedUp)) }
         guard holdsToggles else { return toggleResult }
         return await withCheckedContinuation { continuation in
@@ -66,7 +66,7 @@ final class FakeListDetailItemsSource: ListDetailItemsSource, @unchecked Sendabl
     }
 
     /// Answers the toggle that has been held the longest.
-    func releaseToggle(_ result: Result<Void, AppError> = .success(())) {
+    func releaseToggle(_ result: Result<TickResult?, AppError> = .success(nil)) {
         let oldest = locked { heldToggles.isEmpty ? nil : heldToggles.removeFirst() }
         guard let oldest else { return XCTFail("no toggle is held") }
         oldest.resume(returning: result)
