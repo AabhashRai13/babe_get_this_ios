@@ -7,7 +7,7 @@ final class PredictionScoringTests: XCTestCase {
         let purchases = offsets.map {
             JudgedPurchase(boughtAt: Int64(20_000 + $0) * GotThisTestTime.day + 12 * GotThisTestTime.hour, categoryId: nil)
         }
-        return ItemJudge.scoreLatestShop(purchases, in: GotThisTestTime.utc)
+        return ItemJudge.scoreLatestTrip(purchases, in: GotThisTestTime.utc)
     }
 
     func testTheErrorIsTheDayBoughtMinusTheDayPredicted() {

@@ -25,7 +25,7 @@ final class ItemJudgeTests: XCTestCase {
         XCTAssertEqual(profile.hintWindowDays, 5)
         XCTAssertTrue(profile.showsHint)
         XCTAssertEqual(profile.hintDaysAgo, 3)
-        XCTAssertEqual(profile.shopDays, [baseDay])
+        XCTAssertEqual(profile.tripDays, [baseDay])
     }
 
     func testThreeWeeklyShopsAreRegular() {
@@ -51,9 +51,9 @@ final class ItemJudgeTests: XCTestCase {
     }
 
     func testPurchasesJoinAShopUntilTwoDaysApart() {
-        XCTAssertEqual(judge(days(0, 0), today: 0).shopDays.count, 1)
-        XCTAssertEqual(judge(days(0, 1), today: 1).shopDays.count, 1)
-        XCTAssertEqual(judge(days(0, 2), today: 2).shopDays.count, 2)
+        XCTAssertEqual(judge(days(0, 0), today: 0).tripDays.count, 1)
+        XCTAssertEqual(judge(days(0, 1), today: 1).tripDays.count, 1)
+        XCTAssertEqual(judge(days(0, 2), today: 2).tripDays.count, 2)
     }
 
     func testOneExtraPurchaseDoesNotBreakAWeeklyItem() {
@@ -75,7 +75,7 @@ final class ItemJudgeTests: XCTestCase {
     }
 
     func testOnlyTheLastSevenShopsCount() {
-        XCTAssertEqual(judge(days(0, 7, 14, 21, 28, 35, 42, 49, 56), today: 56).shopDays.count, 7)
+        XCTAssertEqual(judge(days(0, 7, 14, 21, 28, 35, 42, 49, 56), today: 56).tripDays.count, 7)
         let oldOddGapLeftTheWindow = judge(days(0, 3, 33, 40, 47, 54, 61, 68, 75), today: 75)
         XCTAssertTrue(oldOddGapLeftTheWindow.isRegular)
         XCTAssertEqual(oldOddGapLeftTheWindow.usualGapDays, 7)
@@ -142,18 +142,18 @@ final class ItemJudgeTests: XCTestCase {
 
     func testHintAgeCountsFromTheLatestPurchaseNotTheShop() {
         let profile = judge(days(0, 1, category: "cat-snacks"), today: 3)
-        XCTAssertEqual(profile.daysSinceLastShop, 3)
+        XCTAssertEqual(profile.daysSinceLastTrip, 3)
         XCTAssertEqual(profile.hintDaysAgo, 2)
     }
 
     func testPurchasesDatedTomorrowAreIgnored() {
         let profile = judge(days(0, 1), today: 0)
-        XCTAssertEqual(profile.shopDays.count, 1)
+        XCTAssertEqual(profile.tripDays.count, 1)
         XCTAssertEqual(profile.hintDaysAgo, 0)
     }
 
     func testUnsortedPurchasesAreJudgedInTimeOrder() {
-        XCTAssertEqual(judge(days(14, 0, 7), today: 14).shopDays, [baseDay, baseDay + 7, baseDay + 14])
+        XCTAssertEqual(judge(days(14, 0, 7), today: 14).tripDays, [baseDay, baseDay + 7, baseDay + 14])
     }
 
     func testLateEveningAndJustAfterMidnightAreOneShopOfTwoLocalDays() {
@@ -163,17 +163,17 @@ final class ItemJudgeTests: XCTestCase {
         let profile = ItemJudge.profile([JudgedPurchase(boughtAt: late, categoryId: nil),
                                          JudgedPurchase(boughtAt: early, categoryId: nil)],
                                         now: early + GotThisTestTime.hour, in: london)
-        XCTAssertEqual(profile.shopDays, [GotThisDays.epochDay(late, in: london)])
+        XCTAssertEqual(profile.tripDays, [GotThisDays.epochDay(late, in: london)])
         XCTAssertEqual(profile.hintDaysAgo, 0)
     }
 
     func testNoPurchasesMeansNothingIsTrue() {
         let profile = judge([], today: 0)
-        XCTAssertEqual(profile.shopDays, [])
+        XCTAssertEqual(profile.tripDays, [])
         XCTAssertNil(profile.usualGapDays)
         XCTAssertFalse(profile.isRegular)
         XCTAssertFalse(profile.isLapsed)
-        XCTAssertNil(profile.daysSinceLastShop)
+        XCTAssertNil(profile.daysSinceLastTrip)
         XCTAssertFalse(profile.isDue)
         XCTAssertEqual(profile.hintWindowDays, 7)
         XCTAssertFalse(profile.showsHint)

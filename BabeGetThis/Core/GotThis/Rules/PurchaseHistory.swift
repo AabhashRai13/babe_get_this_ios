@@ -63,7 +63,7 @@ struct PurchaseHistory: Sendable {
 
     func predictionError(forKey key: String, now: Int64, in zone: TimeZone) -> Int? {
         guard let group = ItemGroups.group(for: key, in: groups) else { return nil }
-        return ItemJudge.scoreLatestShop(judged(group).filter { $0.boughtAt <= now }, in: zone)
+        return ItemJudge.scoreLatestTrip(judged(group).filter { $0.boughtAt <= now }, in: zone)
     }
 
     // MARK: - Groups

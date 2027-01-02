@@ -13,19 +13,22 @@ struct JudgedPurchase: Equatable, Sendable {
 
 /// What one item's purchases say about it on a given day.
 struct ItemProfile: Equatable, Sendable {
-    /// The first day of each of the last shops, oldest first.
-    let shopDays: [Int]
+    let isDue: Bool
+    let daysOverdue: Int
+    let showsHint: Bool
+    let hintDaysAgo: Int?
+    let hintSource: HintSource
+
+    // MARK: How that was decided, which only the tests read
+
+    /// The first day of each of the last trips, oldest first.
+    let tripDays: [Int]
+    let daysSinceLastTrip: Int?
     let usualGapDays: Double?
     let isRegular: Bool
     /// Was regular, but not bought for so long that the person has probably stopped.
     let isLapsed: Bool
-    let daysSinceLastShop: Int?
-    let isDue: Bool
-    let daysOverdue: Int
     let hintWindowDays: Int
-    let hintSource: HintSource
-    let showsHint: Bool
-    let hintDaysAgo: Int?
 }
 
 enum ItemJudge {
@@ -34,54 +37,52 @@ enum ItemJudge {
         let past = purchases.sorted { $0.boughtAt < $1.boughtAt }
             .map { (day: GotThisDays.epochDay($0.boughtAt, in: zone), categoryId: $0.categoryId) }
             .filter { $0.day <= today }
-        let shops = RecentShops(purchaseDays: past.map(\.day))
-        let daysSinceLastShop = shops.days.last.map { today - $0 }
-        let hintDaysAgo = past.last.map { today - $0.day }
+        let trips = RecentTrips(purchaseDays: past.map(\.day))
 
-        let isLapsed = shops.haveARhythm && Double(daysSinceLastShop!) > GotThisRules.lapseFactor * shops.usualGap!
-        let isRegular = shops.haveARhythm && !isLapsed
-        let daysPastDue = isRegular ? daysSinceLastShop! - Int((GotThisRules.dueFactor * shops.usualGap!).rounded(.up)) : -1
-        let hintWindowDays = isRegular
-            ? max(1, Int(shops.usualGap! / 2))
-            : GotThisRules.categoryWindowDays(past.last { $0.categoryId != nil }?.categoryId)
+        let rhythm = trips.rhythm
+        let isLapsed = rhythm?.isLapsed(on: today) ?? false
+        let currentRhythm = isLapsed ? nil : rhythm
+        let daysPastDue = currentRhythm.map { today - $0.dueDay }
+
+        let hintDaysAgo = past.last.map { today - $0.day }
+        let hintWindowDays = currentRhythm?.hintWindowDays
+            ?? GotThisRules.categoryWindowDays(past.last { $0.categoryId != nil }?.categoryId)
 
         return ItemProfile(
-            shopDays: shops.days,
-            usualGapDays: shops.usualGap,
-            isRegular: isRegular,
-            isLapsed: isLapsed,
-            daysSinceLastShop: daysSinceLastShop,
-            isDue: daysPastDue >= 0,
-            daysOverdue: max(0, daysPastDue),
-            hintWindowDays: hintWindowDays,
-            hintSource: isRegular ? .regular : .category,
+            isDue: daysPastDue.map { $0 >= 0 } ?? false,
+            daysOverdue: max(0, daysPastDue ?? 0),
             showsHint: hintDaysAgo.map { $0 < hintWindowDays } ?? false,
-            hintDaysAgo: hintDaysAgo)
+            hintDaysAgo: hintDaysAgo,
+            hintSource: currentRhythm == nil ? .category : .regular,
+            tripDays: trips.days,
+            daysSinceLastTrip: trips.days.last.map { today - $0 },
+            usualGapDays: trips.usualGap,
+            isRegular: currentRhythm != nil,
+            isLapsed: isLapsed,
+            hintWindowDays: hintWindowDays)
     }
 
     /// How many days after the day predicted from the earlier purchases the newest one came. Nil
-    /// when there was no prediction, or the newest purchase only joins the shop before it.
-    static func scoreLatestShop(_ purchases: [JudgedPurchase], in zone: TimeZone) -> Int? {
+    /// when there was no prediction, or the newest purchase only joins the trip before it.
+    static func scoreLatestTrip(_ purchases: [JudgedPurchase], in zone: TimeZone) -> Int? {
         let days = purchases.map { GotThisDays.epochDay($0.boughtAt, in: zone) }.sorted()
-        let earlier = RecentShops(purchaseDays: days.dropLast())
-        guard let newest = days.last, earlier.haveARhythm, let lastShop = earlier.days.last,
-              newest - lastShop >= GotThisRules.shopJoinDays
+        guard let newest = days.last, let rhythm = RecentTrips(purchaseDays: days.dropLast()).rhythm,
+              newest - rhythm.lastTripDay >= GotThisRules.tripJoinDays
         else { return nil }
-        let predicted = lastShop + Int((earlier.usualGap! + 0.5).rounded(.down))
-        return newest - predicted
+        return newest - rhythm.predictedDay
     }
 }
 
-/// An item's last few shops: purchases a day apart are one shop.
-private struct RecentShops {
+/// An item's last few shopping trips: purchases a day apart are one trip.
+private struct RecentTrips {
     let days: [Int]
 
     init(purchaseDays: [Int]) {
-        var shops: [Int] = []
-        for day in purchaseDays where shops.last.map({ day - $0 >= GotThisRules.shopJoinDays }) ?? true {
-            shops.append(day)
+        var trips: [Int] = []
+        for day in purchaseDays where trips.last.map({ day - $0 >= GotThisRules.tripJoinDays }) ?? true {
+            trips.append(day)
         }
-        days = shops.suffix(GotThisRules.windowShops)
+        days = trips.suffix(GotThisRules.windowTrips)
     }
 
     private var gaps: [Int] { zip(days, days.dropFirst()).map { $1 - $0 } }
@@ -94,12 +95,30 @@ private struct RecentShops {
         return sorted.count.isMultiple(of: 2) ? Double(sorted[middle - 1] + sorted[middle]) / 2 : Double(sorted[middle])
     }
 
-    /// Enough shops, over enough time, with enough gaps close to the usual one.
-    var haveARhythm: Bool {
-        guard days.count >= GotThisRules.minShops, days.last! - days.first! >= GotThisRules.minSpanDays,
-              let usualGap
-        else { return false }
+    /// Nil without enough trips, over enough time, with enough gaps close to the usual one.
+    var rhythm: Rhythm? {
+        guard let usualGap, let first = days.first, let last = days.last,
+              days.count >= GotThisRules.minTrips, last - first >= GotThisRules.minSpanDays
+        else { return nil }
         let steadyGaps = gaps.filter { GotThisRules.steadyGapFactors.contains(Double($0) / usualGap) }
-        return steadyGaps.count >= Int((GotThisRules.steadyShare * Double(gaps.count)).rounded(.up))
+        let isSteady = steadyGaps.count >= Int((GotThisRules.steadyShare * Double(gaps.count)).rounded(.up))
+        return isSteady ? Rhythm(gap: usualGap, lastTripDay: last) : nil
+    }
+}
+
+/// A gap steady enough to predict from.
+private struct Rhythm {
+    let gap: Double
+    let lastTripDay: Int
+
+    var predictedDay: Int { lastTripDay + Int((gap + 0.5).rounded(.down)) }
+
+    /// A little before the predicted day, so the suggestion comes in time.
+    var dueDay: Int { lastTripDay + Int((GotThisRules.dueFactor * gap).rounded(.up)) }
+
+    var hintWindowDays: Int { max(1, Int(gap / 2)) }
+
+    func isLapsed(on day: Int) -> Bool {
+        Double(day - lastTripDay) > GotThisRules.lapseFactor * gap
     }
 }

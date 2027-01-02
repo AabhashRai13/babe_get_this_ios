@@ -10,9 +10,9 @@ enum GotThisRules {
     }
 
     // MARK: Regulars
-    static let shopJoinDays = 2
-    static let windowShops = 7
-    static let minShops = 3
+    static let tripJoinDays = 2
+    static let windowTrips = 7
+    static let minTrips = 3
     static let minSpanDays = 14
     static let steadyShare = 2.0 / 3.0
     static let steadyGapFactors = 0.5...2.0
