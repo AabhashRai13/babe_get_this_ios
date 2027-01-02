@@ -29,7 +29,8 @@ final class LoginTestAuthRepository: AuthRepository, LoginGoogleAuthenticating, 
     func logout() async -> Result<Void, AppError> { fatalError() }
     func updateUserName(_ name: String) async throws(CancellationError) -> Result<AuthUser, AppError> { fatalError() }
     func requestPasswordReset(email: String) async throws(CancellationError) -> Result<Void, AppError> { fatalError() }
-    func resetPassword(email: String, code: String, newPassword: String) async throws(CancellationError) -> Result<AuthUser, AppError> { fatalError() }
+    func verifyResetCode(email: String, code: String) async throws(CancellationError) -> Result<Void, AppError> { fatalError() }
+    func setNewPassword(_ newPassword: String, email: String) async throws(CancellationError) -> Result<AuthUser, AppError> { fatalError() }
     func deleteAccount() async throws(CancellationError) -> Result<Void, AppError> { fatalError() }
 }
 

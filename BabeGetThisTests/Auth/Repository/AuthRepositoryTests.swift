@@ -39,14 +39,16 @@ final class AuthRepositoryTests: XCTestCase {
         let login = try await repository.login(email: "a@b.c", password: "secret1")
         let rename = try await repository.updateUserName("New")
         let requestReset = try await repository.requestPasswordReset(email: "a@b.c")
-        let reset = try await repository.resetPassword(email: "a@b.c", code: "12345678", newPassword: "secret2")
+        let verify = try await repository.verifyResetCode(email: "a@b.c", code: "12345678")
+        let newPassword = try await repository.setNewPassword("secret2", email: "a@b.c")
         let delete = try await repository.deleteAccount()
 
         XCTAssertEqual(register.failure, .network())
         XCTAssertEqual(login.failure, .network())
         XCTAssertEqual(rename.failure, .network())
         XCTAssertEqual(requestReset.failure, .network())
-        XCTAssertEqual(reset.failure, .network())
+        XCTAssertEqual(verify.failure, .network())
+        XCTAssertEqual(newPassword.failure, .network())
         XCTAssertEqual(delete.failure, .network())
         XCTAssertEqual(remote.calls, [], "nothing may reach Supabase while offline")
         XCTAssertEqual(authState.authState, .authenticated(userId: "user-1"))
@@ -221,10 +223,12 @@ final class AuthRepositoryTests: XCTestCase {
         XCTAssertEqual(remote.calls, ["requestPasswordReset(ann@example.com)"])
     }
 
-    func testResetPasswordVerifiesTheCodeThenSetsThePasswordAndSignsIn() async throws {
+    func testSettingANewPasswordAfterTheCodeSignsIn() async throws {
         remote.storedSession = AuthRepositoryFakeRemote.session(token: "access-r", user: AuthRepositoryFakeRemote.user(name: nil))
 
-        let user = try await repository.resetPassword(email: "ann@example.com", code: "12345678", newPassword: "secret2").get()
+        try await repository.verifyResetCode(email: "ann@example.com", code: "12345678").get()
+        XCTAssertEqual(authState.authState, .unauthenticated, "not before the password is set")
+        let user = try await repository.setNewPassword("secret2", email: "ann@example.com").get()
 
         XCTAssertEqual(remote.calls, [
             "verifyRecoveryCode(ann@example.com,12345678)", "updatePassword(secret2)", "currentSession",
@@ -237,7 +241,7 @@ final class AuthRepositoryTests: XCTestCase {
     func testAWrongResetCodeIsExplained() async throws {
         remote.failure = AuthRepositoryProviderFailure(message: "Token has expired or is invalid")
 
-        let result = try await repository.resetPassword(email: "ann@example.com", code: "00000000", newPassword: "secret2")
+        let result = try await repository.verifyResetCode(email: "ann@example.com", code: "00000000")
 
         XCTAssertEqual(result.failure, .auth("That code has expired. Request a new one."))
         XCTAssertEqual(authState.authState, .unauthenticated)

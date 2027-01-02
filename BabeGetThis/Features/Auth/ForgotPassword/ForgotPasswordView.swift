@@ -67,7 +67,19 @@ struct ForgotPasswordView: View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(ForgotPasswordScreenCopy.fields(codeSent: viewModel.codeSent), id: \.self) { stepField($0) }
             primaryButton
+            if viewModel.codeSent { newCodeButton }
         }
+    }
+
+    private var newCodeButton: some View {
+        Button(.authSendNewCode) {
+            viewModel.sendNewCode()
+            focus = .code
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(AppColors.primary)
+        .frame(maxWidth: .infinity, minHeight: AppMetrics.minTapTarget)
+        .disabled(viewModel.isLoading)
     }
 
     @ViewBuilder
@@ -90,6 +102,7 @@ struct ForgotPasswordView: View {
                     .keyboardType(.numberPad)
                     .textContentType(.oneTimeCode)
                     .focused($focus, equals: .code)
+                    .disabled(viewModel.isCodeAccepted)
             }
         case .newPassword:
             fieldBox(icon: "lock", error: viewModel.passwordError, trailing: toggle) {

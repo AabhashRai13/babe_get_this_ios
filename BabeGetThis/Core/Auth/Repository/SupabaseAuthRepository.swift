@@ -99,13 +99,16 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
         }
     }
 
-    func resetPassword(email: String, code: String, newPassword: String) async throws(CancellationError) -> Result<AuthUser, AppError> {
+    func verifyResetCode(email: String, code: String) async throws(CancellationError) -> Result<Void, AppError> {
         try await runCatchingAuth {
-            // Verifying the recovery code signs the user in, so the password update has a
-            // session to work with and the user lands in the app authenticated.
             try await remote.verifyRecoveryCode(email: email, code: code)
             try await remote.updatePassword(newPassword)
             guard let session = remote.currentSession() else { throw AuthRepositoryFailure.noSession }
+        }
+    }
+
+    func setNewPassword(_ newPassword: String, email: String) async throws(CancellationError) -> Result<AuthUser, AppError> {
+        try await runCatchingAuth {
             return persist(session, fallbackName: Self.localPart(of: email), fallbackEmail: email)
         }
     }

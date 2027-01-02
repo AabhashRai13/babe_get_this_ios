@@ -19,6 +19,8 @@ final class ForgotPasswordViewModel {
     private(set) var emailError: String?
     private(set) var passwordError: String?
     private(set) var codeSent = false
+    /// The server takes a code only once, so after this only the new password is sent again.
+    private(set) var isCodeAccepted = false
     private(set) var isLoading = false
     private(set) var errorMessage: String?
 
@@ -60,6 +62,17 @@ final class ForgotPasswordViewModel {
     }
 
     func sendCode() {
+        requestCode { $0.codeSent = true }
+    }
+
+    func sendNewCode() {
+        requestCode {
+            $0.code = ""
+            $0.isCodeAccepted = false
+        }
+    }
+
+    private func requestCode(onSent: @escaping @MainActor (ForgotPasswordViewModel) -> Void) {
         guard isEmailValid, !isLoading else { return }
         let email = email
         isLoading = true
@@ -76,7 +89,7 @@ final class ForgotPasswordViewModel {
             guard let self else { return }
             isLoading = false
             switch result {
-            case .success: codeSent = true
+            case .success: onSent(self)
             case .failure(let error): errorMessage = error.message
             }
         }
@@ -84,14 +97,21 @@ final class ForgotPasswordViewModel {
 
     func resetPassword() {
         guard isResetFormValid, !isLoading else { return }
-        let email = email, code = code, newPassword = newPassword
+        let email = email, newPassword = newPassword
+        let unverifiedCode = isCodeAccepted ? nil : code
         isLoading = true
         errorMessage = nil
 
         inFlight = Task { [weak self, authRepository] in
             let result: Result<AuthUser, AppError>
             do {
-                result = try await authRepository.resetPassword(email: email, code: code, newPassword: newPassword)
+                if let unverifiedCode, case .failure(let error) =
+                    try await authRepository.verifyResetCode(email: email, code: unverifiedCode) {
+                    result = .failure(error)
+                } else {
+                    self?.isCodeAccepted = true
+                    result = try await authRepository.setNewPassword(newPassword, email: email)
+                }
             } catch {
                 self?.isLoading = false
                 return

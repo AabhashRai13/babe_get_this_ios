@@ -34,7 +34,11 @@ final class ScreensAuthRepository: AuthRepository, LoginGoogleAuthenticating, @u
         return resetRequestResult
     }
 
-    func resetPassword(email: String, code: String, newPassword: String) async throws(CancellationError) -> Result<AuthUser, AppError> {
+    func verifyResetCode(email: String, code: String) async throws(CancellationError) -> Result<Void, AppError> {
+        .success(())
+    }
+
+    func setNewPassword(_ newPassword: String, email: String) async throws(CancellationError) -> Result<AuthUser, AppError> {
         .success(Self.user)
     }
 
