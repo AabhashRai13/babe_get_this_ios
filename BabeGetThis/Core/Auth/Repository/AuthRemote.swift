@@ -93,7 +93,7 @@ final class SupabaseAuthRemote: AuthRemote, AuthIdTokenRemote {
 
     func deleteUser() async throws {
         // The anon key can't touch auth.users, so a security-definer function does it.
-        try await client.rpc("delete_user").execute()
+        try await client.withLiveSession.rpc("delete_user").execute()
     }
 
     /// supabase-swift removes the stored session before it posts /logout, so even a

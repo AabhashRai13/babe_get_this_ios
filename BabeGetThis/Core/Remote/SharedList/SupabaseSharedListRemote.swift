@@ -14,7 +14,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
 
     func insertList(_ row: ListRow) async throws -> Bool {
         do {
-            try await client.from("lists").insert(row, returning: .minimal).execute()
+            try await client.withLiveSession.from("lists").insert(row, returning: .minimal).execute()
             return true
         } catch let error as PostgrestError {
             // 23505 = unique violation: the list row (or, astronomically, the share code) already exists
@@ -25,7 +25,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
     }
 
     func setShareCode(listId: String, code: String) async throws -> String? {
-        let rows: [ListRow] = try await client.from("lists")
+        let rows: [ListRow] = try await client.withLiveSession.from("lists")
             .update(["share_code": code], returning: .representation)
             .eq("id", value: listId)
             .execute()
@@ -43,7 +43,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
 
     /// One row by primary key: never more than a page.
     func fetchList(listId: String, sinceIso: String?) async throws -> [ListRow] {
-        var query = client.from("lists").select().eq("id", value: listId)
+        var query = try await client.withLiveSession.from("lists").select().eq("id", value: listId)
         if let sinceIso { query = query.gte("updated_at", value: sinceIso) }
         return try await query.execute().value
     }
@@ -69,7 +69,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
 
     func joinListByCode(_ code: String) async throws -> String? {
         do {
-            let listId: String = try await client.rpc("join_list_by_code", params: ["p_code": code])
+            let listId: String = try await client.withLiveSession.rpc("join_list_by_code", params: ["p_code": code])
                 .execute()
                 .value
             return listId
@@ -201,7 +201,7 @@ final class SupabaseSharedListRemote: SharedListRemote {
         where filter: (PostgrestFilterBuilder) -> PostgrestFilterBuilder
     ) async throws -> [Row] {
         try await SharedListPaging.fetchAll(cursorOf: cursorOf) { cursor in
-            var query = filter(client.from(table).select())
+            var query = filter(try await client.withLiveSession.from(table).select())
             if let cursor { query = query.or(SharedListPaging.afterFilter(cursor)) }
             return try await query
                 .order("updated_at", ascending: true)

@@ -14,6 +14,12 @@ final class SafeCallTests: XCTestCase {
     // Mapping only: nothing is reported.
     private let safeCall = SafeCall(reporter: SilentAppErrorReporter())
 
+    func testAMissingSupabaseSessionIsUnauthorized() {
+        XCTAssertEqual(
+            SafeCall.map(AuthError.sessionMissing, onUnauthorized: { .unauthorized() }, onClientError: { _ in .unknown() }),
+            .unauthorized())
+    }
+
     func testReturnsSuccessWhenBlockCompletesNormally() async throws {
         let result = try await safeCall { 42 }
         XCTAssertEqual(.success(42), result)

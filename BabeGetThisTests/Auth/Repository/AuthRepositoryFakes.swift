@@ -15,6 +15,7 @@ final class AuthRepositoryFakeRemote: AuthRemote, @unchecked Sendable {
     var deleteUserError: (any Error)?
     var signOutError: (any Error)?
     var onSignOut: (() -> Void)?
+    var onDeleteUser: (() -> Void)?
 
     var calls: [String] { lock.withLock { recorded } }
 
@@ -69,6 +70,7 @@ final class AuthRepositoryFakeRemote: AuthRemote, @unchecked Sendable {
 
     func deleteUser() async throws {
         try record("deleteUser")
+        onDeleteUser?()
         if let deleteUserError { throw deleteUserError }
     }
 

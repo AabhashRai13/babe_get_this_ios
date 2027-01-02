@@ -1,4 +1,5 @@
 import Foundation
+import Supabase
 import XCTest
 @testable import BabeGetThis
 
@@ -258,8 +259,20 @@ final class AuthRepositoryTests: XCTestCase {
     func testDeleteAccountWithoutASessionFailsWithoutCallingTheServer() async throws {
         let result = try await repository.deleteAccount()
 
-        XCTAssertEqual(result.failure, .auth("Authentication failed. Please try again."))
-        XCTAssertEqual(remote.calls, ["currentSession"])
+        XCTAssertEqual(result.failure, .auth("Sign in again first, then delete your account."))
+        XCTAssertFalse(remote.calls.contains("deleteUser"))
+    }
+
+    // The refresh before the call finds out that the session is gone.
+    func testDeleteAccountSaysToSignInWhenTheSessionTurnsOutToBeLost() async throws {
+        signIn()
+        remote.onDeleteUser = { [remote] in remote?.storedSession = nil }
+        remote.deleteUserError = AuthError.sessionMissing
+
+        let result = try await repository.deleteAccount()
+
+        XCTAssertEqual(result.failure, .auth("Sign in again first, then delete your account."))
+        XCTAssertEqual(authState.authState, .authenticated(userId: "user-1"))
     }
 
     func testAFailedDeleteKeepsTheUserSignedIn() async throws {

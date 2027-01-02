@@ -76,6 +76,7 @@ struct SafeCall: Sendable {
             if case .api(_, _, _, let response) = error {
                 return mapSupabaseStatus(response.statusCode, onUnauthorized, onClientError)
             }
+            if case .sessionMissing = error { return onUnauthorized() }
             return unrecognised(error)
         case let error as FunctionsError:
             if case .httpError(let code, _) = error {

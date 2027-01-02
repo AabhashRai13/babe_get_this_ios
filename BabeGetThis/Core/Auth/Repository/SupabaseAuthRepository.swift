@@ -112,8 +112,14 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
 
     func deleteAccount() async throws(CancellationError) -> Result<Void, AppError> {
         try await runCatchingAuth {
-            guard remote.currentSession() != nil else { throw AuthRepositoryFailure.notSignedIn }
-            try await remote.deleteUser()
+            try requireSessionToDelete()
+            do {
+                try await remote.deleteUser()
+            } catch {
+                // Supabase drops a session whose refresh was refused.
+                try requireSessionToDelete()
+                throw error
+            }
             // The user row is gone, so the server can't cleanly end the session: clear
             // everything locally, in the same order as logout().
             authStateManager.logout()
@@ -126,6 +132,21 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
     /// A failed sign-out (offline) still clears the stored session, so it is ignored.
     private func clearSupabaseSession() async {
         try? await remote.signOut()
+    }
+
+    private func requireSessionToDelete() throws {
+        guard remote.currentSession() != nil else {
+            throw AppErrorException(.auth(String(localized: .authErrorSignInToDelete)))
+        }
+    }
+
+    /// After a lost session the last account's lists are still here, and another account's sign-in
+    /// removes them (ACCT-03), with the changes that never reached the server.
+    private func confirmReplacingLists(with userId: String) async throws {
+        guard let accountSwitch, let previous = authStateManager.dataOwnerId, previous != userId,
+              await !accountSwitch.mayReplaceLists(of: previous) else { return }
+        await clearSupabaseSession()
+        throw AppErrorException(.unauthorized(String(localized: .accountSwitchDeclined)))
     }
 
     /// Copies the session into our own storage (which flips the state to authenticated)
@@ -171,6 +192,8 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
             // several causes deep: walk the chain before calling it bad credentials.
             if AuthErrorMapper.isNetworkFailure(error) { return .failure(.network()) }
             return .failure(.auth(AuthErrorMapper.friendlyMessage(for: error)))
+        } catch let error as AppErrorException {
+            return .failure(error.appError)
         }
     }
 }
@@ -179,5 +202,4 @@ final class SupabaseAuthRepository: AuthRepository, LoginGoogleAuthenticating, L
 /// generic copy, as Android does for its `error(...)` calls.
 enum AuthRepositoryFailure: Error, Equatable {
     case noSession
-    case notSignedIn
 }

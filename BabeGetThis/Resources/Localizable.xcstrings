@@ -12,6 +12,54 @@
         }
       }
     },
+    "account_switch_body" : {
+      "comment" : "iOS only. Body of account_switch_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some changes from your last account haven't been saved. If you continue with this account, they'll be lost. To save them, sign in the way you did before."
+          }
+        }
+      }
+    },
+    "account_switch_confirm" : {
+      "comment" : "iOS only. Confirms account_switch_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue and lose them"
+          }
+        }
+      }
+    },
+    "account_switch_declined" : {
+      "comment" : "iOS only. Shown after cancelling account_switch_title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your lists are still here. Sign in with your last account to save them."
+          }
+        }
+      }
+    },
+    "account_switch_title" : {
+      "comment" : "iOS only. Signing in with another account than the one whose lists are on this phone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a different account?"
+          }
+        }
+      }
+    },
     "action_complete" : {
       "comment" : "Default VoiceOver action for swiping a card to the right.",
       "extractionState" : "manual",
@@ -217,6 +265,18 @@
         }
       }
     },
+    "auth_error_code_too_soon" : {
+      "comment" : "iOS only. The server limits how often it sends a reset code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wait a minute before asking for another code."
+          }
+        }
+      }
+    },
     "auth_error_email_not_confirmed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -291,6 +351,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Invalid email or password."
+          }
+        }
+      }
+    },
+    "auth_error_same_password" : {
+      "comment" : "iOS only. The new password equals the old one.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That's the password you already have. Choose a different one."
+          }
+        }
+      }
+    },
+    "auth_error_sign_in_to_delete" : {
+      "comment" : "iOS only. Deleting the account after the session was lost.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in again first, then delete your account."
           }
         }
       }
@@ -518,6 +602,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Send code"
+          }
+        }
+      }
+    },
+    "auth_send_new_code" : {
+      "comment" : "iOS only. Asks for another password-reset code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send a new code"
           }
         }
       }
@@ -852,6 +948,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Something went wrong. Please try again."
+          }
+        }
+      }
+    },
+    "error_item_gone" : {
+      "comment" : "iOS only. Saving an edit of an item someone else deleted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That item no longer exists."
           }
         }
       }
@@ -1656,6 +1764,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sign in to share lists."
+          }
+        }
+      }
+    },
+    "share_error_too_many_attempts" : {
+      "comment" : "iOS only. The server limits wrong share codes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too many wrong codes. Try again in an hour."
           }
         }
       }

@@ -18,6 +18,10 @@ final class SupabaseAuthRemoteTests: XCTestCase {
     "refresh_token":"refresh-1","user":\(userJSON)}
     """
 
+    private static let expiredSessionJSON = sessionJSON
+        .replacingOccurrences(of: "4102444800", with: "1000000000")
+        .replacingOccurrences(of: "access-1", with: "expired-access")
+
     override func setUp() {
         super.setUp()
         AuthRemoteURLStub.reset()
@@ -102,6 +106,32 @@ final class SupabaseAuthRemoteTests: XCTestCase {
         XCTAssertEqual(request.method, "POST")
         XCTAssertEqual(request.path, "/rest/v1/rpc/delete_user")
         XCTAssertEqual(request.header("Authorization"), "Bearer access-1")
+    }
+
+    // supabase-swift would send the public key instead, and the server would delete nobody and say it had.
+    func testDeleteUserWithAnExpiredTokenAndAFailedRefreshNeverReachesTheServer() async throws {
+        AuthRemoteURLStub.enqueue(.init(json: Self.expiredSessionJSON))
+        _ = try await remote.signIn(email: "ann@example.com", password: "secret1")
+        for _ in 0..<10 { AuthRemoteURLStub.enqueue(.init(status: 429, json: #"{"message":"rate limited"}"#)) }
+
+        do {
+            try await remote.deleteUser()
+            XCTFail("expected the failed refresh to be thrown")
+        } catch {}
+
+        XCTAssertFalse(AuthRemoteURLStub.requests.contains { $0.path.hasPrefix("/rest/") })
+    }
+
+    func testDeleteUserWithAnExpiredTokenSendsTheRefreshedOne() async throws {
+        AuthRemoteURLStub.enqueue(.init(json: Self.expiredSessionJSON))
+        _ = try await remote.signIn(email: "ann@example.com", password: "secret1")
+        AuthRemoteURLStub.enqueue(.init(json: Self.sessionJSON))
+        AuthRemoteURLStub.enqueue(.init(status: 204, json: ""))
+
+        try await remote.deleteUser()
+
+        XCTAssertEqual(AuthRemoteURLStub.requests.last?.path, "/rest/v1/rpc/delete_user")
+        XCTAssertEqual(AuthRemoteURLStub.requests.last?.header("Authorization"), "Bearer access-1")
     }
 
     // Offline sign-out: the stored session is gone even though /logout failed.
