@@ -42,8 +42,11 @@ final class WeeklyHeadsUpTests: XCTestCase {
     }
 
     func testAnAnswerGivenInSystemSettingsIsNoticedOnReturn() async throws {
-        gate.answer = .refused
+        gate.answer = .notAsked
         let model = try makeModel()
+        await model.resumed()
+        XCTAssertTrue(model.offersWeeklyHeadsUp)
+        gate.answer = .refused
         await model.resumed()
         XCTAssertFalse(model.offersWeeklyHeadsUp)
     }
