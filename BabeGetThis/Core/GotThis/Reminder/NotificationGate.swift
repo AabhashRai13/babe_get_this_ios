@@ -15,6 +15,8 @@ protocol NotificationGate: Sendable {
     /// Replaces the notification scheduled before, if it has not fired.
     func schedule(_ plan: RunningLowPlan, in zone: TimeZone) async throws
     func cancelScheduled() async
+    /// Takes one that has already fired off the lock screen and out of Notification Center.
+    func removeShown() async
 }
 
 struct SystemNotificationGate: NotificationGate {
@@ -45,6 +47,10 @@ struct SystemNotificationGate: NotificationGate {
 
     func cancelScheduled() async {
         center.removePendingNotificationRequests(withIdentifiers: [Self.runningLowIdentifier])
+    }
+
+    func removeShown() async {
+        center.removeDeliveredNotifications(withIdentifiers: [Self.runningLowIdentifier])
     }
 
     /// The components carry no time zone, so it is 18:00 wherever the phone is by then.

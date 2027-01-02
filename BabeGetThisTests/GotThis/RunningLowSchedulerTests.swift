@@ -22,6 +22,10 @@ final class RunningLowSchedulerTests: XCTestCase {
         database = try AppDatabase.inMemory()
         repository = GotThisRepository(database: database, prefs: prefs, syncKicker: CountingSyncKicker(),
                                        safeCall: SafeCall(reporter: SilentAppErrorReporter()), now: clock.read)
+        makeScheduler()
+    }
+
+    private func makeScheduler() {
         switches = GotThisSwitches(prefs: prefs, flags: FakeFeatureFlags())
         let (remote, owner, session) = (remote, owner, session)
         scheduler = RunningLowScheduler(
@@ -35,9 +39,9 @@ final class RunningLowSchedulerTests: XCTestCase {
     }
 
     private func buyEverySaturday(_ name: String = "Eggs", as accountId: String?) async throws {
-        try await database.insert([31 - 31, 7, 14, 21].map { dayOfMonth in
-            let boughtAt = dayOfMonth == 0 ? GotThisTestTime.millis(2026, 10, 31, 12) : GotThisTestTime.millis(2026, 11, dayOfMonth, 12)
-            return TestData.purchase("\(name)-\(dayOfMonth)", accountId: accountId, itemKey: ItemKey.of(name), name: name, boughtAt: boughtAt)
+        let saturdays = [GotThisTestTime.millis(2026, 10, 31, 12)] + [7, 14, 21].map { GotThisTestTime.millis(2026, 11, $0, 12) }
+        try await database.insert(saturdays.map {
+            TestData.purchase("\(name)-\($0)", accountId: accountId, itemKey: ItemKey.of(name), name: name, boughtAt: $0)
         })
     }
 
@@ -85,6 +89,31 @@ final class RunningLowSchedulerTests: XCTestCase {
         await scheduler.refresh(.allowed)
         XCTAssertNotEqual(gate.scheduled?.isoWeek, first.isoWeek)
         XCTAssertEqual(Set(remote.claimedWeeks).count, remote.claimedWeeks.count)
+    }
+
+    /// The app can be killed while it waits for a claim, and the notification planned before then still fires.
+    func testAPlannedWeekIsRememberedUntilItsNotificationIsReplaced() async throws {
+        signIn()
+        let thursday = GotThisTestTime.millis(2026, 11, 26, 12)
+        clock.now = thursday
+        try await database.insert([21, 14, 7].map {
+            TestData.purchase("c\($0)", itemKey: "coffee", name: "Coffee", boughtAt: thursday - $0 * day)
+        })
+        await scheduler.refresh(.allowed)
+        let tonight = try XCTUnwrap(gate.scheduled?.firesAt)
+
+        try await database.insert([TestData.purchase("c0", itemKey: "coffee", name: "Coffee", boughtAt: thursday)])
+        remote.claimReply = { [prefs] _ in
+            XCTAssertEqual(prefs.runningLowWeeks("u1").first?.firesAt, tonight)
+            return true
+        }
+        await scheduler.refresh(.allowed)
+
+        XCTAssertEqual(remote.claimedWeeks, ["2026-W48", "2026-W49"])
+        XCTAssertEqual(prefs.runningLowWeeks("u1"), [
+            RunningLowWeek(isoWeek: "2026-W48", isOurs: true),
+            RunningLowWeek(isoWeek: "2026-W49", isOurs: true, firesAt: gate.scheduled?.firesAt),
+        ])
     }
 
     func testAClaimThatFailsSchedulesNothingAndIsTriedNextTime() async throws {
@@ -165,6 +194,29 @@ final class RunningLowSchedulerTests: XCTestCase {
         XCTAssertNil(gate.scheduled)
     }
 
+    // MARK: - Already shown
+
+    func testAnOrdinaryRefreshLeavesAShownNotificationToBeRead() async throws {
+        signIn()
+        try await buyEverySaturday(as: "u1")
+        await scheduler.refresh(.allowed)
+        clock.now = friday + 1
+        await scheduler.refresh(.allowed)
+        await scheduler.refresh(.onlyWeeksAlreadyWon)
+        XCTAssertEqual(gate.removalsOfShown, 0)
+    }
+
+    func testAChangeOfOwnerTakesAShownNotificationAway() async throws {
+        signIn()
+        await scheduler.refresh(.allowed)
+        signIn("u2")
+        await scheduler.refresh(.allowed)
+        XCTAssertEqual(gate.removalsOfShown, 1)
+        signIn(nil)
+        await scheduler.refresh(.allowed)
+        XCTAssertEqual(gate.removalsOfShown, 2)
+    }
+
     // MARK: - Nobody to tell
 
     func testWithoutPermissionNothingIsClaimed() async throws {
@@ -181,19 +233,12 @@ final class RunningLowSchedulerTests: XCTestCase {
     func testAHoldoutPersonGetsNothingAndClaimsNothing() async throws {
         prefs.holdoutOn = true
         prefs.guestHoldoutNumber = 0
-        switches = GotThisSwitches(prefs: prefs, flags: FakeFeatureFlags())
-        try await setUpScheduler()
+        makeScheduler()
         try await buyEverySaturday(as: nil)
         await scheduler.refresh(.allowed)
         XCTAssertNil(gate.scheduled)
         XCTAssertEqual(prefs.runningLowWeeks(""), [])
-    }
-
-    private func setUpScheduler() async throws {
-        let (owner, session) = (owner, session)
-        scheduler = RunningLowScheduler(
-            repository: repository, prefs: prefs, switches: switches, notifications: gate, remote: { nil },
-            ownerId: { owner.value }, liveSessionUserId: { session.value }, now: clock.read, zone: { GotThisTestTime.utc })
+        XCTAssertEqual(remote.claimedWeeks, [])
     }
 
     // MARK: - In the app
@@ -210,60 +255,65 @@ final class RunningLowSchedulerTests: XCTestCase {
         XCTAssertFalse(prefs.killed)
     }
 
-    func testTheAppPlansAfterASyncAndWithdrawsWhenTheSwitchGoesOffOrHistoryIsCleared() async throws {
-        let now = Int64(Date().timeIntervalSince1970 * 1000)
-        func seed() async throws {
-            try await database.insert([22, 15, 8].map {
-                TestData.purchase("real-\($0)", accountId: nil, itemKey: "egg", name: "Eggs", boughtAt: now - Int64($0) * day)
-            })
-        }
-        try await seed()
-        let container = AppContainer(config: .preview, authState: AuthStateManager(tokenStore: InMemoryTokenStore()),
-                                     database: database, ownership: FakeListOwnershipStore(), gotThisPrefs: prefs,
-                                     notifications: gate)
-        container.start(syncEngine: TriggerFakeEngine(), network: TriggerFakeNetwork(), sessionStatuses: AsyncStream { _ in })
-        container.scenePhaseChanged(.active)
-        await listDetailEventually("never planned") { gate.scheduled != nil }
+    private func startApp(as userId: String? = nil, engine: TriggerFakeEngine = TriggerFakeEngine(),
+                          network: TriggerFakeNetwork = TriggerFakeNetwork()) -> AppContainer {
+        let container = AppContainer(config: .preview, authState: authStateFor(userId), database: database,
+                                     ownership: FakeListOwnershipStore(), gotThisPrefs: prefs, notifications: gate)
+        container.start(syncEngine: engine, network: network, sessionStatuses: AsyncStream { _ in })
+        return container
+    }
 
+    /// The app reads the real clock.
+    private nonisolated static func eggsDueNow(boughtBy accountId: String? = nil) -> [PurchaseRecord] {
+        [22, 15, 8].map {
+            TestData.purchase("real-\($0)", accountId: accountId, itemKey: "egg", name: "Eggs",
+                              boughtAt: Date.nowMillis() - $0 * GotThisTestTime.day)
+        }
+    }
+
+    func testTheAppPlansFromWhatASyncBrought() async throws {
+        let (engine, network) = (TriggerFakeEngine(), TriggerFakeNetwork())
+        let container = startApp(engine: engine, network: network)
+        await listDetailEventually("never looked at launch") { gate.withdrawals == 1 }
+
+        engine.onCatchUpAccount = { [database] in try await database?.insert(Self.eggsDueNow()) }
+        network.becomeAvailable()
+
+        await listDetailEventually("never planned") { gate.scheduled != nil }
+        withExtendedLifetime(container) {}
+    }
+
+    func testTheAppFollowsTheSwitch() async throws {
+        try await database.insert(Self.eggsDueNow())
+        let container = startApp()
+        await listDetailEventually("never planned") { gate.scheduled != nil }
         container.gotThisSwitches.runningLowEnabled = false
         await listDetailEventually("still planned with the switch off") { gate.scheduled == nil }
         container.gotThisSwitches.runningLowEnabled = true
         await listDetailEventually("never planned again") { gate.scheduled != nil }
+    }
+
+    func testClearingHistoryInTheAppLeavesNoNotificationBehind() async throws {
+        try await database.insert(Self.eggsDueNow())
+        let container = startApp()
+        await listDetailEventually("never planned") { gate.scheduled != nil }
 
         _ = await container.purchaseHistory.clearPurchaseHistory()
-        await listDetailEventually("still planned after a clear") { gate.scheduled == nil }
-    }
-}
 
-final class FakeNotificationGate: NotificationGate, @unchecked Sendable {
-    private let lock = NSLock()
-    private var _answer = NotificationPermission.allowed
-    private var _scheduled: RunningLowPlan?
-    private var _requests = 0
-    private var _grants = true
-
-    var answer: NotificationPermission {
-        get { lock.withLock { _answer } }
-        set { lock.withLock { _answer = newValue } }
-    }
-    /// What the person says when asked.
-    var grants: Bool {
-        get { lock.withLock { _grants } }
-        set { lock.withLock { _grants = newValue } }
-    }
-    var scheduled: RunningLowPlan? { lock.withLock { _scheduled } }
-    var requests: Int { lock.withLock { _requests } }
-
-    func permission() async -> NotificationPermission { answer }
-
-    func requestPermission() async -> Bool {
-        lock.withLock {
-            _requests += 1
-            _answer = _grants ? .allowed : .refused
-            return _grants
-        }
+        XCTAssertNil(gate.scheduled)
+        XCTAssertEqual(gate.removalsOfShown, 1)
     }
 
-    func schedule(_ plan: RunningLowPlan, in zone: TimeZone) async throws { lock.withLock { _scheduled = plan } }
-    func cancelScheduled() async { lock.withLock { _scheduled = nil } }
+    func testSigningOutOfTheAppLeavesNoNotificationBehind() async throws {
+        try await database.insert(Self.eggsDueNow(boughtBy: "u1"))
+        let weeksAhead = Set((0...7).map { GotThisDays.isoWeek(Date.nowMillis() + $0 * day, in: .current) })
+        prefs.setRunningLowWeeks("u1", weeksAhead.sorted().map { RunningLowWeek(isoWeek: $0, isOurs: true) })
+        let container = startApp(as: "u1")
+        await listDetailEventually("never planned") { gate.scheduled != nil }
+
+        container.authState.logout()
+
+        await listDetailEventually("still planned after signing out") { gate.scheduled == nil }
+        XCTAssertEqual(gate.removalsOfShown, 1)
+    }
 }

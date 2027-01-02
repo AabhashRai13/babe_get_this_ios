@@ -10,10 +10,6 @@ actor RunningLowScheduler {
         case onlyWeeksAlreadyWon
     }
 
-    private enum WeekAnswer {
-        case ours, taken, unknown
-    }
-
     private let repository: GotThisRepository
     private let prefs: any GotThisPrefs
     private let switches: GotThisSwitches
@@ -24,6 +20,8 @@ actor RunningLowScheduler {
     private let now: @Sendable () -> Int64
     private let zone: @Sendable () -> TimeZone
     private var lastRefresh: Task<Void, Never>?
+    /// Nil until the first plan since launch.
+    private var lastAccountId: String?
 
     init(repository: GotThisRepository, prefs: any GotThisPrefs, switches: GotThisSwitches,
          notifications: any NotificationGate, remote: @escaping @Sendable () async -> (any GotThisRemote)?,
@@ -51,42 +49,86 @@ actor RunningLowScheduler {
         await refresh.value
     }
 
+    /// What a notification names came from the history, so one still on screen goes with it.
+    func historyCleared() async {
+        await notifications.removeShown()
+        await refresh(.allowed)
+    }
+
     private func plan(_ claiming: Claiming) async {
         let (owner, now, zone) = (ownerId(), now(), zone())
-        var weeks = RunningLowWeeks(prefs: prefs, accountId: owner ?? GotThisIds.guestStateId, now: now, zone: zone)
-        weeks.forgetPlannedNotification()
+        let accountId = owner ?? GotThisIds.guestStateId
+        await removeWhatAnotherAccountWasShown(accountId)
 
-        if await switches.showsRunningLow(for: owner), await notifications.permission() == .allowed,
-           let snapshot = try? await repository.snapshot(ownerId: owner) {
-            for plan in RunningLowPlanner.plans(from: snapshot, now: now, in: zone) {
-                switch await answer(for: plan.isoWeek, owner: owner, in: &weeks, claiming) {
-                case .ours:
-                    guard (try? await notifications.schedule(plan, in: zone)) != nil else { break }
-                    return weeks.planned(plan)
-                case .taken: continue
-                case .unknown: break
-                }
-                break
+        var weeks = RunningLowWeeks(prefs: prefs, accountId: accountId, now: now, zone: zone)
+        let plans = await plans(for: owner, now: now, in: zone)
+        if let plan = await firstInAWeekOfOurs(plans, owner: owner, weeks: &weeks, claiming),
+           await schedule(plan, in: zone) {
+            weeks.rememberScheduled(plan)
+        } else {
+            await notifications.cancelScheduled()
+            weeks.rememberScheduled(nil)
+        }
+    }
+
+    private func removeWhatAnotherAccountWasShown(_ accountId: String) async {
+        if let lastAccountId, lastAccountId != accountId { await notifications.removeShown() }
+        lastAccountId = accountId
+    }
+
+    /// None when the person is not to be notified.
+    private func plans(for owner: String?, now: Int64, in zone: TimeZone) async -> [RunningLowPlan] {
+        guard await switches.showsRunningLow(for: owner), await notifications.permission() == .allowed,
+              let snapshot = try? await repository.snapshot(ownerId: owner)
+        else { return [] }
+        return RunningLowPlanner.plans(from: snapshot, now: now, in: zone)
+    }
+
+    /// Stops at a week nobody can answer for: a later one must not be claimed in its place.
+    private func firstInAWeekOfOurs(_ plans: [RunningLowPlan], owner: String?, weeks: inout RunningLowWeeks,
+                                    _ claiming: Claiming) async -> RunningLowPlan? {
+        for plan in plans {
+            switch await answer(for: plan.isoWeek, owner: owner, weeks: &weeks, claiming) {
+            case .ours: return plan
+            case .taken: continue
+            case .unknown: return nil
             }
         }
-        await notifications.cancelScheduled()
+        return nil
     }
 
     /// A week belongs to the first of the person's phones to claim it, so they are told once. In doubt
     /// this phone stays silent.
-    private func answer(for isoWeek: String, owner: String?, in weeks: inout RunningLowWeeks,
+    private func answer(for isoWeek: String, owner: String?, weeks: inout RunningLowWeeks,
                         _ claiming: Claiming) async -> WeekAnswer {
-        if let isFree = weeks.isFree(isoWeek) { return isFree ? .ours : .taken }
+        if let known = weeks.answer(for: isoWeek) { return known }
         guard let owner else {
-            weeks.settle(isoWeek, isOurs: true)
+            weeks.remember(isoWeek, isOurs: true)
             return .ours
         }
         guard claiming == .allowed, liveSessionUserId() == owner,
               let isOurs = try? await remote()?.claimRunningLowWeek(isoWeek)
         else { return .unknown }
-        weeks.settle(isoWeek, isOurs: isOurs)
+        weeks.remember(isoWeek, isOurs: isOurs)
         return isOurs ? .ours : .taken
     }
+
+    private func schedule(_ plan: RunningLowPlan, in zone: TimeZone) async -> Bool {
+        do {
+            try await notifications.schedule(plan, in: zone)
+            return true
+        } catch {
+            return false
+        }
+    }
+}
+
+/// Whether this phone may notify in a week.
+private enum WeekAnswer {
+    case ours
+    /// By another phone, or by a notification that has already fired.
+    case taken
+    case unknown
 }
 
 /// The weeks this phone won or lost, saved after every change.
@@ -106,29 +148,26 @@ private struct RunningLowWeeks {
         weeks = prefs.runningLowWeeks(accountId).filter { $0.isoWeek >= thisWeek }
     }
 
-    /// Whether this phone may still notify in that week; nil when nobody has asked yet.
-    func isFree(_ isoWeek: String) -> Bool? {
-        weeks.first { $0.isoWeek == isoWeek }.map { $0.isOurs && $0.firesAt == nil }
+    /// Nil when nobody has asked for that week yet.
+    func answer(for isoWeek: String) -> WeekAnswer? {
+        weeks.first { $0.isoWeek == isoWeek }.map { $0.isOurs && !hasFired($0) ? .ours : .taken }
     }
 
-    mutating func settle(_ isoWeek: String, isOurs: Bool) {
+    mutating func remember(_ isoWeek: String, isOurs: Bool) {
         weeks.append(RunningLowWeek(isoWeek: isoWeek, isOurs: isOurs))
     }
 
-    /// A notification that has not fired yet leaves its week free again.
-    mutating func forgetPlannedNotification() {
+    /// There is only ever one notification ahead, or none, so this also frees the week of the one before.
+    mutating func rememberScheduled(_ plan: RunningLowPlan?) {
         weeks = weeks.map { week in
+            guard !hasFired(week) else { return week }
             var week = week
-            if let firesAt = week.firesAt, firesAt > now { week.firesAt = nil }
+            week.firesAt = week.isoWeek == plan?.isoWeek ? plan?.firesAt : nil
             return week
         }
     }
 
-    mutating func planned(_ plan: RunningLowPlan) {
-        weeks = weeks.map { week in
-            var week = week
-            if week.isoWeek == plan.isoWeek { week.firesAt = plan.firesAt }
-            return week
-        }
+    private func hasFired(_ week: RunningLowWeek) -> Bool {
+        week.firesAt.map { $0 <= now } ?? false
     }
 }

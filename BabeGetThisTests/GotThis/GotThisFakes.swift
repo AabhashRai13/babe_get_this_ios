@@ -97,6 +97,49 @@ final class FakeGotThisPrefs: GotThisPrefs, @unchecked Sendable {
     func setRunningLowWeeks(_ accountId: String, _ new: [RunningLowWeek]) { lock.withLock { weeks[accountId] = new } }
 }
 
+final class FakeNotificationGate: NotificationGate, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _answer = NotificationPermission.allowed
+    private var _scheduled: RunningLowPlan?
+    private var _requests = 0
+    private var _grants = true
+    private var _withdrawals = 0
+    private var _removalsOfShown = 0
+
+    var answer: NotificationPermission {
+        get { lock.withLock { _answer } }
+        set { lock.withLock { _answer = newValue } }
+    }
+    /// What the person says when asked.
+    var grants: Bool {
+        get { lock.withLock { _grants } }
+        set { lock.withLock { _grants = newValue } }
+    }
+    var scheduled: RunningLowPlan? { lock.withLock { _scheduled } }
+    var requests: Int { lock.withLock { _requests } }
+    var withdrawals: Int { lock.withLock { _withdrawals } }
+    var removalsOfShown: Int { lock.withLock { _removalsOfShown } }
+
+    func permission() async -> NotificationPermission { answer }
+
+    func requestPermission() async -> Bool {
+        lock.withLock {
+            _requests += 1
+            _answer = _grants ? .allowed : .refused
+            return _grants
+        }
+    }
+
+    func schedule(_ plan: RunningLowPlan, in zone: TimeZone) async throws { lock.withLock { _scheduled = plan } }
+    func cancelScheduled() async {
+        lock.withLock {
+            _scheduled = nil
+            _withdrawals += 1
+        }
+    }
+    func removeShown() async { lock.withLock { _removalsOfShown += 1 } }
+}
+
 extension GotThisSync {
     static func forTests(
         database: AppDatabase, remote: any GotThisRemote, prefs: any GotThisPrefs, syncPoints: any SyncPointStore,

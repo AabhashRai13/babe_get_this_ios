@@ -316,7 +316,7 @@ final class AppContainer {
 
     var purchaseHistory: any PurchaseHistoryClearing {
         OwnPurchaseHistory(repository: gotThisRepository, ownerId: { [authState] in authState.dataOwnerId },
-                           onCleared: { [runningLow] in await runningLow.refresh(.allowed) })
+                           onCleared: { [runningLow] in await runningLow.historyCleared() })
     }
 
     @ObservationIgnored private(set) lazy var runningLow = RunningLowScheduler(
