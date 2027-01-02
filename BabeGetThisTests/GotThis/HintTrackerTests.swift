@@ -112,16 +112,22 @@ final class HintTrackerTests: XCTestCase {
 
     func testMutingAHintKeepsItAwayForSixtyDays() async throws {
         try await showedHint("i1")
-        await tracker.hintMuted(itemId: "i1")
+        await tracker.hintMuted(hint("i1"), ownerId: regular)
         XCTAssertEqual(analytics.events, [.gotThisHintOutcome(.muted, holdout: false)])
         let mutes = try await mutes()
         XCTAssertEqual(mutes, [ItemMuteRecord(accountId: regular, itemKey: "milk", keptInARow: 0, mutedUntil: clock.now + 60 * day)])
     }
 
+    /// A hint can be on screen without having been counted, such as when the flag arrived with the list open.
+    func testMutingAHintThatWasNeverCountedStillKeepsItAway() async throws {
+        await tracker.hintMuted(hint("i1"), ownerId: nil)
+        let mutes = try await mutes()
+        XCTAssertEqual(mutes, [ItemMuteRecord(accountId: "", itemKey: "milk", keptInARow: 0, mutedUntil: clock.now + 60 * day)])
+    }
+
     func testAnItemWithoutAHintReportsNothing() async throws {
         await tracker.itemTicked("i1", nil)
         await tracker.itemDeleted("i1")
-        await tracker.hintMuted(itemId: "i1")
         XCTAssertEqual(analytics.events, [])
         let mutes = try await mutes()
         XCTAssertEqual(mutes, [])
@@ -170,7 +176,7 @@ final class HintTrackerTests: XCTestCase {
         await tracker.hintsPresent([hint("i1")], ownerId: regular)
         await tracker.itemTicked("i1", nil)
         await tracker.itemDeleted("i1")
-        await tracker.hintMuted(itemId: "i1")
+        await tracker.hintMuted(hint("i1"), ownerId: regular)
         XCTAssertEqual(crashes.nonFatals.count, 4)
         XCTAssertEqual(analytics.events, [])
     }

@@ -198,6 +198,18 @@ final class RunningLowSchedulerTests: XCTestCase {
 
     // MARK: - In the app
 
+    /// Ticks wait on the phone until the flag is known, so its arrival has to send them.
+    func testTheFeatureComingOnStartsASyncOfItsOwn() async throws {
+        prefs.killed = true
+        let engine = TriggerFakeEngine()
+        let container = AppContainer(config: .preview, authState: AuthStateManager(tokenStore: InMemoryTokenStore()),
+                                     database: database, ownership: FakeListOwnershipStore(), gotThisPrefs: prefs,
+                                     featureFlags: FakeFeatureFlags(["got_this": true]), notifications: gate)
+        container.start(syncEngine: engine, network: TriggerFakeNetwork(), sessionStatuses: AsyncStream { _ in })
+        await listDetailEventually("never synced") { engine.catchUpAccountCount == 1 }
+        XCTAssertFalse(prefs.killed)
+    }
+
     func testTheAppPlansAfterASyncAndWithdrawsWhenTheSwitchGoesOffOrHistoryIsCleared() async throws {
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         func seed() async throws {

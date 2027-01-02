@@ -13,12 +13,12 @@ enum RunningLowDestination: Equatable {
 @Observable
 final class NotificationRouter: NSObject {
     private(set) var hasWaitingTap = false
-    private let lists: ShoppingListDao
+    private let database: AppDatabase
     private let ownerId: @Sendable () -> String?
     private let analytics: any AnalyticsRepository
 
-    init(lists: ShoppingListDao, ownerId: @escaping @Sendable () -> String?, analytics: any AnalyticsRepository) {
-        self.lists = lists
+    init(database: AppDatabase, ownerId: @escaping @Sendable () -> String?, analytics: any AnalyticsRepository) {
+        self.database = database
         self.ownerId = ownerId
         self.analytics = analytics
     }
@@ -28,16 +28,23 @@ final class NotificationRouter: NSObject {
         hasWaitingTap = true
     }
 
-    /// Where a waiting tap leads, once. Nil without one, and while the app is still starting. Chosen
-    /// now, not when the notification was planned: that may have been days ago.
-    func takeDestination(on screen: StartScreen) async -> RunningLowDestination? {
+    /// Where a waiting tap leads, once. Nil when the app should stay where it is, and while it is still
+    /// starting. Chosen now, not when the notification was planned: that may have been days ago.
+    func takeDestination(on screen: StartScreen, openListId: String? = nil) async -> RunningLowDestination? {
         guard hasWaitingTap, screen != .launch else { return nil }
         hasWaitingTap = false
         guard screen == .lists else { return nil }
-        guard let list = try? await lists.mostRecentlyEdited(accountId: ownerId()) else { return .newList }
-        return .list(ShoppingListSummary(
-            id: list.id, name: list.name, totalItems: 0, pickedUpItems: 0,
-            createdAt: Date(timeIntervalSince1970: Double(list.createdAt) / 1000)))
+        let (database, owner) = (database, ownerId())
+        // In a task of its own: taking the tap changes what the calling view watches, which cancels its task.
+        let choice = Task { () throws -> RunningLowDestination? in
+            if let openListId, try await database.items.itemsByListIdOnce(openListId).isEmpty {
+                // Leaving an empty list deletes it, and it shows the suggestions as well as any other.
+                return nil
+            }
+            guard let list = try await database.lists.mostRecentlyEdited(accountId: owner) else { return .newList }
+            return list.id == openListId ? nil : .list(ShoppingListSummary(list))
+        }
+        return try? await choice.value
     }
 }
 
@@ -53,5 +60,13 @@ extension NotificationRouter: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
+    }
+}
+
+private extension ShoppingListSummary {
+    /// Enough to open the list's screen, which reads its items itself.
+    init(_ list: ShoppingListRecord) {
+        self.init(id: list.id, name: list.name, totalItems: 0, pickedUpItems: 0,
+                  createdAt: Date(timeIntervalSince1970: Double(list.createdAt) / 1000))
     }
 }

@@ -68,7 +68,9 @@ struct RootView: View {
 
     private func followNotification() async {
         let screen = container.session.screen
-        guard let destination = await container.notificationRouter.takeDestination(on: screen) else { return }
+        guard let destination = await container.notificationRouter
+            .takeDestination(on: screen, openListId: navigation.path.last?.id)
+        else { return }
         navigation.returnToLists()
         container.lists.go(to: destination)
     }

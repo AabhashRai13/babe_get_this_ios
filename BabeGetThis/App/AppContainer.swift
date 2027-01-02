@@ -74,7 +74,7 @@ final class AppContainer {
         self.categoryRepository = CategoryRepository(dao: database.categories, safeCall: safeCall)
         self.notifications = notifications
         self.notificationRouter = NotificationRouter(
-            lists: database.lists, ownerId: { [authState] in authState.dataOwnerId }, analytics: telemetry.analytics)
+            database: database, ownerId: { [authState] in authState.dataOwnerId }, analytics: telemetry.analytics)
         let containerRef = WeakContainerRef()
         // The trigger reaches the engine only once `start()` has turned sync on, so building the
         // container (tests, `-sampleData`) opens no Supabase client and never touches the network.

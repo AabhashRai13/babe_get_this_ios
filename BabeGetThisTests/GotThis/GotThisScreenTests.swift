@@ -80,6 +80,20 @@ final class GotThisScreenTests: XCTestCase {
         await app.waitUntil("the row stayed") { app.element("Usually bought around now") == nil }
     }
 
+    /// The card's own action must not replace the hint's.
+    func testVoiceOverReachesTheHintAndItDoesNotOpenTheEditor() throws {
+        var edits = 0
+        let hosted = HostedView(ItemCardView(
+            item: ShoppingItem(id: "i1", name: "Milk", quantity: "1"), isPickedUp: false, onTick: {}, onEdit: { edits += 1 },
+            boughtHint: BoughtHintMenu(daysAgo: 3, onRemove: {}, onMute: {})))
+        let hint = try XCTUnwrap(hosted.element(labelled: "Bought 3 days ago"), "labels: \(hosted.labels)")
+        XCTAssertTrue(hint.accessibilityTraits.contains(.button))
+        _ = hint.accessibilityActivate()
+        XCTAssertEqual(edits, 0)
+        try hosted.activateLast("Milk")
+        XCTAssertEqual(edits, 1, "the rest of the card still opens the editor")
+    }
+
     func testAHintsWordsFollowItsAge() {
         XCTAssertEqual(BoughtHintMenu.text(daysAgo: 0), "Bought today")
         XCTAssertEqual(BoughtHintMenu.text(daysAgo: 1), "Bought yesterday")

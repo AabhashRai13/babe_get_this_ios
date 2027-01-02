@@ -73,9 +73,19 @@ struct HintTracker: HintOutcomeRecording {
         }
     }
 
-    func hintMuted(itemId: String) async {
+    /// Works from the hint on screen, not from its impression: there is none when the feature came on
+    /// with the list already open.
+    func hintMuted(_ hint: BoughtHint, ownerId: String?) async {
         await withoutFailing {
-            try await finish(itemId, .muted, keepAway)
+            let holdout = await switches.isHoldout(ownerId)
+            try await writer.write { db in
+                _ = try HintImpressionRecord.deleteOne(db, key: hint.itemId)
+                var mute = ItemMuteRecord(accountId: ownerId ?? GotThisIds.guestStateId, itemKey: hint.canonicalKey,
+                                          keptInARow: 0)
+                keepAway(&mute)
+                try mute.upsert(db)
+            }
+            analytics.track(.gotThisHintOutcome(.muted, holdout: holdout))
         }
     }
 

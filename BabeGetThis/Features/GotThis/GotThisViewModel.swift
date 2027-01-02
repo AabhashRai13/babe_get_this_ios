@@ -116,7 +116,8 @@ final class GotThisViewModel {
     // MARK: - Actions
 
     func muteHint(itemId: String) async {
-        await tracker.hintMuted(itemId: itemId)
+        guard let hint = foundHints[itemId] else { return }
+        await tracker.hintMuted(hint, ownerId: ownerId)
     }
 
     func expandUsuals() {

@@ -25,6 +25,8 @@ struct BoughtHintMenu: View {
         // The tall tap area reaches into the lines around it instead of pushing them apart.
         .padding(.vertical, -12)
         .accessibilityLabel(Text(Self.text(daysAgo: daysAgo)))
+        // Its own container, or the card's default action would replace the menu's for VoiceOver.
+        .accessibilityElement(children: .contain)
     }
 
     static func text(daysAgo: Int) -> String {
